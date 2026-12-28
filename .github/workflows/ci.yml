@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Headless checks only. The GTK component and graphical suites need a nested
+    # X server and are run locally through tests/check-ui.sh (see CONTRIBUTING.md).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 nodejs
+
+      # The distribution interpreter is the one that can import gi.
+      - name: Unit tests
+        run: /usr/bin/python3 -m unittest -v
+
+      - name: Browser extension protocol test
+        run: node tests/browser-unit.js
+
+      - name: Byte-compile
+        run: /usr/bin/python3 -m py_compile araradock/*.py tools/*.py tests/*.py browser/host
