@@ -508,6 +508,23 @@ class Components(unittest.TestCase):
         self.assertTrue(self.dock.hidden)
         self.at_rest()
 
+    def test_bounce_of_a_launch_goes_on_when_the_dock_returns(self):
+        apps = self.dock.apps
+        tile = apps.launchers()[0]
+        apps.clicked(tile, Mock(), 'Teste')
+        self.frame(0)
+        self.frame(1.5)
+        self.conceal()
+        self.dock.reveal()
+        self.assertIsNotNone(apps.bouncer.tick)
+        self.frame(0)
+        self.frame(.5)
+        self.assertGreater(tile.rise, 15)
+        self.conceal()
+        apps.end_launch(tile.desktop_id)  # Its window appeared while nobody was looking.
+        self.dock.reveal()
+        self.at_rest()
+
     def test_attention_bounces_three_times(self):
         apps = self.dock.apps
         tile = apps.launchers()[0]

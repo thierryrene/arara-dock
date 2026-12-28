@@ -38,12 +38,19 @@ class Bouncer:
             self.bounces[key].answered()
 
     def wake(self):
-        """Run whatever waits for a frame. A hidden dock has none: it wakes when shown."""
+        """Run whatever waits for a frame. A hidden dock has none: it resumes when shown."""
         top = self.apps.get_toplevel()
         if self.bounces and self.tick is None and top.get_mapped():
             self.top = top
             self.painter = top.connect_after('draw', self.draw)
             self.tick = self.apps.add_tick_callback(self.step)
+
+    def resume(self):
+        """The dock is back: requests made meanwhile and launches still under way bounce."""
+        for tile in self.apps.launchers():
+            if tile.desktop_id in self.apps.launching:
+                self.open(tile.group_key)
+        self.wake()
 
     def rest(self):
         """Let go of the frame clock and of the window."""
