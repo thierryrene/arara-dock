@@ -10,6 +10,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .pins import is_separator
+
 
 def normalize(name):
     return (name or '').lower().replace('_', '-')
@@ -724,7 +726,7 @@ DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, ne
                 netunit='bytes', netscope='physical', media=True, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
-                badges=True, previews=True)
+                badges=True, locked=False, previews=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
 # Body, lower rim and reflected light, RGB.
@@ -751,7 +753,8 @@ def valid_option(k, v):
 
 
 def is_pin(value):
-    return isinstance(value, str) and value.endswith('.desktop') and '/' not in value
+    return is_separator(value) or (
+        isinstance(value, str) and value.endswith('.desktop') and '/' not in value)
 
 
 def validate(data):
