@@ -216,6 +216,10 @@ class Settings(Gtk.Window):
             field.connect(signal, self.update_dirty)
         self.update_dirty()
         self.connect('key-press-event', self.key)
+        # As in Dock.build: a scrolled window lets go of what it holds without destroying it, and
+        # the buttons of these rows would keep the whole closed window in memory.
+        self.connect('destroy', lambda window: (window.listing.destroy(),
+                                                window.folders.rows.destroy()))
 
     def key(self, widget, event):
         """Escape clears the search, then closes; pending edits keep the window open."""

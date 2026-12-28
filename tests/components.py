@@ -1,4 +1,5 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
+import gc
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import weakref
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
@@ -2256,6 +2258,20 @@ class Components(unittest.TestCase):
             capture(settings, page)
         settings.destroy()
         self.assertEqual(self.dock.prefs['theme'], 'noite')
+
+    def test_closed_preferences_are_released(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, folders=['/usr', '/etc'])
+        dock.build()
+        gone = []
+        for _ in range(3):
+            dock.settings()
+            settle()
+            weakref.finalize(dock.panel, gone.append, True)
+            dock.panel.destroy()
+        settle()
+        gc.collect()
+        self.assertEqual(len(gone), 3)
 
     def test_disabled_choices_can_still_be_read(self):
         self.dock.settings()
