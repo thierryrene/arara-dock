@@ -365,6 +365,45 @@ def check():
             assert dock.apps.overview is None
             fake.close()
             print('Mutter: clique dá o teclado ao painel e Esc fecha')
+            def over(widget, top):
+                """Put the real pointer on the middle of a widget."""
+                ox, oy = top.get_window().get_origin()[1:]
+                x, y = widget.translate_coordinates(top, widget.get_allocated_width() // 2,
+                                                    widget.get_allocated_height() // 2)
+                dock.get_display().get_default_seat().get_pointer().warp(
+                    dock.get_screen(), ox + x, oy + y)
+
+            def focused():
+                active = dock.apps.screen.get_active_window()
+                return active and active.get_name()
+
+            fake = XTest()
+            dock.apps.activate(window('Lago').get_xid())
+            yield 400
+            over(grouped, dock)
+            yield 150
+            fake.button(5)
+            yield 500
+            assert focused() == 'Mar', focused()
+            fake.button(5)
+            yield 500
+            assert focused() == 'Lago', focused()
+            fake.button(3)
+            yield 500
+            menu = dock.apps.menu
+            assert menu and menu.get_mapped() and dock.apps.overview is None
+            fake.key(Gdk.KEY_Escape)
+            yield 300
+            assert dock.apps.menu is None
+            print('Mutter: rolagem alterna janelas, menu abre com o botão direito e fecha com Esc')
+            over(dock.apps.get_children()[0], dock)  # Away from the grouped tile.
+            fixture.send_signal(signal.SIGUSR2)
+            yield 600
+            assert grouped.get_style_context().has_class('urgent')
+            dock.apps.activate(window('Mar').get_xid())
+            yield 600
+            assert not grouped.get_style_context().has_class('urgent')
+            print('Mutter: pedido de atenção marca o ícone até a janela ganhar o foco')
             dock.apps.open_list(grouped, False)
             yield 500
             assert len(dock.apps.overview.cards.get_children()) == 2
@@ -373,8 +412,19 @@ def check():
             remaining = dock.apps.overview.cards.get_children()
             assert [card.get_accessible().get_name() for card in remaining] == ['Lago']
             assert centre(remaining[0].shot) == (255, 0, 0)
-            dock.apps.overview.destroy()
             print('Mutter: janela fechada com o painel aberto')
+            found = [remaining[0].get_child()]
+            while found and not found[0].get_style_context().has_class('shut'):
+                widget = found.pop(0)
+                found += widget.get_children() if isinstance(widget, Gtk.Container) else []
+            over(found[0], dock.apps.overview)
+            yield 200
+            fake.button(1)
+            yield 800
+            assert dock.apps.overview is None
+            assert not any(w.get_pid() == fixture.pid for w in dock.apps.screen.get_windows())
+            fake.close()
+            print('Mutter: botão do cartão fecha a janela')
         finally:
             fixture.terminate()
             fixture.wait(timeout=3)
