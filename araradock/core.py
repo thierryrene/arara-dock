@@ -280,12 +280,13 @@ def disk_usage(path):
                  (info.f_blocks - info.f_bfree, info.f_blocks, info.f_bavail))
 
 
-def network_counters(root, system, known=None):
+def network_counters(root, system, known=None, every=False):
     """{interface: (received, sent)} bytes, without the loopback.
 
     Containers, bridges and tunnels repeat traffic, several times over between containers,
-    so when there are physical interfaces only they are counted. A caller that samples all
-    the time passes a dict as known, so /sys is only asked about interfaces that are new.
+    so when there are physical interfaces only they are counted, unless every asks for all.
+    A caller that samples all the time passes a dict as known, so /sys is only asked about
+    interfaces that are new.
     """
     counters = {}
     for row in (read_text(root / 'net/dev') or '').splitlines():
@@ -296,6 +297,8 @@ def network_counters(root, system, known=None):
                 counters[name.strip()] = int(fields[0]), int(fields[8])
             except ValueError:
                 continue
+    if every:
+        return counters
     known = {} if known is None else known
     for name in [name for name in known if name not in counters]:
         del known[name]  # The name may come back as another device.
@@ -315,6 +318,27 @@ def network_rate(previous, current, seconds):
         return None
     return tuple(sum(max(0, current[name][i] - previous[name][i]) for name in shared) / seconds
                  for i in (0, 1))
+
+
+BIT_UNITS = ('b', 'kb', 'mb', 'gb')
+
+
+def decimal_bits(size, decimals):
+    """size bytes written as bits with base 1000 units, as GNOME top bar monitors do."""
+    value, index = size * 8, 0
+    # Rounded before comparing: 999.96 kb must read 1.0 mb and never 1000.0 kb.
+    while round(value, decimals) >= 1000 and index < len(BIT_UNITS) - 1:
+        value, index = value / 1000, index + 1
+    return f'{value:.{decimals}f} {BIT_UNITS[index]}'
+
+
+def bit_rate(rate):
+    """A rate given in bytes per second."""
+    return decimal_bits(rate, 1) + '/s'
+
+
+def bit_total(size):
+    return decimal_bits(size, 2)
 
 
 TRAFFIC_DAYS = 400  # A year to compare months with, and some slack.
@@ -342,7 +366,7 @@ def iso_day(text):
 
 def parse_traffic(data):
     """(record, complete): every usable part of a stored history."""
-    record = dict(since=None, boot='', counters={}, days={})
+    record = dict(since=None, boot='', scope='physical', counters={}, days={})
     if not isinstance(data, dict) or data.get('version') != 1:
         return record, False
     complete = True
@@ -356,6 +380,8 @@ def parse_traffic(data):
                 record[key][parse(name)] = byte_pair(value)
             except ValueError:
                 complete = False
+    if data.get('scope') == 'all':  # Absent in older files, which counted the physical ones.
+        record['scope'] = 'all'
     if isinstance(data.get('boot'), str):
         record['boot'] = data['boot']
     try:
@@ -437,14 +463,29 @@ class Traffic:
         # Within the same boot the stored counters still hold, so what passed while the dock
         # was closed is added to today. After a reboot they mean nothing.
         self.counters = record['counters'] if self.boot and record['boot'] == self.boot else {}
+        self.every = record['scope'] == 'all'
         self.known = {}
         self.then = self.rate = None
         self.down, self.up = deque(maxlen=60), deque(maxlen=60)
         self.interfaces = ()
         self.saved_at, self.dirty = clock(), False
 
+    def count(self, every):
+        """Choose the interfaces to count: all of them, or the physical ones.
+
+        The stored counters belong to one set, so another set starts from a new baseline
+        instead of adding the difference between the two to today.
+        """
+        if every == self.every:
+            return
+        self.every, self.counters, self.dirty = every, {}, True
+        self.known.clear()  # Not kept up to date while every interface was counted.
+        self.then = self.rate = None
+        self.down.clear()  # The graphs would compare the peaks of two different sets.
+        self.up.clear()
+
     def sample(self):
-        current = network_counters(self.root, self.system, self.known)
+        current = network_counters(self.root, self.system, self.known, self.every)
         now, day = self.clock(), self.today().isoformat()
         self.rate = None
         self.interfaces = tuple(sorted(current))
@@ -475,6 +516,7 @@ class Traffic:
         self.saved_at = self.clock()
         try:
             save_traffic(self.path, dict(since=self.since, boot=self.boot,
+                                         scope='all' if self.every else 'physical',
                                          counters=self.counters, days=self.days))
         except OSError:
             return
@@ -498,6 +540,7 @@ class Monitor:
     def __init__(self, root=Path('/proc'), system=Path('/sys'), disk='/', clock=time.monotonic):
         self.root, self.system, self.disk, self.clock = root, system, disk, clock
         self.page_size = os.sysconf('SC_PAGE_SIZE')
+        self.every = False  # Count every interface but the loopback, not only physical ones.
         self.battery = self.battery_reader = None
         self.forget_details()
         self.previous = None
@@ -558,7 +601,8 @@ class Monitor:
         # A tick right after opening would measure too short an interval to mean anything.
         if self.scanned is None or now - self.scanned[0] >= .5:
             total = current and current[0]
-            processes, network = scan_processes(self.root), network_counters(self.root, self.system)
+            processes = scan_processes(self.root)
+            network = network_counters(self.root, self.system, every=self.every)
             then, before_total, before, counters = self.scanned or (now, None, None, None)
             delta = total - before_total if total is not None and before_total is not None else None
             self.processes = rank_processes(before, processes, delta, self.page_size)
@@ -673,10 +717,11 @@ def dock_width(available):
 THEMES = {'noite': 'Noite', 'oceano': 'Oceano', 'neve': 'Neve', 'vidro': 'Vidro',
           'ameixa': 'Ameixa'}
 OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), edge=('top', 'bottom'), size=(32, 42, 52),
+               netunit=('bytes', 'bits'), netscope=('physical', 'all'),
                hide=('none', 'smart', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, network=True,
-                media=True, animations=True, pins=None, hover=True, titles=True, tabs=False,
+                netunit='bytes', netscope='physical', media=True, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 previews=True)
