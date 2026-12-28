@@ -51,6 +51,15 @@ class Player:
                 str(meta.get('mpris:artUrl') or ''),
                 length / 1e6 if isinstance(length, int) and length > 0 else 0)
 
+    def song(self):
+        """Title, artist, album and seconds as announced, without the fallbacks of track."""
+        meta = self.get('Metadata', {})
+        artists = meta.get('xesam:artist') or []
+        if isinstance(artists, list):
+            artists = ', '.join(str(s) for s in artists)
+        return (str(meta.get('xesam:title') or ''), str(artists),
+                str(meta.get('xesam:album') or ''), self.track[3])
+
     def updated(self, proxy, changes, invalidated):
         fields = set(changes.unpack()) | set(invalidated)
         if fields & {'PlaybackStatus', 'Metadata', 'Rate'}:

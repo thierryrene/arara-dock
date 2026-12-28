@@ -10,6 +10,7 @@ gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 from .core import TOP_PROCESSES
 from .glass import surface, rounded
+from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
 
 
@@ -415,7 +416,7 @@ def clock(seconds):
 
 
 class Music(Gtk.Box):
-    def __init__(self, error, remote=False):
+    def __init__(self, error, remote=False, lyrics=False):
         super().__init__(spacing=4, valign=Gtk.Align.CENTER)
         self.set_no_show_all(True)
         self.player = self.pop = self.pixbuf = self.url = None
@@ -445,11 +446,20 @@ class Music(Gtk.Box):
         self.updating = False
         self.loader = None
         self.loading = None
+        self.lyrics = lyrics
+        self.fetch_lyrics = fetch
+        self.recent_lyrics = Recent()
+        self.lyrics_loader = self.lyrics_loading = self.lyrics_ticket = None
+        self.lyrics_asked = None  # The path still being fetched.
         self.registry = Players(self.refresh, error)
         self.connect('destroy', self.shutdown)
 
     def shutdown(self, *_):
-        self.cover_ticket = None
+        self.cover_ticket = self.lyrics_ticket = None
+        if self.lyrics_loading:
+            self.lyrics_loading.cancel()
+        if self.lyrics_loader:
+            self.lyrics_loader.shutdown(wait=False)
         self.registry.close()
         if self.loading:
             self.loading.cancel()
@@ -534,6 +544,8 @@ class Music(Gtk.Box):
                 self.shown_track = shown
                 self.bar.set_fraction(0)
                 self.time.set_text('—  /  ' + clock(length) if length > 0 else '')
+            if self.lyrics:
+                self.load_lyrics()
             self.progress()
 
     def load_cover(self, url):
@@ -580,6 +592,103 @@ class Music(Gtk.Box):
             self.loader = ThreadPoolExecutor(max_workers=1)
         self.loading = self.loader.submit(read)
 
+    def lyrics_view(self):
+        """A fixed area: the lines around the current one, or a scroll with untimed lyrics."""
+        stack = styled(Gtk.Stack(), 'lyrics')
+        stack.set_size_request(260, 128)
+        rows = column(2)
+        rows.set_valign(Gtk.Align.CENTER)
+        self.lyric_lines = []
+        for offset in range(-2, 3):
+            label = styled(Gtk.Label(width_chars=1, max_width_chars=1),
+                           'lyric-now' if offset == 0 else 'lyric')
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            if offset == 0:  # A long current line may take two rows, always reserved.
+                label.set_line_wrap(True)
+                label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                label.set_lines(2)
+                label.set_justify(Gtk.Justification.CENTER)
+                label.set_size_request(-1, 40)
+            rows.add(label)
+            self.lyric_lines.append(label)
+        stack.add_named(rows, 'lines')
+        self.plain_lyrics = styled(Gtk.Label(width_chars=1, max_width_chars=1, wrap=True,
+                                             wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
+                                             valign=Gtk.Align.START), 'lyric-plain')
+        self.lyrics_scroll = Gtk.ScrolledWindow()
+        self.lyrics_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.lyrics_scroll.add(self.plain_lyrics)
+        stack.add_named(self.lyrics_scroll, 'plain')
+        return stack
+
+    def show_lyric_lines(self, texts):
+        for label, text in zip(self.lyric_lines, texts):
+            label.set_text(text)
+        self.lyrics_box.set_visible_child_name('lines')
+
+    def load_lyrics(self):
+        """Ask once per track, and only while the panel is open."""
+        path = request(*self.player.song())
+        if self.lyrics_path == (path or ''):
+            return
+        self.lyrics_path = path or ''
+        if not path:
+            return self.present_lyrics(MISSING)
+        if path in self.recent_lyrics:
+            self.recent_lyrics.move_to_end(path)
+            return self.present_lyrics(self.recent_lyrics[path])
+        self.present_lyrics(None)
+        if path == self.lyrics_asked:  # Reopened before the answer arrived.
+            return
+        if self.lyrics_loading:
+            self.lyrics_loading.cancel()
+        self.lyrics_asked = path
+        ticket = self.lyrics_ticket = object()
+        fetcher = self.fetch_lyrics
+
+        def read():
+            GLib.idle_add(loaded, fetcher(path))
+
+        def loaded(result):
+            self.recent_lyrics.remember(path, result)
+            if ticket is self.lyrics_ticket:
+                self.lyrics_asked = None
+                if self.pop and self.lyrics_path == path:
+                    self.present_lyrics(result)
+                    self.progress()
+
+        if self.lyrics_loader is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self.lyrics_loader = ThreadPoolExecutor(max_workers=1)
+        self.lyrics_loading = self.lyrics_loader.submit(read)
+
+    def present_lyrics(self, result):
+        """None is an answer still on its way."""
+        self.synced = result.lines if result and result.kind == 'synced' else ()
+        self.lyric_index = None
+        if self.synced:
+            self.follow_lyrics(-1)
+        elif result and result.kind == 'plain':
+            self.plain_lyrics.set_text(result.text)
+            self.lyrics_scroll.get_vadjustment().set_value(0)
+            self.lyrics_box.set_visible_child_name('plain')
+        else:
+            message = ('Buscando letra…' if result is None else
+                       {'instrumental': 'Faixa instrumental',
+                        'failed': 'Letra indisponível no momento'}.get(result.kind,
+                                                                      'Letra não encontrada'))
+            self.show_lyric_lines(['', '', message, '', ''])
+
+    def follow_lyrics(self, position):
+        index = current(self.synced, position)
+        if index == self.lyric_index:
+            return
+        self.lyric_index = index
+        texts = [self.synced[i][1] if 0 <= i < len(self.synced) else ''
+                 for i in range(index - 2, index + 3)]
+        texts[2] = texts[2] or '♪'  # Before the first line and in instrumental breaks.
+        self.show_lyric_lines(texts)
+
     def select_player(self, combo):
         if not self.updating and self.pop:
             choice = combo.get_active_id()
@@ -624,6 +733,10 @@ class Music(Gtk.Box):
         controls = Gtk.Box(spacing=21, halign=Gtk.Align.CENTER)
         self.full_buttons = self.controls(controls, 24)
         box.add(controls)
+        if self.lyrics:
+            self.lyrics_path, self.synced = None, ()
+            self.lyrics_box = self.lyrics_view()
+            box.add(self.lyrics_box)
         self.pop = popup(self.anchor, box)
         self.pop.connect('destroy', self.collapsed)
         self.timer = GLib.timeout_add_seconds(1, self.progress)
@@ -651,4 +764,6 @@ class Music(Gtk.Box):
         if valid and elapsed is not None:
             self.bar.set_fraction(min(1, elapsed / total))
             self.time.set_text(clock(min(elapsed, total)) + '  /  ' + clock(total))
+        if self.lyrics and self.synced and elapsed is not None:
+            self.follow_lyrics(elapsed)
         return True

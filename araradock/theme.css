@@ -53,6 +53,11 @@ window.arara { background: transparent; }
 .arara button.play:hover { background-image: linear-gradient(to bottom, #fff, #fff); }
 .arara button.play:active { background-image: linear-gradient(to bottom, #c2d8f2, #e4f2ff); }
 .arara .panel button.play { padding: 14px; }
+/* Lyrics: the sung line stands out, its neighbours recede. */
+.arara .panel .lyrics .lyric { font-size: 12px; opacity: .62; }
+.arara .panel .lyrics .lyric-now { font-weight: 800; }
+.arara .panel .lyrics .lyric-plain { font-size: 13px; }
+.arara .panel .lyrics scrolledwindow, .arara .panel .lyrics viewport { background: transparent; }
 /* The player source selector; its dropdown is a separate window and stays stock. */
 .arara .panel combobox button.combo {
     background: alpha(#09172b,.23); border: 1px solid alpha(white,.14); border-radius: 7px;
