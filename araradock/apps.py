@@ -836,8 +836,10 @@ class Apps(Gtk.Box):
             if self.prefs['locked']:
                 return False
             before = self.place_before(widget, x)
-            pins = insert(self.prefs['pins'], keys, None if before in keys else before)
-            if before in keys or pins == self.prefs['pins']:
+            while before in keys:  # The place is kept by the next pin that stays put.
+                before = following(self.prefs['pins'], before)
+            pins = insert(self.prefs['pins'], keys, before)
+            if pins == self.prefs['pins']:
                 return False
             self.get_toplevel().reorder(pins)
             return True

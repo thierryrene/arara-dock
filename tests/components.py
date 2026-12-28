@@ -2530,6 +2530,23 @@ class Components(unittest.TestCase):
             self.assertFalse(self.drop(apps, uris))
         self.assertEqual(self.dock.saved['pins'], before)
 
+    def test_dropping_several_applications_on_one_of_them(self):
+        new, a, b = self.icons[:3]
+        apps = self.dock.apps
+        for target, x, pins in ((a, 0, [a, new, b]), (b, 0, [a, new, b]),
+                                (a, 10000, [a, new, b]), (b, 10000, [b, a, new])):
+            with self.subTest(target=target, x=x):
+                self.dock.saved['pins'] = self.dock.prefs['pins'] = [a, b]
+                apps.reload()
+                tile = next(t for t in apps.launchers() if t.group_key == target)
+                self.assertTrue(self.drop(tile, [self.app_uri(a), self.app_uri(new)], x))
+                self.assertEqual(self.dock.saved['pins'], pins)
+        self.dock.saved['pins'] = self.dock.prefs['pins'] = [a, b]
+        apps.reload()
+        self.assertTrue(self.drop(apps, [self.app_uri(a), self.app_uri(new)], 0))
+        self.assertEqual(self.dock.saved['pins'], [a, new, b])
+        self.assertFalse(self.drop(apps, [self.app_uri(a), self.app_uri(new)], 0))  # As it is.
+
     def test_drop_opens_files_with_the_launcher(self):
         tile = self.dock.apps.get_children()[0]
         app = Mock()
