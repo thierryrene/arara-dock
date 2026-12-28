@@ -34,6 +34,11 @@ project notes; their dates are the days the work was recorded, not release dates
 - Maximised windows keep 6 px clear of the bar instead of touching it.
 - Panels open 10 px away from the bar, on either edge.
 
+### Fixed
+
+- A saved list of pinned apps with nothing usable in it left the dock without launchers on
+  newer Python versions; it now falls back to the default pins. Found by the first CI run.
+
 ## Development milestones
 
 ### Fixes from real-session use - 2026-12-28
