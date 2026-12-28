@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Areia",
+  "mode": "light",
+  "body": "#fbf6ec",
+  "rim": "#e8dcc3",
+  "reflection": "#ffffff",
+  "text": "#33270f",
+  "accent": "#9a5018",
+  "panel": "brasa"
+}

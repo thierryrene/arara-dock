@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Lavanda",
+  "mode": "light",
+  "body": "#f7f3ff",
+  "rim": "#ded5f6",
+  "reflection": "#ffffff",
+  "text": "#281f4f",
+  "accent": "#6247c4",
+  "panel": "ameixa"
+}

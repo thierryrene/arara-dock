@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Mata",
+  "mode": "dark",
+  "body": "#214535",
+  "rim": "#0d2119",
+  "reflection": "#bdf2c4",
+  "accent": "#8ae29f"
+}
