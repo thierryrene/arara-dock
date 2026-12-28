@@ -348,6 +348,34 @@ class Components(unittest.TestCase):
                 apps.focus_changed()
             self.assertFalse(marked())
 
+    def test_published_urgency_of_the_application_in_use(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        window = self.urgent_window(7)
+        uri = 'application://' + button.desktop_id
+
+        def publish(urgent):
+            dock.entries.update(':1.99', uri, {'urgent': urgent})
+            settle(250)
+            return button.get_style_context().has_class('urgent')
+
+        with patch.object(dock, 'signal_attention') as announce, \
+                patch.object(apps, 'screen') as screen:
+            screen.get_active_window.return_value = window
+            self.assertFalse(publish(True))
+            screen.get_active_window.return_value = None
+            apps.focus_changed()  # Seen already, although it was never taken back.
+            self.assertFalse(button.get_style_context().has_class('urgent'))
+            announce.assert_not_called()
+            publish(False)
+            self.assertTrue(publish(True))
+            announce.assert_called_once_with()
+            screen.get_active_window.return_value = window
+            apps.focus_changed()
+            self.assertFalse(button.get_style_context().has_class('urgent'))
+        button.xids = ()
+
     def test_urgency_has_two_sources(self):
         dock, apps = self.dock, self.dock.apps
         button = apps.get_children()[0]

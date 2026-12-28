@@ -98,6 +98,7 @@ class Apps(Gtk.Box):
         # Window ids, most recently focused first; the stacking order is the best first guess.
         self.history = [w.get_xid() for w in self.screen.get_windows_stacked()][::-1]
         self.flagged = set()  # tiles whose application published its own urgent flag
+        self.answered = set()  # those the user went to since; it may never take the flag back
         self.moving = []
         self.dragging = False
         if not prefs['animations'] or prefs['zoom'] == 100:
@@ -219,6 +220,11 @@ class Apps(Gtk.Box):
         asking = win.needs_attention() and not (win.is_active() or owner.is_active())
         self.attention.update(win.get_xid(), asking, signal, owner.get_xid())
 
+    def in_use(self, button):
+        """Is the user in a window of this application, or in a dialog of one?"""
+        active = self.screen.get_active_window()
+        return bool(active and self.listed(active).get_xid() in button.xids)
+
     def mark_urgency(self):
         fresh, published = False, set()
         # Tiles hold only the windows the workspace and monitor filters let through.
@@ -227,11 +233,15 @@ class Apps(Gtk.Box):
             # The window manager and LauncherEntry are independent sources: either one marks.
             if button.mark and button.mark.urgent:
                 published.add(button.group_key)
-                new = new or button.group_key not in self.flagged
-                urgent = True
+                if self.in_use(button):  # As with the window manager: seen, so answered.
+                    self.answered.add(button.group_key)
+                if button.group_key not in self.answered:
+                    new = new or button.group_key not in self.flagged
+                    urgent = True
             toggle(button, 'urgent', urgent)
             fresh = fresh or new
         self.flagged = published
+        self.answered &= published
         announce = getattr(self.get_toplevel(), 'signal_attention', None)
         if fresh and announce:
             announce()
