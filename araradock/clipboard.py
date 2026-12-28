@@ -1,0 +1,141 @@
+"""Clipboard history widget: it listens to owner changes and never polls."""
+from .widgets import Gtk, Gdk, Panel, column, icon, line, styled
+from .history import History, secret, shorten, wanted
+
+
+class Watch:
+    """The history and the only signal behind it. It exists only while the widget is on."""
+    def __init__(self, clipboard=None):
+        self.clipboard = clipboard or Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        self.history = History()
+        self.listeners = []
+        self.generation = 0
+        self.handler = self.clipboard.connect('owner-change', self.changed)
+
+    def changed(self, *_):
+        self.generation += 1
+        self.clipboard.request_targets(self.targets_ready, self.generation)
+
+    def stale(self, generation):
+        """Replies for an owner that is gone, or that arrive after the widget was turned off."""
+        return self.handler is None or generation != self.generation
+
+    def targets_ready(self, clipboard, atoms, *extra):
+        generation = extra[-1]
+        if self.stale(generation):
+            return
+        targets = [atom.name() for atom in atoms or ()]
+        if secret(targets):
+            clipboard.request_text(self.secret_ready)
+        elif wanted(targets):
+            clipboard.request_text(self.text_ready, generation)
+
+    def secret_ready(self, clipboard, text, *_):
+        if self.handler is not None and self.history.refuse(text):
+            self.notify()
+
+    def text_ready(self, clipboard, text, generation):
+        # The owner may have changed since its targets were checked: the new one may be secret.
+        if not self.stale(generation) and self.history.add(text):
+            self.notify()
+
+    def notify(self):
+        for listener in list(self.listeners):
+            listener()
+
+    def copy(self, text):
+        self.clipboard.set_text(text, -1)
+
+    def clear(self):
+        self.history.clear()
+        self.notify()
+
+    def close(self):
+        if self.handler is not None:
+            self.clipboard.disconnect(self.handler)
+            self.handler = None
+        self.clear()
+        self.listeners.clear()
+
+
+def service(watch, enabled):
+    """The watcher that should exist now, keeping the history of one that already does."""
+    if enabled:
+        return watch or Watch()
+    if watch:
+        watch.close()
+
+
+def fit(scroll, content, tallest):
+    """As tall as its rows, then scroll."""
+    scroll.set_min_content_height(-1)
+    scroll.set_min_content_height(min(tallest, content.get_preferred_height()[1]))
+
+
+class HistoryPanel(Panel):
+    def __init__(self, anchor, watch):
+        self.watch = watch
+        box = column(8)
+        box.set_size_request(340, -1)
+        box.add(line('Área de transferência', 'heading'))
+        box.add(line('Só na memória: some ao encerrar o Arara', 'minor'))
+        self.listing = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
+        self.listing.connect('row-activated', self.choose)
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.add(self.listing)
+        box.add(self.scroll)
+        self.empty = line('Nada copiado desde que o histórico foi ligado.', 'minor')
+        self.empty.set_no_show_all(True)
+        box.add(self.empty)
+        self.clear = styled(Gtk.Button(label='Limpar histórico'), 'tile')
+        self.clear.connect('clicked', lambda *_: watch.clear())
+        box.add(self.clear)
+        self.tallest = max(160, min(420, anchor.get_toplevel().workarea().height - 260))
+        super().__init__(anchor, box)
+        self.render()
+        watch.listeners.append(self.render)
+        self.connect('destroy', self.unlisten)
+        row = self.listing.get_row_at_index(0)
+        if row:
+            row.grab_focus()
+
+    def unlisten(self, *_):
+        if self.render in self.watch.listeners:
+            self.watch.listeners.remove(self.render)
+
+    def render(self):
+        for row in self.listing.get_children():
+            row.destroy()
+        entries = self.watch.history.entries
+        for text in entries:
+            row = Gtk.ListBoxRow()
+            row.text = text
+            row.add(styled(line(shorten(text), 'normal', 42), 'choice'))
+            self.listing.add(row)
+        self.listing.show_all()
+        self.empty.set_visible(not entries)
+        self.scroll.set_visible(bool(entries))
+        self.clear.set_sensitive(bool(entries))
+        fit(self.scroll, self.listing, self.tallest)
+
+    def choose(self, listing, row):
+        self.watch.copy(row.text)
+        self.destroy()
+
+
+class ClipboardTile(Gtk.Button):
+    def __init__(self, watch):
+        super().__init__(image=icon('edit-paste', 24), tooltip_text='Área de transferência')
+        styled(self, 'tile')
+        self.set_valign(Gtk.Align.CENTER)
+        self.get_accessible().set_name('Área de transferência')
+        self.watch, self.pop = watch, None
+        self.connect('clicked', self.expand)
+
+    def expand(self, *_):
+        if self.pop:
+            self.pop.destroy()
+            return
+        self.pop = HistoryPanel(self, self.watch)
+        self.pop.connect('destroy', lambda *_: setattr(self, 'pop', None))

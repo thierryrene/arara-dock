@@ -11,6 +11,8 @@ from .xstrut import Strut
 from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
 from .entries import LauncherEntries
+from .clipboard import ClipboardTile, service as clipboard_service
+from .stacks import Stacks
 from .settings import Settings, monitor_id
 from .placement import Watch, dodged, on_monitor
 from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
@@ -48,6 +50,7 @@ class Dock(Gtk.ApplicationWindow):
         self.usage_history, self.alerts = Monitor(), (Alert(95), Alert(90))
         self.traffic = None  # Created only while the network tile is enabled.
         self.entries = None  # The LauncherEntry subscription, while badges are enabled.
+        self.clipboard = None  # Likewise, and it outlives rebuilds to keep the history.
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -140,6 +143,7 @@ class Dock(Gtk.ApplicationWindow):
 
     def closed(self, *_):
         self.save_traffic()
+        self.clipboard = clipboard_service(self.clipboard, False)
         for source in (self.visibility_timer, self.visibility_idle, self.layout_timer,
                        self.reread_timer):
             if source is not None:
@@ -442,6 +446,8 @@ class Dock(Gtk.ApplicationWindow):
         scroll.set_overlay_scrolling(True)
         scroll.add(self.apps)
         shelf.add(scroll)
+        if self.prefs['folders']:
+            shelf.add(Stacks(self.prefs['folders'], self.prefs['size'], self.error))
         # Set before the widgets are built, and even with all of them off: the panels read it.
         every = self.prefs['netscope'] == 'all'
         self.usage_history.every = every
@@ -450,6 +456,9 @@ class Dock(Gtk.ApplicationWindow):
                                                      ('media', 'metrics', 'network'))
         if not self.prefs['network']:
             self.save_traffic()  # Turned off: nothing of it keeps running.
+        self.clipboard = clipboard_service(self.clipboard, self.prefs['clipboard'])
+        if self.clipboard:
+            shelf.add(ClipboardTile(self.clipboard))
         shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         config = styled(Gtk.Button(tooltip_text='Preferências do Arara'), 'config')
         config.get_accessible().set_name('Preferências do Arara')

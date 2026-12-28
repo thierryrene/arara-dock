@@ -1,6 +1,8 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from collections import Counter
@@ -22,6 +24,9 @@ from araradock.workspaces import Workspaces
 from araradock.core import Process, Traffic, bit_rate, dock_width, validate
 from araradock.widgets import column, line, popup, system_lines
 from araradock.settings import monitor_id
+from araradock.clipboard import ClipboardTile
+from araradock.history import SECRET
+from araradock.stacks import FolderTile, Stacks
 from araradock.overview import Overview
 from araradock.apps import desktop
 from araradock.preview import Camera
@@ -1006,6 +1011,177 @@ class Components(unittest.TestCase):
         music.anchor.clicked()
         settle()
         self.assertIsNone(music.pop)
+
+    def test_folder_stack_opens_navigates_and_reads_only_then(self):
+        dock = self.dock
+        self.assertEqual([w for w in dock.shelf.get_children() if isinstance(w, Stacks)], [])
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'sub').mkdir()
+            (Path(folder) / 'sub' / 'dentro.txt').touch()
+            (Path(folder) / 'a.txt').touch()
+            (Path(folder) / '.oculto').touch()
+            dock.saved = dict(self.prefs, folders=[folder])
+            with patch('araradock.stacks.list_folder') as listing:
+                dock.build()
+                settle()
+                listing.assert_not_called()
+            stacks, = [w for w in dock.shelf.get_children() if isinstance(w, Stacks)]
+            tile, = stacks.get_children()
+            tile.clicked()
+            settle(250)
+            panel = tile.pop
+
+            def names():
+                return [row.item.name for row in panel.listing.get_children()]
+
+            self.assertEqual(names(), ['sub', 'a.txt'])
+            self.assertFalse(panel.back.get_visible())
+            panel.listing.get_row_at_index(0).activate()
+            settle()
+            self.assertEqual(names(), ['dentro.txt'])
+            self.assertTrue(panel.back.get_visible())
+            panel.back.clicked()
+            settle()
+            self.assertEqual(names(), ['sub', 'a.txt'])
+            with patch('araradock.stacks.open_path') as launch:
+                panel.listing.get_row_at_index(1).activate()
+                launch.assert_called_once_with(os.path.join(folder, 'a.txt'))
+            self.assertIsNone(tile.pop)
+            tile.clicked()
+            settle()
+            with patch('araradock.stacks.open_path', side_effect=GLib.Error('sem programa')):
+                tile.error = tile.pop.error = Mock()
+                tile.pop.open_folder.clicked()
+                tile.error.assert_called_once_with('sem programa')
+            tile.clicked()
+            settle()
+            tile.clicked()  # The second click closes.
+            self.assertIsNone(tile.pop)
+        tile.clicked()  # The folder is gone now.
+        settle()
+        self.assertEqual(tile.pop.listing.get_children(), [])
+        self.assertIn('não existe', tile.pop.note.get_text())
+        self.assertTrue(tile.pop.open_folder.get_visible())
+        tile.pop.destroy()
+
+    def test_folders_are_pinned_in_the_preferences(self):
+        dock = self.dock
+        dock.settings()
+        folders = dock.panel.folders
+        self.assertTrue(folders.pin('/usr/share/'))
+        self.assertFalse(folders.pin('/usr/share'))  # Already there.
+        self.assertFalse(folders.pin(None))  # A place that is not a local folder.
+        folders.choose()  # The dialog, closed without choosing.
+        chooser, = [w for w in Gtk.Window.list_toplevels()
+                    if isinstance(w, Gtk.FileChooserDialog)]
+        chooser.response(Gtk.ResponseType.CANCEL)
+        self.assertEqual(folders.paths, ['/usr/share'])
+        self.assertTrue(folders.pin('/usr'))
+        folders.move(1, -1)
+        self.assertEqual(folders.paths, ['/usr', '/usr/share'])
+        self.assertTrue(dock.panel.apply_btn.get_sensitive())
+        dock.panel.discard()
+        self.assertEqual(folders.paths, [])
+        self.assertFalse(dock.panel.apply_btn.get_sensitive())
+        for i in range(8):
+            folders.pin('/usr/%d' % i)
+        self.assertEqual(len(folders.paths), 5)
+        self.assertFalse(folders.pin_button.get_sensitive())
+        with patch('araradock.settings.save') as save:
+            dock.panel.apply()
+        self.assertEqual(save.call_args[0][1]['folders'], ['/usr/%d' % i for i in range(5)])
+        settle()
+        stacks, = [w for w in dock.shelf.get_children() if isinstance(w, Stacks)]
+        self.assertEqual(len(stacks.get_children()), 5)
+
+    def copy_elsewhere(self, text, *targets):
+        """Another program takes the clipboard."""
+        owner = subprocess.Popen(
+            [sys.executable, 'tests/clipboard_owner.py', text] + list(targets or ['UTF8_STRING']),
+            stdout=subprocess.PIPE, universal_newlines=True)
+        self.addCleanup(owner.stdout.close)
+        self.addCleanup(owner.wait)
+        self.addCleanup(owner.kill)
+        self.assertEqual(owner.stdout.readline(), 'ready\n')
+        settle(250)
+
+    def test_clipboard_off_creates_nothing(self):
+        dock = self.dock
+        with patch('araradock.clipboard.Watch') as watch:
+            dock.build()
+            settle()
+        watch.assert_not_called()
+        self.assertIsNone(dock.clipboard)
+        self.assertFalse([w for w in dock.shelf.get_children() if isinstance(w, ClipboardTile)])
+
+    def test_clipboard_history_and_privacy(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, clipboard=True)
+        dock.build()
+        watch = dock.clipboard
+        history = watch.history
+        settle()  # The request for change notifications has to reach the server.
+        self.copy_elsewhere('primeiro')
+        self.copy_elsewhere('segundo')
+        self.copy_elsewhere('minha senha', 'UTF8_STRING', SECRET)
+        self.copy_elsewhere('/home/x/foto.png', 'UTF8_STRING', 'text/uri-list')
+        self.copy_elsewhere('legenda', 'UTF8_STRING', 'image/png')
+        self.copy_elsewhere('x' * 70000)
+        self.assertEqual(history.entries, ['segundo', 'primeiro'])
+        self.copy_elsewhere('minha senha')  # Offered again, this time without the mark.
+        self.assertEqual(history.entries, ['segundo', 'primeiro'])
+        dock.build()  # A rebuild keeps the watcher and its history.
+        self.assertIs(dock.clipboard, watch)
+        settle()
+        tile, = [w for w in dock.shelf.get_children() if isinstance(w, ClipboardTile)]
+        tile.clicked()
+        settle(250)
+        panel = tile.pop
+
+        def rows():
+            return [row.text for row in panel.listing.get_children()]
+
+        self.assertEqual(rows(), ['segundo', 'primeiro'])
+        self.copy_elsewhere('terceiro')
+        if tile.pop is None:  # Another program taking focus may close the panel.
+            tile.clicked()
+            settle(250)
+            panel = tile.pop
+        self.assertEqual(rows(), ['terceiro', 'segundo', 'primeiro'])
+        panel.listing.get_row_at_index(2).activate()
+        settle(300)
+        self.assertIsNone(tile.pop)
+        self.assertEqual(Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text(), 'primeiro')
+        self.assertEqual(history.entries, ['primeiro', 'terceiro', 'segundo'])
+        tile.clicked()
+        settle()
+        tile.pop.clear.clicked()
+        self.assertEqual(history.entries, [])
+        self.assertTrue(tile.pop.empty.get_visible())
+        self.assertFalse(tile.pop.clear.get_sensitive())
+        tile.pop.destroy()
+        self.assertEqual(watch.listeners, [])
+        self.copy_elsewhere('quarto')
+        handler = watch.handler
+        dock.saved = dict(self.prefs, clipboard=False)
+        dock.build()
+        self.assertIsNone(dock.clipboard)
+        self.assertEqual((history.entries, watch.handler), ([], None))
+        self.assertFalse(watch.clipboard.handler_is_connected(handler))
+        self.copy_elsewhere('depois de desligado')
+        self.assertEqual(history.entries, [])
+
+    def test_clipboard_preference(self):
+        dock = self.dock
+        dock.settings()
+        field = dock.panel.fields['clipboard']
+        self.assertFalse(field.get_active())
+        field.set_active(True)
+        self.assertTrue(dock.panel.apply_btn.get_sensitive())
+        with patch('araradock.settings.save'):
+            dock.panel.apply()
+        settle()
+        self.assertIsNotNone(dock.clipboard)
 
     def test_performance_panel_lists_processes_and_system(self):
         class Fake:

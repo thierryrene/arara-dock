@@ -7,6 +7,7 @@ from .themes import ACCENTS
 from .integrate import LOGIN, shortcut
 from .registry import WIDGETS
 from .orderlist import OrderList
+from .stacks import FolderList
 
 
 def selector(options, value):
@@ -154,6 +155,8 @@ class Settings(Gtk.Window):
                     {'physical': 'Somente físicas', 'all': 'Todas (inclui Docker)'},
                     tip='Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
                         'e o tráfego entre contêineres passa a contar')
+        row('clipboard', 'Histórico da área de transferência',
+            tip='Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas')
         widgets_page = grid.get_parent()
         grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
                          'As capas externas ficam só em memória. A rede do provedor\n'
@@ -191,6 +194,8 @@ class Settings(Gtk.Window):
         self.separator_btn.set_tooltip_text('Cria uma linha divisória no fim dos fixados')
         self.separator_btn.connect('clicked', self.add_separator)
         apps.pack_start(self.separator_btn, False, False, 0)
+        self.folders = FolderList(saved['folders'], lambda: self.update_dirty())
+        apps.pack_start(self.folders, False, False, 0)
         self.pinned_rows()
         stack.add_titled(apps, 'apps', 'Aplicativos')
         footer = Gtk.Box(spacing=8)
@@ -225,6 +230,7 @@ class Settings(Gtk.Window):
     def update_dirty(self, *_):
         changed = (self.pins != self.dock.saved['pins'] or
                    self.order_list.order != self.dock.saved['widget_order'] or
+                   self.folders.paths != self.dock.saved['folders'] or
                    bool(self.pending_monitors) or
                    any(self.read(k) != v for k, v in self.initial.items()))
         self.reset.set_sensitive(changed)
@@ -273,6 +279,7 @@ class Settings(Gtk.Window):
         self.order_list.reset(self.dock.saved['widget_order'])
         self.pins = self.dock.saved['pins'].copy()
         self.search.set_text('')
+        self.folders.reset(self.dock.saved['folders'])
         self.pinned_rows()
 
     def matches(self, term):
@@ -398,7 +405,8 @@ class Settings(Gtk.Window):
         profiles = dict(self.profiles)
         if device:
             profiles[device] = values
-        new.update(pins=self.pins, profiles=profiles, widget_order=self.order_list.order)
+        new.update(pins=self.pins, folders=self.folders.paths, profiles=profiles,
+                   widget_order=self.order_list.order)
         try:
             new = validate(new)
             save(self.dock.path, new)
