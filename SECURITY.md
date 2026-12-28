@@ -51,6 +51,8 @@ offer it, or the thumbnails, to other programs.
   of each interface by name, and the identifier the kernel gives the current boot.
 - Only your user can read the file, and it is **never sent anywhere**. If it is damaged, a copy
   is kept beside it as `traffic.json.bak`.
+- The totals for today, this week and this month are always visible on the dock while the tile is on,
+  so they also appear in screenshots and shared screens.
 - A history of daily volumes can show when the computer was in use. The panel also shows interface
   names, so check a screenshot before sharing it.
 - To stop recording: preferences, **Widgets**, **Rede: velocidade e consumo** (`network`). The

@@ -19,20 +19,26 @@ project notes; their dates are the days the work was recorded, not release dates
   of the whole machine and memory. Command lines are never read.
 - A system block in the same panel: load, uptime, CPU temperature, disk, network and battery,
   each hidden when the machine does not provide it.
-- A network tile with download and upload speed, and a panel with 60 second graphs, current and
-  peak rate, and totals for today, this week and this month. On by default (`network`). Only
-  physical interfaces are counted when there are any.
+- A network tile with download and upload speed and the data used today, this week and this month
+  (rows H, S and M, explained in its tooltip), without opening the panel. The totals did not make
+  the tile any larger. On by default (`network`).
+- A network panel with 60 second graphs, current and peak rate, and the same totals split into
+  download and upload. Only physical interfaces are counted when there are any.
 - A traffic history of about 400 days in `~/.local/share/arara-dock/traffic.json`, readable only
   by its owner and never sent anywhere.
 - Optional lyrics in the player panel (`lyrics`, off by default). While the panel is open, the
   title, artist, album and duration of the track are sent to `lrclib.net`, once per track.
   Synced lyrics follow the playback position. Answers are kept in memory only.
+- Continuous integration on GitHub Actions: unit tests, browser protocol test and byte compile on
+  every pull request and every push to `main`.
 
 ### Changed
 
 - The performance panel has two columns.
 - Maximised windows keep 6 px clear of the bar instead of touching it.
 - Panels open 10 px away from the bar, on either edge.
+- The main README is in Brazilian Portuguese; the English version is `README.en.md`.
+- The component suite has a time limit of 90 seconds instead of 45.
 
 ### Fixed
 

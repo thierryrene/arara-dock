@@ -1,187 +1,196 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" alt="Arara Dock logo: a scarlet macaw perched on a glass dock bar" width="140">
+<img src="docs/assets/logo.svg" alt="Logo do Arara Dock: uma arara-vermelha pousada numa barra de vidro" width="140">
 
 # Arara Dock
 
-**A standalone dock for GNOME on X11, with your windows, music and system load in one glass bar.**
+**Um dock independente para GNOME em X11, com janelas, música, uso do sistema e consumo de rede em uma só barra de vidro.**
 
-*Arara* is the Brazilian Portuguese word for macaw: loud, colorful and hard to miss. This project was born in Brazil.
+O nome vem da arara, a ave colorida e barulhenta que ninguém deixa de notar. O projeto nasceu no Brasil.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-![Platform: GNOME on X11](https://img.shields.io/badge/platform-GNOME%20%C2%B7%20X11-4a86cf)
-![Python 3.8 or later](https://img.shields.io/badge/python-3.8%2B-3776ab)
-![Tests: unit, component, graphical](https://img.shields.io/badge/tests-unit%20%C2%B7%20component%20%C2%B7%20graphical-5b8c5a)
+[![CI](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml/badge.svg)](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+![Plataforma: GNOME em X11](https://img.shields.io/badge/plataforma-GNOME%20%C2%B7%20X11-4a86cf)
+![Python 3.8 ou mais recente](https://img.shields.io/badge/python-3.8%2B-3776ab)
+![Testes: unidade, componentes, gráficos](https://img.shields.io/badge/testes-unidade%20%C2%B7%20componentes%20%C2%B7%20gr%C3%A1ficos-5b8c5a)
 
-[Features](#features) • [Install](#install) • [Configure](#configure) • [Plank comparison](#compared-with-plank) • [Architecture](#architecture) • [Roadmap](#roadmap)
+[Recursos](#recursos) • [Instalar](#instalar) • [Configurar](#configurar) • [Comparação com o Plank](#comparação-com-o-plank) • [Arquitetura](#arquitetura) • [Próximos passos](#próximos-passos)
 
-**English** • [Português do Brasil](README.pt-BR.md)
+**Português do Brasil** • [English](README.en.md)
 
-<img src="docs/arara.png" alt="Arara Dock in the Noite theme: six launchers, a music player, CPU and RAM rings, network speed and the preferences button" width="100%">
+<img src="docs/arara.png" alt="Arara Dock no tema Noite: seis aplicativos, player de música, anéis de CPU e RAM, velocidade da rede com o consumo de hoje, da semana e do mês, e botão de preferências" width="100%">
 
 </div>
 
-> The pictures on this page are renders of the real GTK widgets over an illustrated background, made by the test suite. Track names, lyrics, browser tabs, players and process names are fictional, and the windows in the previews are test windows. The other readings come from the machine that ran the tests, and the network totals cover only that run.
+> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas pela suíte de testes. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas das prévias são janelas de teste. Os números do painel de rede também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
 
-## Why it exists
+## Por que existe
 
-Arara Dock started because [Plank](https://launchpad.net/plank), the dock that inspired it, stopped receiving updates. Plank's last release is 0.11.89, from [19 August 2019](https://raw.githubusercontent.com/ricotz/plank/master/NEWS), and the newest commit in its [GitHub repository](https://github.com/ricotz/plank/commits/master/) dates from 21 December 2023 (both checked on 28 December 2026). We found no official end-of-life notice, so read "unmaintained" as a description of that activity.
+O Arara Dock nasceu porque o [Plank](https://launchpad.net/plank), o dock que o inspirou, deixou de receber atualizações. A última versão do Plank é a 0.11.89, de [19 de agosto de 2019](https://raw.githubusercontent.com/ricotz/plank/master/NEWS), e o commit mais recente no [repositório do GitHub](https://github.com/ricotz/plank/commits/master/) é de 21 de dezembro de 2023 (consultas feitas em 28 de dezembro de 2026). Não encontramos um anúncio oficial de encerramento: "sem manutenção" descreve essa atividade.
 
-Forking was one option, and [Plank Reloaded](https://github.com/zquestz/plank-reloaded) already does that well: it is active and also targets X11. Arara Dock takes the other route, a small new codebase built around three things:
+Criar um fork era uma opção, e o [Plank Reloaded](https://github.com/zquestz/plank-reloaded) já faz isso bem: está ativo e também é voltado ao X11. O Arara Dock segue outro caminho, com uma base de código nova e pequena, construída em torno de três ideias:
 
-- **Finding a window or a tab** without giving up focus just because the pointer passed by.
-- **Music and system load at a glance**, taking no space when you turn them off.
-- **Privacy**: no telemetry, no reading of browser profiles, and window previews that stay on your computer and can be turned off.
+- **Encontrar uma janela ou guia** sem perder o foco só porque o ponteiro passou por ali.
+- **Música, uso do sistema e consumo de rede de relance**, sem ocupar espaço quando desligados.
+- **Privacidade**: sem telemetria, sem leitura de perfis do navegador e com prévias de janelas que ficam no seu computador e podem ser desligadas.
 
-## Status
+## Situação atual
 
-Arara Dock works and is used on a real desktop, but it is young. Know this before you install:
+O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é novo. Antes de instalar, saiba que:
 
-| Topic | Today |
+| Tema | Hoje |
 | --- | --- |
-| Display server | X11 only. There is no Wayland backend, and the dock exits with a message if the session is not X11. |
-| Tested on | Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8. Other distributions are untested. |
-| Interface language | Brazilian Portuguese only. Labels below are quoted as they appear, with a translation. |
-| Browser extension | Not published in any store. It is loaded by hand, and has been tested with a simulated browser, not with real ones. |
-| Fractional scaling | Not tested. |
-| Window previews | New. Checked with test windows on a nested X server, not yet with real GPU accelerated windows. They need a compositor, which GNOME always has. |
-| Network widget and lyrics | New. Checked on a nested X server. Lyrics have not been tried with a real player yet, nor the totals over a full month. |
-| Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. |
+| Versões | Nenhuma publicada ainda. O dock roda a partir do branch `main`. O que falta está no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
+| Servidor gráfico | Só X11. Não há backend Wayland, e o dock encerra com um aviso se a sessão não for X11. |
+| Testado em | Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12. O dock em si não foi testado em outras versões e distribuições. |
+| Idioma da interface | Só português do Brasil. |
+| Extensão do navegador | Não publicada em lojas. É carregada manualmente e foi testada com um navegador simulado, não com navegadores reais. |
+| Escala fracionária | Não testada. |
+| Prévias de janelas | Novas. Conferidas com janelas de teste em um servidor X aninhado, ainda não com janelas reais aceleradas por GPU. Precisam de um compositor, que o GNOME sempre tem. |
+| Widget de rede e letra da música | Novos. Conferidos em um servidor X aninhado. A letra ainda não foi testada com um player real, nem os totais ao longo de um mês inteiro. |
+| Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Eles são acompanhados nas [issues](https://github.com/thierryrene/arara-dock/issues). |
 
-## Features
+## Recursos
 
-### Apps and windows
+### Aplicativos e janelas
 
-- Click to open, focus or minimize. With several windows, the click opens a list to choose from.
-- Pin apps by searching for a name or desktop ID, with or without accents. Drag icons on the dock to reorder them.
-- Running apps get a dot and the active app gets a dash, always on the side of the screen edge.
-- Web apps installed from Chrome keep their own icon instead of being merged into the browser.
-- A second click on a slow app does not open a second copy.
-- Optionally, list only windows from the current workspace.
+- Clique para abrir, focar ou minimizar. Com várias janelas, o clique abre uma lista para escolher.
+- Fixe aplicativos buscando pelo nome ou ID, com ou sem acentos. Arraste os ícones no dock para reordenar.
+- Um ponto indica aplicativo aberto e um traço marca o ativo, sempre do lado da borda da tela.
+- Aplicativos web instalados pelo Chrome mantêm o próprio ícone, separados do navegador.
+- Um segundo clique em um aplicativo lento não abre outra cópia.
+- Se preferir, veja só as janelas do espaço de trabalho atual.
 
-![The dock bar on its own, without a background](docs/dock.png)
+![A barra do dock sozinha, sem fundo: aplicativos, player de música, CPU e RAM, rede e preferências](docs/dock.png)
 
-### Hover panel
+### Painel ao passar o mouse
 
-Rest the pointer on a running app and a panel shows **a card for each window, with a live thumbnail and the title**, without taking focus. Click a card to go to that window, or click the panel to use the keyboard: arrows, Enter and Esc. Search appears with more than four windows, or whenever tabs are listed.
+Pare o ponteiro sobre um aplicativo aberto e um painel mostra **um cartão por janela, com miniatura ao vivo e título**, sem roubar o foco. Clique em um cartão para ir até a janela, ou no painel para usar o teclado: setas, Enter e Esc. A busca aparece com mais de quatro janelas ou sempre que houver guias.
 
-<img src="docs/previews-grid.png" alt="Window panel for six windows, with a search field: four cards show thumbnails, one shows the app icon with the word Minimizada, and one the icon with the words Em outro espaço" width="100%">
-
-<table>
-<tr>
-<td align="center" width="55%"><img src="docs/previews.png" alt="Window panel with two cards, each with a thumbnail above the title; the test windows are plain red and plain blue" width="270"></td>
-<td align="center" width="45%"><img src="docs/tabs.png" alt="Tab panel with a search field and twelve simulated tabs from two profiles, as a text list" width="220"></td>
-</tr>
-<tr>
-<td align="center"><b>Live thumbnails</b><br>Updated every second while the panel is open.</td>
-<td align="center"><b>Browser tabs</b><br>A text list, with the optional extension.</td>
-</tr>
-</table>
-
-A card shows the app icon instead of a thumbnail when the window is minimized (**Minimizada**), on another workspace (**Em outro espaço**) or could not be read (**Sem prévia**). If you prefer the plain list of titles, turn off **Prévia das janelas no painel** (window previews in the panel) in the preferences. What the previews read, and for how long, is described under [Privacy](#privacy).
-
-With the [optional extension](#browser-tabs-optional), the same panel lists and activates browser tabs, grouped by window and profile, and marks the ones playing sound. Tabs are always a text list, without thumbnails.
-
-### Music, with optional lyrics
+<img src="docs/previews-grid.png" alt="Painel com seis janelas e campo de busca: quatro cartões mostram miniaturas, um mostra o ícone do aplicativo com a palavra Minimizada e outro, o ícone com as palavras Em outro espaço" width="100%">
 
 <table>
 <tr>
-<td align="center" width="50%"><img src="docs/player.png" alt="Player panel with cover art, progress bar and playback controls" width="220"></td>
-<td align="center" width="50%"><img src="docs/player-lyrics.png" alt="The same panel with lyrics below the controls: the current test line is in bold, with the lines around it dimmed" width="220"></td>
+<td align="center" width="55%"><img src="docs/previews.png" alt="Painel de janelas com dois cartões, cada um com a miniatura acima do título; as janelas de teste são uma toda vermelha e outra toda azul" width="270"></td>
+<td align="center" width="45%"><img src="docs/tabs.png" alt="Painel de guias com busca e doze guias simuladas de dois perfis, em lista de texto" width="220"></td>
 </tr>
 <tr>
-<td align="center"><b>Player</b><br>Works with players that support MPRIS. Choose the source when there are several, and seek when the player allows it.</td>
-<td align="center"><b>Lyrics</b><br>Off by default. Synced lyrics follow the playback position.</td>
+<td align="center"><b>Miniaturas ao vivo</b><br>Atualizadas a cada segundo com o painel aberto.</td>
+<td align="center"><b>Guias do navegador</b><br>Lista de texto, com a extensão opcional.</td>
 </tr>
 </table>
 
-Lyrics come from [LRCLIB](https://lrclib.net), an open lyrics database. Turn on **Mostrar letra da música (LRCLIB)** (show song lyrics) under **Widgets** in the preferences. When only plain lyrics exist, the panel shows them as text you can scroll. For instrumental tracks and songs it cannot find, it shows a short note. This feature [sends track details to that site](#privacy), so read about it before turning it on.
+O cartão mostra o ícone do aplicativo no lugar da miniatura quando a janela está minimizada (**Minimizada**), em outro espaço de trabalho (**Em outro espaço**) ou não pôde ser lida (**Sem prévia**). Se preferir a lista simples de títulos, desligue **Prévia das janelas no painel** nas preferências. O que as prévias leem, e por quanto tempo, está em [Privacidade](#privacidade).
 
-Spotify's own lyrics are not used, because Spotify has no public API for them. There is no like button and no link to your Spotify account.
+Com a [extensão opcional](#guias-do-navegador-opcional), o mesmo painel lista e ativa guias do navegador, agrupadas por janela e perfil, e indica quais estão tocando áudio. As guias aparecem sempre em lista de texto, sem miniaturas.
 
-The dock reads playback information from MPRIS and never captures audio.
+### Música, com letra opcional
 
-### System load
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/player.png" alt="Painel do player com capa, barra de progresso e controles" width="220"></td>
+<td align="center" width="50%"><img src="docs/player-lyrics.png" alt="O mesmo painel com a letra abaixo dos controles: a linha de teste atual em negrito e as linhas em volta esmaecidas" width="220"></td>
+</tr>
+<tr>
+<td align="center"><b>Player</b><br>Funciona com players compatíveis com MPRIS. Escolha a fonte quando houver várias e avance quando o player permitir.</td>
+<td align="center"><b>Letra</b><br>Desligada por padrão. A letra sincronizada acompanha a reprodução.</td>
+</tr>
+</table>
 
-<div align="center"><img src="docs/monitor.png" alt="Performance panel in two columns: CPU and RAM history, swap, memory pressure and logical cores on the left; the five heaviest processes and load, uptime, temperature, disk, network and battery on the right" width="640"></div>
+As letras vêm do [LRCLIB](https://lrclib.net), um banco de letras aberto. Ligue **Mostrar letra da música (LRCLIB)** na aba **Widgets** das preferências. Quando só existe a letra simples, o painel a mostra como texto rolável. Para faixas instrumentais ou não encontradas, mostra um aviso curto. O recurso [envia dados da faixa a esse site](#privacidade): leia sobre isso antes de ligar.
 
-Rings on the dock show CPU and RAM. The panel behind them adds the last 60 samples, logical cores, swap and memory pressure (PSI).
+As letras do próprio Spotify não são usadas, porque ele não oferece uma API pública para isso. Não há botão de curtir nem ligação com a sua conta do Spotify.
 
-The right column of the performance panel answers "what is slowing this machine down?":
+O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio.
 
-- **Five heaviest processes**, grouped by name, so `chrome ×54` is one line. They are ordered by CPU, as a share of the whole machine, and then by memory.
-- **System:** load average, uptime, CPU temperature, disk space on `/`, network speed and battery. A line is hidden when the machine does not provide it.
+### Uso do sistema
 
-Two limits to keep in mind. Names are the short ones the kernel keeps, up to 15 characters. Memory is the resident memory of each process added up, so pages shared between processes count once per process and the total for a browser looks larger than it is. CPU shows a dash until there are two readings to compare, about a second after the panel opens.
+<div align="center"><img src="docs/monitor.png" alt="Painel de desempenho em duas colunas: histórico de CPU e RAM, swap, pressão de memória e núcleos lógicos à esquerda; os cinco processos mais pesados e carga, tempo ligado, temperatura, disco, rede e bateria à direita" width="640"></div>
 
-Alerts are optional. They fire after three samples in a row at 95% CPU or 90% RAM, and only rearm ten points below the limit.
+Os anéis na barra mostram CPU e RAM. O painel acrescenta as últimas 60 amostras, os núcleos lógicos, a swap e a pressão de memória (PSI).
 
-### Network
+A coluna da direita do painel de desempenho responde "o que está pesando nesta máquina?":
 
-<img src="docs/network.png" align="right" width="300" alt="Network panel: download and upload graphs, current and peak rate, totals for today, this week and this month, the interfaces counted and the date records began">
+- **Cinco processos mais pesados**, agrupados por nome: `chrome ×54` é uma linha só. A ordem é por CPU, como parte da máquina toda, e depois por memória.
+- **Sistema:** carga média, tempo ligado, temperatura da CPU, espaço em disco em `/`, velocidade da rede e bateria. A linha some quando a máquina não fornece o dado.
 
-A tile on the dock shows the download and upload rate. Click it for the details:
+Dois limites a considerar. Os nomes são os curtos, guardados pelo kernel, com até 15 caracteres. A memória é a soma da memória residente de cada processo: páginas compartilhadas contam uma vez por processo, e o total de um navegador parece maior do que é. A CPU mostra um traço até haver duas leituras para comparar, cerca de um segundo depois de abrir o painel.
 
-- **The last 60 seconds** as two graphs on the same scale, with the current and peak rate.
-- **Totals** for today, this week (from Monday) and this month.
-- **What is counted:** the interfaces included and the date the records began.
+Os alertas são opcionais. Eles disparam após três amostras seguidas com 95% de CPU ou 90% de RAM e só rearmam dez pontos abaixo do limite.
 
-When the machine has physical interfaces, only those are counted, so traffic through containers, bridges and VPN tunnels is not added twice.
+### Rede
 
-The totals are the dock's own count, not your provider's. If the dock was closed for a while, the traffic from that time is added to the current day when it opens again. That only works until the computer restarts: anything transferred between a restart and the dock opening is not counted.
+<img src="docs/network.png" align="right" width="300" alt="Painel de rede: gráficos de download e upload, velocidade atual e pico, totais de hoje, desta semana e deste mês, interfaces contadas e data de início dos registros">
 
-The tile is on by default. To remove it, turn off **Rede: velocidade e consumo** (network: speed and usage) under **Widgets**.
+Um bloco no dock mostra velocidade e consumo, sem precisar abrir o painel:
+
+- **Velocidade**, à esquerda: download (↓) e upload (↑).
+- **Consumo**, à direita, em três linhas pequenas: **H** de hoje, **S** desta semana e **M** deste mês. Cada uma soma download e upload. Pare o ponteiro sobre o bloco para ver o que as letras significam.
+
+Para caber, o bloco abrevia as unidades: `460K/s` são 460 KiB/s e `1,2G` são 1,2 GiB. Os totais começam em MiB, então um tráfego muito pequeno aparece como `0M`.
+
+Clique no bloco para ver os detalhes:
+
+- **Os últimos 60 segundos** em dois gráficos na mesma escala, com a velocidade atual e o pico.
+- **Totais** de hoje, desta semana (a partir de segunda-feira) e deste mês, com download e upload separados.
+- **O que é contado:** as interfaces incluídas e a data de início dos registros.
+
+Quando a máquina tem interfaces físicas, só elas são contadas. Assim, o tráfego que passa por contêineres, pontes e túneis de VPN não é somado duas vezes.
+
+Os totais são a contagem do próprio dock, não a da sua operadora. Se o dock ficou fechado por um tempo, o tráfego desse período entra no dia atual quando ele volta a abrir. Isso só vale até o computador reiniciar: o que passar entre a reinicialização e a abertura do dock não é contado.
+
+O bloco vem ligado. Para tirá-lo, desligue **Rede: velocidade e consumo** na aba **Widgets**.
 
 <br clear="both">
 
-### Themes and glass
+### Temas e vidro
 
-<img src="docs/assets/themes.svg" alt="Color swatches of the five themes: Noite, Oceano, Vidro, Ameixa and Neve" width="100%">
+<img src="docs/assets/themes.svg" alt="Amostras de cor dos cinco temas: Noite, Oceano, Vidro, Ameixa e Neve" width="100%">
 
-Five themes: **Noite** (night, the default), **Oceano** (ocean), **Vidro** (glass), **Ameixa** (plum) and **Neve** (snow). Each one combines with four opacity levels, four corner radii, three icon sizes and up to 150% hover zoom. Icon slots are fixed, so zooming never pushes the bar around.
+São cinco temas: **Noite** (o padrão), **Oceano**, **Vidro**, **Ameixa** e **Neve**. Cada um combina com quatro níveis de opacidade, quatro raios de canto, três tamanhos de ícone e ampliação de até 150%. Os ícones ocupam espaços fixos, então o zoom não empurra a barra.
 
-![Arara Dock in the Vidro theme over an illustrated landscape](docs/vidro.png)
+![Arara Dock no tema Vidro sobre uma paisagem ilustrada](docs/vidro.png)
 
-The glass is real transparency drawn with Cairo. It does not blur what is behind it, because that would mean capturing the screen all the time. For daily use over light windows, prefer 90% opacity: below that, small text in Vidro can lose contrast.
+O vidro é transparência real desenhada com Cairo. Ele não desfoca o que está atrás, porque isso exigiria capturar a tela o tempo todo. Para uso diário sobre janelas claras, prefira 90% de opacidade: abaixo disso, o texto pequeno do Vidro pode perder contraste.
 
-### One profile per monitor
+### Um perfil por monitor
 
-Theme, opacity, corners, edge, size, zoom and hiding are remembered for each physical monitor, even if it changes position in the list or becomes the primary one. There is one dock at a time, and you choose its monitor.
+Tema, opacidade, cantos, posição, tamanho, zoom e ocultação são lembrados para cada monitor físico, mesmo que ele mude de posição na lista ou vire o principal. Há um dock por vez, e você escolhe em qual monitor ele fica.
 
-### Stays out of the way
+### Não atrapalha
 
-| Hiding mode | What happens |
+| Modo de ocultação | O que acontece |
 | --- | --- |
-| **Nunca** (never) | The dock reserves its space, so maximized windows do not slide under it and stop 6 px short of the bar. The exception is when another monitor sits between the dock and the edge of the whole screen. |
-| **Quando sobreposto** (when covered) | It hides when any visible window in the workspace covers it. |
-| **Automaticamente** (automatic) | It hides until you move the pointer to the middle of the chosen edge. |
+| **Nunca** | O dock reserva o próprio espaço, e janelas maximizadas não passam por baixo dele: param a 6 px da barra. A exceção é quando há outro monitor entre o dock e a borda da tela inteira. |
+| **Quando sobreposto** | Ele se esconde quando qualquer janela visível do espaço atual o cobre. |
+| **Automaticamente** | Ele fica escondido até você levar o ponteiro ao meio da borda escolhida. |
 
-A separate option hides it in full screen. You can also turn all animation off. Panels open 10 px away from the bar, on either edge.
+Uma opção separada esconde o dock em tela cheia. Também é possível desligar todas as animações. Os painéis abrem a 10 px da barra, nas duas bordas.
 
-## Privacy
+## Privacidade
 
-- **No telemetry**, and no capture of the screen for the glass effect.
-- **Window previews read the contents of other windows.** To draw the thumbnails, the dock reads the windows of the app whose panel is open. This happens on your computer and only while that panel is open: once when it opens, then once per second, and again if its list of windows changes. Each reading is scaled down right away. Only the small copy is kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent anywhere.
-- **Private browser windows appear in thumbnails like any other window.** X11 does not tell the dock which ones are private. Previews are on by default; to stop them, turn off **Prévia das janelas no painel** under **Interação** (interaction).
-- **Process names only.** While the performance panel is open, the dock reads the name and the CPU and memory counters of each process, never its command line.
-- **Traffic totals stay on this computer.** The network tile saves the bytes received and sent per day in `~/.local/share/arara-dock/traffic.json`, a file only your user can read, for about 400 days. It records amounts, never sites or programs, and is never sent anywhere.
-- **Two possible outbound connections, both off by default.** Neither follows redirects, and what they return is kept in memory only. Each server also sees your IP address.
-  - **Spotify covers:** the dock fetches images only from `i.scdn.co` and `i.spotifycdn.com`, which receive the image identifier.
-  - **Lyrics:** while the player panel is open, the dock sends the title, artist, album and duration of the current track to `lrclib.net`, once per track. This applies to whichever player is selected, not only Spotify. Nothing is sent while the panel is closed.
-- **Tabs are opt-in.** The extension sends titles, tab and window IDs, and active and audio flags, never the address field. Private tabs are left out, and Arara Dock does not store any of it.
-- **Local settings.** Preferences are one file that only your user can read.
+- **Sem telemetria** e sem captura da tela para o efeito de vidro.
+- **As prévias leem o conteúdo de outras janelas.** Para desenhar as miniaturas, o dock lê as janelas do aplicativo cujo painel está aberto. Isso acontece no seu computador e só enquanto esse painel está aberto: uma vez ao abrir, depois uma vez por segundo, e de novo se a lista de janelas mudar. Cada leitura é reduzida na hora. Só a cópia pequena fica guardada, em memória, e é descartada quando o painel fecha. Nada é gravado em disco nem enviado a lugar nenhum.
+- **Janelas privadas do navegador aparecem nas miniaturas como qualquer outra.** O X11 não informa ao dock quais são privadas. As prévias vêm ligadas; para não usá-las, desligue **Prévia das janelas no painel** na aba **Interação**.
+- **Só o nome dos processos.** Com o painel de desempenho aberto, o dock lê o nome e os contadores de CPU e memória de cada processo, nunca a linha de comando.
+- **Os totais de rede ficam neste computador.** O widget de rede grava os bytes recebidos e enviados por dia em `~/.local/share/arara-dock/traffic.json`, um arquivo que só o seu usuário pode ler, por cerca de 400 dias. Ele registra quantidades, nunca sites nem programas, e não é enviado a lugar nenhum.
+- **Duas conexões externas possíveis, ambas desligadas por padrão.** Nenhuma segue redirecionamentos, e o que elas trazem fica só em memória. Cada servidor também recebe seu IP.
+  - **Capas do Spotify:** o dock busca imagens só em `i.scdn.co` e `i.spotifycdn.com`, que recebem o identificador da imagem.
+  - **Letra:** com o painel do player aberto, o dock envia título, artista, álbum e duração da faixa atual para `lrclib.net`, uma vez por faixa. Isso vale para qualquer player selecionado, não só o Spotify. Com o painel fechado, nada é enviado.
+- **Guias só com autorização.** A extensão envia títulos, IDs de guia e janela e indicadores de atividade e áudio, nunca o campo de endereço. Guias privadas ficam de fora, e o Arara Dock não armazena nada disso.
+- **Preferências locais.** Elas ficam em um arquivo que só o seu usuário pode ler.
 
-A window or tab title can itself be personal. Turn off **Exibir títulos de janelas e guias** (show window and tab titles) to hide them. That does not hide the thumbnails, which have their own switch.
+O título de uma janela ou guia pode ser pessoal. Desligue **Exibir títulos de janelas e guias** para escondê-los. Isso não esconde as miniaturas, que têm a própria opção.
 
-## Install
+## Instalar
 
-**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf and Wnck 3. No pip packages. On Ubuntu 20.04:
+**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf e Wnck 3. Nenhum pacote do pip. No Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0
 ```
 
-**Run it** from the project folder, without sudo:
+**Execute** a partir da pasta do projeto, sem sudo:
 
 ```sh
 git clone https://github.com/thierryrene/arara-dock.git
@@ -189,127 +198,127 @@ cd arara-dock
 ./arara-dock
 ```
 
-The command is `arara-dock`, never just `arara`: that name belongs to an unrelated TeX automation tool.
+O comando é `arara-dock`, nunca só `arara`: esse nome já é de uma ferramenta de automação para TeX, sem relação com este projeto.
 
-Close any Plank on the same edge first. Opening Arara Dock while it is running shows its preferences.
+Antes, encerre um Plank que esteja na mesma borda. Abrir o Arara Dock com ele já em execução mostra as preferências.
 
-**Integrate it** with your user account, if you like it:
+**Integre à sua conta**, se gostar:
 
-| Command | Effect |
+| Comando | Efeito |
 | --- | --- |
-| `./integrar menu` | Adds Arara Dock to the applications menu |
-| `./integrar login` | Starts it when you log in |
-| `./integrar no-login` | Stops starting it at login |
-| `./integrar uninstall` | Removes the menu entry, autostart and browser hosts |
+| `./integrar menu` | Adiciona o Arara Dock ao menu de aplicativos |
+| `./integrar login` | Inicia o dock ao entrar no sistema |
+| `./integrar no-login` | Deixa de iniciar ao entrar |
+| `./integrar uninstall` | Remove o atalho, a inicialização e os hosts do navegador |
 
-These shortcuts point to the current folder, so run the command again if you move it. Before uninstalling, remove the extension from the browser and quit the dock with **Encerrar Arara Dock** in the preferences. Uninstalling keeps the project folder, your settings and the traffic history in `~/.local/share/arara-dock`; delete them by hand if you want them gone.
+Os atalhos apontam para a pasta atual; se movê-la, rode o comando de novo. Antes de desinstalar, remova a extensão do navegador e use **Encerrar Arara Dock** nas preferências. A desinstalação mantém a pasta do projeto, as suas preferências e o histórico de rede em `~/.local/share/arara-dock`; apague-os à mão se não quiser guardá-los.
 
-## Configure
+## Configurar
 
-Click the button with two sliders at the end of the dock. Nothing is saved until you click **Aplicar** (apply), and **Desfazer alterações** discards pending edits. Reordering by drag on the dock is the exception: it saves at once.
+Clique no botão com dois controles na ponta do dock. Nada é salvo até você clicar em **Aplicar**, e **Desfazer alterações** descarta as edições pendentes. A exceção é reordenar arrastando no próprio dock: isso é salvo na hora.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/settings.png" alt="Appearance tab with a live preview and options for monitor, theme, edge, size, corners, opacity, zoom and hiding"></td>
-<td width="50%"><img src="docs/apps.png" alt="Applications tab with a search field and the list of pinned apps"></td>
+<td width="50%"><img src="docs/settings.png" alt="Aba Aparência com prévia e opções de monitor, tema, posição, tamanho, cantos, opacidade, zoom e ocultação"></td>
+<td width="50%"><img src="docs/apps.png" alt="Aba Aplicativos com busca e lista de aplicativos fixados"></td>
 </tr>
 <tr>
-<td align="center"><b>Aparência</b> (appearance), with a preview before you apply</td>
-<td align="center"><b>Aplicativos</b> (applications), to search, pin and reorder</td>
+<td align="center"><b>Aparência</b>, com prévia antes de aplicar</td>
+<td align="center"><b>Aplicativos</b>, para buscar, fixar e reordenar</td>
 </tr>
 </table>
 
 <details>
-<summary><b>Settings file reference</b></summary>
+<summary><b>Referência do arquivo de preferências</b></summary>
 
-Preferences live in `~/.config/arara-dock/settings.json`, or under `$XDG_CONFIG_HOME` if you set it. Quit the dock before editing the file by hand.
+As preferências ficam em `~/.config/arara-dock/settings.json`, ou em `$XDG_CONFIG_HOME`, se definido. Encerre o dock antes de editar o arquivo à mão.
 
-| Key | Values | Default |
+| Chave | Valores | Padrão |
 | --- | --- | --- |
 | `theme` | `noite`, `oceano`, `vidro`, `ameixa`, `neve` | `noite` |
-| `edge` | `top`, `bottom` | `top` |
+| `edge` | `top` (em cima), `bottom` (embaixo) | `top` |
 | `size` | 32, 42, 52 | 42 |
 | `zoom` | 100, 115, 130, 150 | 130 |
 | `opacity` | 65, 80, 90, 98 | 90 |
 | `corners` | 4, 12, 20, 28 | 12 |
 | `hide` | `none`, `smart`, `auto` | `none` |
-| `delay` | 150, 350, 600, 1000 (ms before the hover panel) | 350 |
-| `monitor` | -1 for the primary monitor, or its index | -1 |
-| `previews` | true, false (window thumbnails in the panel) | true |
-| `network` | true, false (network tile and traffic history) | true |
-| `lyrics` | true, false (lyrics from `lrclib.net` in the player panel) | false |
+| `delay` | 150, 350, 600, 1000 (ms até abrir o painel) | 350 |
+| `monitor` | -1 para o monitor principal, ou o índice dele | -1 |
+| `previews` | true, false (miniaturas das janelas no painel) | true |
+| `network` | true, false (widget de rede e histórico de tráfego) | true |
+| `lyrics` | true, false (letra de `lrclib.net` no painel do player) | false |
 | `fullscreen`, `animations`, `hover`, `titles`, `media`, `metrics` | true, false | true |
 | `workspace`, `tabs`, `alerts`, `remote` | true, false | false |
-| `pins` | list of `.desktop` IDs | up to six GNOME favorites |
-| `profiles` | per monitor values, managed by the preferences window | empty |
+| `pins` | lista de IDs `.desktop`; vazia, nenhum aplicativo fixado | até seis favoritos do GNOME |
+| `profiles` | valores por monitor, mantidos pela janela de preferências | vazio |
 
-If the file is damaged or has unknown options, the dock still opens. It keeps what it understood, uses defaults for the rest, warns you and saves the original as `settings.json.bak`.
+Se o arquivo estiver danificado ou tiver opções desconhecidas, o dock abre mesmo assim. Ele mantém o que entendeu, usa o padrão no restante, avisa e guarda o original em `settings.json.bak`. Uma lista de aplicativos fixados sem nada aproveitável volta aos fixados padrão.
 
-The traffic history is a separate file, `~/.local/share/arara-dock/traffic.json`, or under `$XDG_DATA_HOME`. A damaged one is handled the same way: the good days are kept and the original is saved as `traffic.json.bak`.
+O histórico de rede é outro arquivo, `~/.local/share/arara-dock/traffic.json`, ou em `$XDG_DATA_HOME`. Se ele estiver danificado, vale a mesma regra: os dias bons são mantidos e o original vai para `traffic.json.bak`.
 
 </details>
 
-### Browser tabs (optional)
+### Guias do navegador (opcional)
 
-Without the extension, the hover panel still shows windows. To list tabs in Chrome, Chromium or Firefox, load the extension from `browser/` and register the local bridge, following the [connection guide](docs/GUIAS.md) (in Portuguese). The extension asks for the tabs, native messaging and alarms permissions. Snap, Flatpak or company policies may block native messaging.
+Sem a extensão, o painel continua mostrando janelas. Para listar guias no Chrome, Chromium ou Firefox, carregue a extensão da pasta `browser/` e registre a ponte local, seguindo o [guia de conexão](docs/GUIAS.md). A extensão pede as permissões de guias, mensagens nativas e alarmes. Snap, Flatpak ou políticas corporativas podem bloquear as mensagens nativas.
 
-## Compared with Plank
+## Comparação com o Plank
 
-This compares Arara Dock with the original Plank, 0.11.89 plus its 2023 commits. Plank does several things Arara Dock does not.
+A comparação é com o Plank original, versão 0.11.89 mais os commits de 2023. O Plank faz várias coisas que o Arara Dock não faz.
 
 | | Arara Dock | Plank |
 | --- | --- | --- |
-| Wayland | No | No |
-| Written in | Python, GTK 3 | Vala, GTK 3 |
-| Screen edges | Top, bottom | Top, bottom, left, right |
-| Several docks at once | No | Yes |
-| Icon size | 32, 42 or 52 px | 24 to 128 px |
-| Hover zoom | Up to 150% | Up to 200% |
-| Hiding modes | 3, plus full screen | 6 |
-| On hover | Panel with window thumbnails and, optionally, tabs | Tooltip |
-| Right-click menu with app actions | No | Yes |
-| Music player on the dock | Built in (MPRIS), with optional lyrics | Not among the bundled docklets |
-| CPU and RAM | Rings, history, cores, swap, PSI, alerts and the five heaviest processes | CPU monitor docklet |
-| Network | Speed on the dock, graphs, and totals per day, week and month | Not among the bundled docklets |
-| Extensible with docklets | No | Yes, seven bundled |
-| Settings per monitor | Yes, in one dock | Through separate docks |
-| Interface languages | Brazilian Portuguese | About 60 translations |
-| License | MIT | GPL-3.0 |
+| Wayland | Não | Não |
+| Escrito em | Python, GTK 3 | Vala, GTK 3 |
+| Bordas da tela | Em cima, embaixo | Em cima, embaixo, esquerda, direita |
+| Vários docks ao mesmo tempo | Não | Sim |
+| Tamanho dos ícones | 32, 42 ou 52 px | 24 a 128 px |
+| Ampliação | Até 150% | Até 200% |
+| Modos de ocultação | 3, mais tela cheia | 6 |
+| Ao passar o mouse | Painel com miniaturas das janelas e, opcionalmente, guias | Dica com o nome |
+| Menu do botão direito com ações do aplicativo | Não | Sim |
+| Player de música no dock | Incluído (MPRIS), com letra opcional | Não está entre os docklets incluídos |
+| CPU e RAM | Anéis, histórico, núcleos, swap, PSI, alertas e os cinco processos mais pesados | Docklet de monitor de CPU |
+| Rede | Velocidade e consumo por dia, semana e mês no dock, com gráficos no painel | Não está entre os docklets incluídos |
+| Extensível com docklets | Não | Sim, sete incluídos |
+| Ajustes por monitor | Sim, em um só dock | Por meio de docks separados |
+| Idiomas da interface | Português do Brasil | Cerca de 60 traduções |
+| Licença | MIT | GPL-3.0 |
 
-Need docklets, side edges or translations on X11? [Plank Reloaded](https://github.com/zquestz/plank-reloaded) is probably the better choice.
+Precisa de docklets, bordas laterais ou traduções no X11? O [Plank Reloaded](https://github.com/zquestz/plank-reloaded) provavelmente é a melhor escolha.
 
-## Performance
+## Desempenho
 
-Medians of three 10-second runs on 27 December 2026, in a nested X server with default settings, closed panels and no interaction:
+Medianas de três rodadas de 10 segundos em 27 de dezembro de 2026, em um servidor X aninhado, com a configuração padrão, painéis fechados e sem interação:
 
-| State | CPU (one core) | RSS | PSS |
+| Estado | CPU (um núcleo) | RSS | PSS |
 | --- | ---: | ---: | ---: |
-| Idle | 0.1% | 50.0 MiB | 22.9 MiB |
-| Player reporting a track | 0.2% | 59.0 MiB | 25.7 MiB |
+| Repouso | 0,1% | 50,0 MiB | 22,9 MiB |
+| Player informando uma faixa | 0,2% | 59,0 MiB | 25,7 MiB |
 
-**Plank is lighter in isolation.** In an earlier single 5-second run, idle Plank used 17.2 MiB of PSS and Arara Dock 28.8 MiB. In one 20-second reading on a real session with both open, they were in the same range: 21.9 and 22.0 MiB. That is too small a sample to name a winner.
+**Isolado, o Plank é mais leve.** Em uma rodada anterior única, de 5 segundos, o Plank em repouso usou 17,2 MiB de PSS e o Arara Dock, 28,8 MiB. Em uma leitura de 20 segundos na sessão real, com os dois abertos, ficaram na mesma faixa: 21,9 e 22,0 MiB. É uma amostra pequena demais para apontar um vencedor.
 
-**Window previews, the process list, lyrics and the network tile came after these runs.** The first three do no work while their panel is closed. With the panels open, on the nested server, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
+**As prévias de janelas, a lista de processos, a letra e o widget de rede vieram depois dessas rodadas.** Os três primeiros não trabalham com o painel fechado. Com os painéis abertos, no servidor aninhado, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
 
-**The network tile is the one addition that always runs.** It reads `/proc/net/dev` once per second, on the same one second beat as the other widgets, and repaints only when the text on it changes. It writes its history at most once a minute. On the nested server the default configuration idled at 0.33% CPU and 6 voluntary context switches per second with the tile, against 0.2% and 5 without it. That difference is within the variation between runs.
+**O widget de rede é o único acréscimo que trabalha o tempo todo.** Ele lê `/proc/net/dev` uma vez por segundo, no mesmo ritmo dos outros widgets, e só redesenha quando o texto muda. Os totais exibidos vêm da memória, não do arquivo de histórico, que é gravado no máximo uma vez por minuto. No servidor aninhado, a configuração padrão em repouso fica em cerca de 0,3 a 0,4% de CPU e 6 trocas de contexto voluntárias por segundo. Uma rodada anterior sem o widget deu 0,2% e 5, diferença que está dentro da variação entre rodadas.
 
-On the owner's desktop, with every panel closed, a 20-second reading before the tile was added gave 0.25% CPU and 43 MiB of memory. It has not been repeated since.
+**Na área de trabalho do dono**, com todos os widgets ligados e todos os painéis fechados, a última leitura, de 30 segundos em 28 de dezembro de 2026, deu 0,33% de um núcleo de CPU e 42 MiB de memória (PSS). É uma única amostra curta.
 
-These figures cover the dock process only, not the compositor, GPU or battery. CPU values this low are at the limit of the counter's resolution. Hours of use have not been measured. The [technical study](docs/ESTUDO.md) (in Portuguese) has the method, every table and a memory leak found and fixed along the way.
+Os números cobrem só o processo do dock, não o compositor, a GPU ou a bateria. Valores de CPU tão baixos estão no limite da resolução do contador. O uso por horas ainda não foi medido. O [estudo técnico](docs/ESTUDO.md) traz o método, todas as tabelas e um vazamento de memória encontrado e corrigido no caminho.
 
-## Architecture
+## Arquitetura
 
-Python and GTK, with no web view and no server. The core has no GTK dependency, so most rules are tested without a display.
+Python e GTK, sem WebView e sem servidor. O núcleo não depende do GTK, então a maior parte das regras é testada sem tela.
 
 ```mermaid
 flowchart LR
-    X11["X11 windows (Wnck)"] --> apps
+    X11["Janelas X11 (Wnck)"] --> apps
     MPRIS["Players (MPRIS)"] --> media
-    PIXELS["Window contents (libX11)"] --> preview --> overview
-    PROC["/proc and /sys"] --> core
+    PIXELS["Conteúdo das janelas (libX11)"] --> preview --> overview
+    PROC["/proc e /sys"] --> core
     core <--> HISTORY["traffic.json"]
-    LRCLIB["lrclib.net (opt-in)"] --> lyrics --> widgets
-    EXT["Browser extension"] --> HOST["browser/host"] --> tabs
+    LRCLIB["lrclib.net (opcional)"] --> lyrics --> widgets
+    EXT["Extensão do navegador"] --> HOST["browser/host"] --> tabs
     tabs --> overview --> apps
     media --> widgets
     core --> widgets
@@ -317,58 +326,63 @@ flowchart LR
     widgets --> dock
     settings --> dock
     glass --> dock
-    dock --> xstrut --> WM["Reserved screen space"]
+    dock --> xstrut --> WM["Espaço reservado na tela"]
 ```
 
-| Module | Responsibility |
+| Módulo | Responsabilidade |
 | --- | --- |
-| [`core.py`](araradock/core.py) | Window matching, metrics, process list, traffic history, preferences and geometry, without GTK |
-| [`dock.py`](araradock/dock.py) | Main window, position, hiding and application lifecycle |
-| [`apps.py`](araradock/apps.py) | Launchers, window tracking, zoom and drag |
-| [`overview.py`](araradock/overview.py) | Hover panel: a card per window, or the text list with tabs |
-| [`preview.py`](araradock/preview.py) | Window thumbnails read through libX11, scaled at once and never stored |
-| [`widgets.py`](araradock/widgets.py) | Music, performance and network widgets and their panels |
-| [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | MPRIS players, and optional covers from the known hosts |
-| [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
-| [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
-| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materials, shadow and icons in Cairo, and GTK styles |
-| [`settings.py`](araradock/settings.py) | Preferences window and monitor profiles |
-| [`xstrut.py`](araradock/xstrut.py) | Screen space reservation through libX11 |
-| [`integrate.py`](araradock/integrate.py) | Menu, autostart, browser registration and removal |
+| [`core.py`](araradock/core.py) | Associação de janelas, métricas, lista de processos, histórico de rede, preferências e geometria, sem GTK |
+| [`dock.py`](araradock/dock.py) | Janela principal, posição, ocultação e ciclo de vida do aplicativo |
+| [`apps.py`](araradock/apps.py) | Lançadores, acompanhamento de janelas, zoom e arraste |
+| [`overview.py`](araradock/overview.py) | Painel com um cartão por janela, ou a lista de texto com guias |
+| [`preview.py`](araradock/preview.py) | Miniaturas das janelas lidas pela libX11, reduzidas na hora e nunca gravadas |
+| [`widgets.py`](araradock/widgets.py) | Widgets de música, desempenho e rede e seus painéis |
+| [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | Players MPRIS e capas opcionais dos servidores conhecidos |
+| [`lyrics.py`](araradock/lyrics.py) | Letra opcional de `lrclib.net`, mantida só em memória |
+| [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Consulta de guias por D-Bus, ponte nativa e extensões |
+| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materiais, sombra e ícones em Cairo, e estilos GTK |
+| [`settings.py`](araradock/settings.py) | Janela de preferências e perfis por monitor |
+| [`xstrut.py`](araradock/xstrut.py) | Reserva de espaço na tela pela libX11 |
+| [`integrate.py`](araradock/integrate.py) | Menu, inicialização, registro do navegador e remoção |
 
-## Tests
+## Testes
 
-| Suite | Command | Needs |
+| Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unit, 75 tests | `/usr/bin/python3 -m unittest -v` | No display |
-| Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 43 tests | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
-| Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
-| Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
+| Unidade, 76 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
+| Componentes, 44 testes, cerca de 40 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
+| Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
-The graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display.
+O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. As suítes que precisam de um servidor X só rodam à mão.
 
-Counts are from 28 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. If one fails for you, run the suite again and tell us which.
+As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display.
 
-`/usr/bin/python3 tools/package.py` builds a portable archive at `dist/arara-dock-x11.zip`, without personal settings.
+Contagens de 28 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Se uma falhar aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
-## Roadmap
+`/usr/bin/python3 tools/package.py` gera um pacote portátil em `dist/arara-dock-x11.zip`, sem preferências pessoais.
 
-1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, lyrics with real players, a full month of traffic totals and long use.
-2. **Try the tab extension in real browsers**, including Snap packages.
-3. **Consider other tab providers**, such as code editors, only where they can list and activate tabs reliably.
+## Próximos passos
 
-Wayland would need its own backend and is not promised. The [product plan](PLANO.md) (in Portuguese) has the open items and the history of fixes, and the [changelog](CHANGELOG.md) lists what changed. Bugs and ideas go to [GitHub issues](https://github.com/thierryrene/arara-dock/issues).
+Os itens abertos estão na [página de issues](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
-## Contributing
+1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, letra com players reais, um mês inteiro de totais de rede e uso prolongado.
+2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
+3. **Traduzir a interface**, que só existe em português do Brasil.
+4. **Avaliar outros provedores de guias**, como editores de código, só onde for possível listar e ativar guias de forma confiável.
 
-Reports from other distributions, monitors and players are especially useful, and so is help translating the interface. Start with [CONTRIBUTING.md](CONTRIBUTING.md). For vulnerabilities, see [SECURITY.md](SECURITY.md).
+Wayland exigiria um backend próprio e não é uma promessa. O [plano de produto](PLANO.md) traz os itens abertos e o histórico de correções, e o [changelog](CHANGELOG.md) (em inglês) lista o que mudou. Problemas e ideias vão para as [issues](https://github.com/thierryrene/arara-dock/issues/new/choose).
 
-## License
+## Contribuir
 
-Arara Dock is released under the [MIT License](LICENSE).
+Relatos de outras distribuições, monitores e players são especialmente úteis, assim como ajuda para traduzir a interface. As [issues abertas](https://github.com/thierryrene/arara-dock/issues) mostram o que está pendente. Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md). Para vulnerabilidades, veja o [SECURITY.md](SECURITY.md). Os dois estão em inglês.
 
-## Acknowledgements
+## Licença
 
-- [Plank](https://launchpad.net/plank), the inspiration, and [Plank Reloaded](https://github.com/zquestz/plank-reloaded), which keeps it going. Both were studied as references. Arara Dock is a new codebase, not a fork, and does not copy their code, themes or preferences.
-- The GTK, PyGObject, Wnck and Cairo projects, which do the heavy lifting.
+O Arara Dock é distribuído sob a [Licença MIT](LICENSE).
+
+## Agradecimentos
+
+- [Plank](https://launchpad.net/plank), a inspiração, e [Plank Reloaded](https://github.com/zquestz/plank-reloaded), que o mantém vivo. Os dois foram estudados como referência. O Arara Dock é uma base de código nova, não um fork, e não copia código, temas nem preferências deles.
+- Os projetos GTK, PyGObject, Wnck e Cairo, que fazem o trabalho pesado.
