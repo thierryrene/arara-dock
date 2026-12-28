@@ -1,6 +1,7 @@
 """Drives the bouncing icons of a launcher list. Nothing here runs while they all rest."""
 from .bounce import Bounce, peak, shift
 from .glass import icon_box, paint_art
+from .themes import look_of, progress
 
 BADGE = 4  # how far a counter sticks out above its icon
 DROP = 2  # the icon's own shadow, below it
@@ -15,6 +16,7 @@ class Bouncer:
     def __init__(self, apps):
         self.apps, self.edge = apps, apps.prefs['edge']
         self.enabled = apps.prefs['animations'] and apps.prefs['bounce']
+        self.fill = progress(look_of(apps.prefs))  # Another look rebuilds the list, and this too.
         self.bounces = {}  # group key -> Bounce, so a rebuilt tile goes on where it was
         self.top = self.tick = self.painter = None
 
@@ -144,7 +146,7 @@ class Bouncer:
                 x, y = self.spot(tile)
                 cr.save()
                 cr.translate(x, y + shift(self.edge, tile.rise))
-                paint_art(tile.image, cr, tile, self.edge == 'top')
+                paint_art(tile.image, cr, tile, self.edge == 'top', self.fill)
                 cr.restore()
         cr.restore()
         return False

@@ -790,6 +790,45 @@ class Components(unittest.TestCase):
                     self.at_rest()
                     self.assertEqual(pixels(), still)
 
+    def test_bounce_wears_every_theme_and_accent(self):
+        dock = self.dock
+        for key, theme in SHIPPED.items():
+            for accent in ('theme', 'pink'):
+                with self.subTest(theme=key, accent=accent):
+                    dock.saved = dict(self.prefs, theme=key, accent=accent)
+                    dock.build()
+                    tile, other = dock.apps.launchers()[:2]
+                    fill = progress(dock.prefs['look'])
+                    with self.held():
+                        dock.entries.update(':1.99', 'application://' + tile.desktop_id, {
+                            'count': 12, 'count-visible': True, 'progress': .75,
+                            'progress-visible': True})
+                        dock.entries.update(':1.99', 'application://' + other.desktop_id,
+                                            {'urgent': True})
+                        self.until(lambda: tile.mark and other.group_key in dock.apps.bouncer.bounces)
+                        dock.apps.bouncer.open(tile.group_key)
+                    settle(150)
+
+                    def look():
+                        found = self.bar_pixels()(dock)
+                        red = sum(r > 180 and g < 80 and b < 100 for r, g, b in found)
+                        return found.count(fill), red
+                    filled, red = look()
+                    self.assertGreater(filled, 40)
+                    self.assertGreater(red, 60)
+                    self.frame(0)
+                    self.frame(.5)
+                    self.assertGreater(min(tile.rise, other.rise), 15)
+                    flying = look()
+                    self.assertGreater(flying[0], filled * .8)  # The bar went up in its colour,
+                    self.assertGreater(flying[1], red * .8)  # and so did the counter.
+                    # The ring stays on the tile, where the icon lands.
+                    ring = (179, 92, 0) if theme.mode == 'light' else (255, 180, 84)
+                    self.assertIn(ring, self.bar_pixels()(other))
+                    dock.apps.bouncer.clear()
+                    self.at_rest()
+                    dock.entries.forget(':1.99')
+
     def test_bounce_can_be_turned_off(self):
         for change in ({'bounce': False}, {'animations': False}):
             self.dock.saved = dict(self.prefs, **change)
