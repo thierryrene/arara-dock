@@ -1878,18 +1878,30 @@ class Components(unittest.TestCase):
 
         def state():
             settle(700)
-            return tile.count, tile.image.get_icon_name()[0], tile.get_tooltip_text()
+            return tile.count, tile.get_tooltip_text()
 
-        self.assertEqual(state(), (0, 'user-trash-symbolic', 'Lixeira vazia'))
+        def drawn():
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 30, 30)
+            tile.image.draw(cairo.Context(canvas))
+            canvas.flush()
+            return bytes(canvas.get_data())
+
+        self.assertEqual(state(), (0, 'Lixeira vazia'))
+        empty = drawn()
+        self.assertTrue(any(empty))
         files = [Path(folder.name) / name for name in ('um', 'dois')]
         for path in files:
             path.write_text('x')
         tile.drop([files[0].as_uri()])
-        self.assertEqual(state(), (1, 'user-trash-full-symbolic', 'Lixeira: 1 item'))
+        self.assertEqual(state(), (1, 'Lixeira: 1 item'))
+        full = drawn()
+        self.assertNotEqual(full, empty)
         self.assertFalse(files[0].exists())
         # A change made by someone else reaches the tile through the monitor.
         Gio.File.new_for_path(str(files[1])).trash(None)
-        self.assertEqual(state()[::2], (2, 'Lixeira: 2 itens'))
+        with patch.object(tile.image, 'queue_draw') as redraw:
+            self.assertEqual(state(), (2, 'Lixeira: 2 itens'))
+            redraw.assert_not_called()  # It looks the same.
         error.assert_not_called()
         tile.drop(['https://example.org/a'])
         settle(300)
@@ -1900,6 +1912,7 @@ class Components(unittest.TestCase):
             add.assert_not_called()
         self.assertEqual(tile.trash.empty(), [])  # The sandbox trash.
         self.assertEqual(state()[0], 0)
+        self.assertEqual(drawn(), empty)
 
     def test_trash_failures_are_always_shown(self):
         tile, area = self.dock.widgets['trash'], self.dock.workarea()
@@ -2906,6 +2919,25 @@ class Components(unittest.TestCase):
                 view.key(view, press_enter)
             activate.assert_called_once_with(5)
             self.assertEqual((view.capture_timer, view.capture_idle, view.shots), (None, None, {}))
+
+    def test_what_is_always_in_sight_needs_no_themed_icon(self):
+        """The first symbolic icon, an SVG, makes GTK load a library of 8 MiB that then stays."""
+        apps, dock = self.dock.apps, self.dock
+
+        def images(widget):
+            found = [widget] if isinstance(widget, Gtk.Image) and widget.get_mapped() else []
+            if isinstance(widget, Gtk.Container):
+                widget.forall(lambda child: found.extend(images(child)))
+            return found
+
+        self.assertEqual(images(dock.shelf), [])
+        with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail):
+            view = Overview(apps, apps.get_children()[0], True)
+            self.addCleanup(view.destroy)
+            settle(200)
+            self.assertEqual(len(view.cards.get_children()), 2)
+            self.assertEqual(images(view), [])
 
     def test_preview_card_close_button(self):
         apps = self.dock.apps
