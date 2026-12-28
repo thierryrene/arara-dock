@@ -1,0 +1,123 @@
+"""Drives the bouncing icons of a launcher list. Nothing here runs while they all rest."""
+from .bounce import Bounce, peak, shift
+from .glass import icon_box, paint_art
+
+BADGE = 4  # how far a counter sticks out above its icon
+DROP = 2  # the icon's own shadow, below it
+
+
+class Bouncer:
+    """The tick callback and the draw handler exist only while an icon is off the ground.
+
+    A tile is too small to jump in and the scrolled list clips its children, so an icon in the
+    air is drawn by the dock window, over the bar and the transparent margin around it.
+    """
+    def __init__(self, apps):
+        self.apps, self.edge = apps, apps.prefs['edge']
+        self.enabled = apps.prefs['animations'] and apps.prefs['bounce']
+        self.bounces = {}  # group key -> Bounce, so a rebuilt tile goes on where it was
+        self.top = self.tick = self.painter = None
+
+    def open(self, key):
+        self.begin(key, Bounce.open)
+
+    def call(self, key):
+        self.begin(key, Bounce.call)
+
+    def begin(self, key, reason):
+        if self.enabled:
+            reason(self.bounces.setdefault(key, Bounce()))
+            self.wake()
+
+    def opened(self, key):
+        if key in self.bounces:
+            self.bounces[key].opened()
+
+    def answered(self, key):
+        if key in self.bounces:
+            self.bounces[key].answered()
+
+    def wake(self):
+        """Run whatever waits for a frame. A hidden dock has none: it wakes when shown."""
+        top = self.apps.get_toplevel()
+        if self.bounces and self.tick is None and top.get_mapped():
+            self.top = top
+            self.painter = top.connect_after('draw', self.draw)
+            self.tick = self.apps.add_tick_callback(self.step)
+
+    def rest(self):
+        """Let go of the frame clock and of the window."""
+        if self.tick is not None:
+            self.apps.remove_tick_callback(self.tick)
+            self.top.disconnect(self.painter)
+            self.top = self.tick = self.painter = None
+
+    def clear(self):
+        self.bounces.clear()
+        for tile in self.apps.launchers():
+            self.release(tile)
+        self.rest()
+
+    def release(self, tile):
+        """Put the icon back on its tile, leaving no trace where it was."""
+        if tile.rise is not None:
+            tile.rise = None
+            self.redraw(tile)
+
+    def step(self, apps, clock):
+        now = clock.get_frame_time() / 1e6
+        tiles = {tile.group_key: tile for tile in apps.launchers()}
+        for key, bounce in list(self.bounces.items()):
+            tile = tiles.get(key)
+            fraction = bounce.rise(now) if tile else None
+            if fraction is None:
+                del self.bounces[key]
+                if tile:
+                    self.release(tile)
+            else:
+                tile.rise = fraction * self.peak(tile)
+                self.redraw(tile)
+        if not self.bounces:
+            self.rest()
+        return bool(self.bounces)
+
+    def spot(self, tile):
+        """Where the tile's drawing starts in the window; None once it left the window."""
+        return self.top and tile.image.translate_coordinates(self.top, 0, 0)
+
+    def peak(self, tile):
+        """The room follows the lens: a zoomed icon starts closer to the end of the window."""
+        _, _, y, size = icon_box(tile.image, tile, self.edge == 'top')
+        origin = self.spot(tile)[1]
+        if self.edge == 'top':
+            room = self.top.get_allocated_height() - (origin + y + size) - DROP
+        else:
+            room = origin + y - (BADGE if tile.mark and tile.mark.count else 0)
+        return peak(size, room)
+
+    def redraw(self, tile):
+        """Only the column between the tile and the end of the window it jumps towards."""
+        spot = self.spot(tile)
+        if spot:
+            x, y = spot
+            width, height = tile.image.get_allocated_width(), tile.image.get_allocated_height()
+            if self.edge == 'top':
+                self.top.queue_draw_area(x, y, width, self.top.get_allocated_height() - y)
+            else:
+                self.top.queue_draw_area(x, 0, width, y + height)
+
+    def draw(self, top, cr):
+        view = self.apps.get_parent()  # A list too long for the screen still ends where it did.
+        cr.save()
+        cr.rectangle(view.translate_coordinates(top, 0, 0)[0], 0,
+                     view.get_allocated_width(), top.get_allocated_height())
+        cr.clip()
+        for tile in self.apps.launchers():
+            if tile.rise is not None:
+                x, y = self.spot(tile)
+                cr.save()
+                cr.translate(x, y + shift(self.edge, tile.rise))
+                paint_art(tile.image, cr, tile, self.edge == 'top')
+                cr.restore()
+        cr.restore()
+        return False

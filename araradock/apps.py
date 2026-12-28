@@ -13,6 +13,8 @@ from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_
 from .glass import paint_icon, texture
 from .stacks import pin_dropped
 from .themes import indicator, look_of, progress
+from .bounce import PATIENCE
+from .bouncer import Bouncer
 from . import launcher
 
 ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
@@ -103,6 +105,7 @@ class Apps(Gtk.Box):
         self.dragging = False
         if not prefs['animations'] or prefs['zoom'] == 100:
             styled(self, 'still')  # no lens: CSS marks the hovered launcher instead
+        self.bouncer = Bouncer(self)
         self.accept_drops(self)  # the gaps between launchers and the separators' surroundings
         self.launching = {}  # desktop id -> timeout that gives up waiting for a window
         self.watched = {}  # xid -> (window, handler ids), released when the window closes
@@ -118,6 +121,7 @@ class Apps(Gtk.Box):
             # Already asking when the dock started: marked, but nothing new to announce.
             self.note_request(win, signal=False)
         self.reload()
+        self.bouncer.clear()  # What was already marked when the list was built stays put.
 
     def stop_zoom(self):
         if self.unzoom_timer is not None:
@@ -133,6 +137,7 @@ class Apps(Gtk.Box):
             self.entries.listener = None
         self.close_menu()
         self.stop_zoom()
+        self.bouncer.clear()
         self.icons.disconnect(self.icon_handler)
         self.cancel_hover()
         for handler in self.handlers:
@@ -239,6 +244,10 @@ class Apps(Gtk.Box):
                     new = new or button.group_key not in self.flagged
                     urgent = True
             toggle(button, 'urgent', urgent)
+            if new:
+                self.bouncer.call(button.group_key)
+            elif not urgent:
+                self.bouncer.answered(button.group_key)
             fresh = fresh or new
         self.flagged = published
         self.answered &= published
@@ -319,6 +328,8 @@ class Apps(Gtk.Box):
                 btn.group_key = key
                 self.add(btn)
             elif not is_separator(key):
+                if any(win.get_xid() not in btn.xids for win in windows):
+                    self.bouncer.opened(key)
                 self.refresh(btn, app, info, windows)
                 if self.overview and self.overview.anchor is btn:
                     if windows:
@@ -360,6 +371,8 @@ class Apps(Gtk.Box):
         # A destroyed tile sends no leave or drag-end: drop every reference to it.
         if self.menu and self.menu.get_attach_widget() is btn:
             self.close_menu()
+        if not is_separator(btn.group_key):
+            self.bouncer.release(btn)
         btn.destroy()
         self.moving = [move for move in self.moving if move[0] is not btn]
         if btn is self.drag_source:
@@ -459,6 +472,7 @@ class Apps(Gtk.Box):
         btn.add(btn.image)
         btn.xids, btn.gicon, btn.base = (), None, None
         btn.mark = None
+        btn.rise = None  # how far a bounce takes the icon off the tile; None at rest
         self.refresh(btn, app, info, windows)
         self.load_icon(btn)
         if btn.desktop_id in self.launching and not windows:
@@ -521,8 +535,9 @@ class Apps(Gtk.Box):
         key = btn.desktop_id
         if key in self.launching:
             GLib.source_remove(self.launching[key])
-        self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
+        self.launching[key] = GLib.timeout_add(PATIENCE * 1000, self.launch_expired, key)
         styled(btn, 'launching')
+        self.bouncer.open(btn.group_key)
 
     def dismiss_popups(self):
         self.cancel_hover()
@@ -564,8 +579,10 @@ class Apps(Gtk.Box):
         action = launcher.new_window_action(info.list_actions())
         if not btn.xids and btn.desktop_id:
             self.expect_window(btn)
+        self.bouncer.open(btn.group_key)
         if not self.launch(info, action):
             self.end_launch(btn.desktop_id)
+            self.bouncer.opened(btn.group_key)
 
     def launch(self, info, action=None):
         context = Gdk.Display.get_default().get_app_launch_context()
@@ -668,6 +685,7 @@ class Apps(Gtk.Box):
         for btn in self.launchers():
             if btn.desktop_id == key:
                 btn.get_style_context().remove_class('launching')
+                self.bouncer.opened(btn.group_key)
 
     def open_list(self, btn, passive):
         self.cancel_hover()

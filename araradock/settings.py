@@ -120,6 +120,7 @@ class Settings(Gtk.Window):
         row('hide', 'Ocultar o dock', {'none': 'Nunca', 'smart': 'Quando sobreposto',
                                      'dodge': 'Com janela maximizada', 'auto': 'Automaticamente'})
         row('animations', 'Animações e ampliação')
+        row('bounce', 'Ícones saltam ao abrir e ao pedir atenção')
         self.fields['monitor'].connect('changed', self.profile_changed)
         grid = page('behavior', 'Interação')
         row('fullscreen', 'Ocultar em tela cheia')
@@ -173,7 +174,8 @@ class Settings(Gtk.Window):
         for spec in WIDGETS:
             self.fields[spec.key].connect('notify::active', self.order_list.refresh)
         for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
-                               ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom')]:
+                               ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom'),
+                               ('animations', 'bounce')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
         for target, flags in [('theme', 6), ('theme_light', 2), ('theme_dark', 2)]:  # 6 inverts.
             self.fields['follow_system'].bind_property('active', self.fields[target], 'sensitive', flags)

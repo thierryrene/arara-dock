@@ -287,6 +287,7 @@ class Dock(Gtk.ApplicationWindow):
             self.hidden = False
             self.show()
             self.place(self, self.get_allocation())
+            self.apps.bouncer.wake()  # A request made while the dock was hidden.
 
     def signal_attention(self):
         """Show a hidden dock for a moment, unless it hides for a full screen window."""
@@ -345,6 +346,7 @@ class Dock(Gtk.ApplicationWindow):
             self.hidden = True
             self.apps.cancel_hover()
             self.apps.zoom(None)
+            self.apps.bouncer.clear()
             self.hide()
         elif not hide and self.hidden:
             self.reveal()
