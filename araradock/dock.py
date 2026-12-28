@@ -130,7 +130,13 @@ class Dock(Gtk.ApplicationWindow):
             self.watch = None
 
     def poll_visibility(self, needed):
-        """The pointer has no signal: follow it only while a window covers the dock."""
+        """The pointer has no signal: follow it only while a window covers the dock.
+
+        That is 5.5 wake-ups a second for as long as a maximised window is open, 0.2 to 0.4% of a
+        core and the same as the smart mode. A strip along the edge that reports the pointer
+        would need none, but it would take the clicks meant for the top of that window, and
+        it would miss a pointer that goes past it into the panel of the desktop.
+        """
         if needed and self.visibility_timer is None:
             self.visibility_timer = GLib.timeout_add(180, self.visibility)
         elif not needed and self.visibility_timer is not None:
