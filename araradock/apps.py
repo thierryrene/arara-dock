@@ -108,6 +108,7 @@ class Apps(Gtk.Box):
         self.bouncer = Bouncer(self)
         self.accept_drops(self)  # the gaps between launchers and the separators' surroundings
         self.launching = {}  # desktop id -> timeout that gives up waiting for a window
+        self.arrived = set()  # xids opened while a launch waits, in case a filter hides them
         self.watched = {}  # xid -> (window, handler ids), released when the window closes
         self.index = None
         self.app_monitor = Gio.AppInfoMonitor.get()
@@ -189,6 +190,8 @@ class Apps(Gtk.Box):
         self.watch(win)
         if win.get_pid() != os.getpid():
             self.note_request(win)
+            if self.launching or self.bouncer.bounces:
+                self.arrived.add(win.get_xid())
         self.schedule(screen, win)
 
     def window_closed(self, screen, win):
@@ -300,22 +303,30 @@ class Apps(Gtk.Box):
                 groups[key] = (app, app, [])
         pins = Matcher([entry(group[0]) for group in groups.values() if group[0]], ambiguous,
                        loose=True)
+
+        def named(win):
+            return window_group(win.get_class_group_name(), win.get_class_instance_name(),
+                                pins, catalog) or str(win.get_xid())
+
+        away = []
         for win in self.screen.get_windows():
             if win.is_skip_tasklist() or win.get_window_type() not in (
                     Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG):
                 continue
             if (self.prefs['workspace'] and win.get_workspace()
                     and win.get_workspace() != self.screen.get_active_workspace()):
+                away.append(win)
                 continue
             if win.get_pid() == os.getpid():
                 continue
             if self.prefs['monitor_windows']:
                 here = self.sides[win.get_xid()] = self.here(win)
                 if not here:
+                    away.append(win)
                     continue
-            key = window_group(win.get_class_group_name(), win.get_class_instance_name(),
-                               pins, catalog) or str(win.get_xid())
+            key = named(win)
             groups.setdefault(key, (None, installed.get(key), []))[2].append(win)
+        self.answer_launches(away, named)
         for index, (key, (app, info, windows)) in enumerate(groups.items()):
             if windows:
                 self.end_launch(key)
@@ -344,6 +355,17 @@ class Apps(Gtk.Box):
         self.mark_urgency()
         if self.hovered and self.get_mapped() and self.get_children() != before:
             self.zoom(self.hovered)
+
+    def answer_launches(self, away, named):
+        """A window that opens where a filter hides it is still the one its launch waits for."""
+        self.arrived &= {win.get_xid() for win in away}
+        for win in away:
+            xid = win.get_xid()
+            key = named(win) if xid in self.arrived else str(xid)
+            if key != str(xid):  # Otherwise its class may still come.
+                self.arrived.discard(xid)  # It answers one launch, not the next.
+                self.end_launch(key)
+                self.bouncer.opened(key)
 
     def show_marks(self):
         """Counters and progress on the tiles; only the ones that changed are redrawn."""

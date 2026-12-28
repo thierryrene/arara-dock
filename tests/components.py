@@ -1469,6 +1469,82 @@ class Components(unittest.TestCase):
             self.assertTrue(tile.get_style_context().has_class('urgent'))
             announce.assert_called_once_with()  # Still asking when it arrives here.
 
+    def test_monitor_filter_leaves_no_icon_in_mid_air(self):
+        self.two_monitors()
+        dock = self.dock
+        dock.saved = dict(dock.saved, monitor_windows=True, tabs=False)
+        dock.update_layout()
+        settle()  # Tiles without a size have no height to jump.
+        apps = dock.apps
+        home, far = (100, 100, 400, 300), (1500, 100, 400, 300)
+        old, new = self.placed_window(far), self.placed_window(far, 2)
+        near = self.placed_window(home, 3)
+        guest = self.placed_window(home, 4, 'arara-other')
+        for window in (old, new, near, guest):
+            window.asking, window.get_transient = False, lambda: None
+            window.needs_attention = lambda window=window: window.asking
+        screen = Mock()
+        screen.get_active_window.return_value = None
+        screen.get_active_workspace.return_value = 'um'
+        shown = []
+        screen.get_windows.side_effect = lambda: list(shown)
+
+        def reload(*windows):
+            shown[:] = windows
+            if apps.pending:
+                GLib.source_remove(apps.pending)
+            apps.reload()
+
+        with patch.object(apps, 'screen', screen), patch.object(dock, 'signal_attention'), \
+                self.held():
+            reload(old)
+            tile = next(b for b in apps.launchers() if b.group_key == 'firefox.desktop')
+            apps.clicked(tile, Mock(), 'Teste')
+            self.frame(0)
+            self.frame(.5)
+            reload(old)  # The window it has over there is not the one it waits for.
+            self.assertIn(tile.desktop_id, apps.launching)
+            shown.append(new)
+            apps.window_opened(screen, new)
+            name, new.get_class_group_name = new.get_class_group_name, lambda: ''
+            new.get_class_instance_name = lambda: ''
+            reload(old, new)  # Some set their class only later.
+            self.assertIn(tile.desktop_id, apps.launching)
+            new.get_class_group_name = new.get_class_instance_name = name
+            reload(old, new)
+            self.assertFalse(apps.launching or apps.arrived)
+            self.assertFalse(tile.get_style_context().has_class('launching'))
+            self.assertFalse(tile.xids)
+            self.assertIsNotNone(tile.rise)  # It lands before it stops.
+            self.frame(1.01)
+            self.at_rest()
+
+            # A request that leaves for the other monitor is no longer this dock's.
+            reload(near)
+            near.asking = True
+            apps.state_changed(near, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(tile.rise, 15)
+            near.rect = far
+            reload(near)
+            self.frame(1.01)
+            self.at_rest()
+
+            # Neither is an unpinned application, whose tile goes away with its window.
+            guest.asking = True
+            apps.window_opened(screen, guest)
+            reload(guest)
+            tile = next(b for b in apps.launchers() if b.desktop_id is None)
+            self.assertIn(tile.group_key, apps.bouncer.bounces)
+            self.frame(0)
+            self.frame(.5)
+            guest.rect = far
+            reload(guest)
+            self.assertNotIn(tile, apps.launchers())
+            self.frame(.6)
+            self.at_rest()
+
     def test_hide_and_monitor_filter_preferences(self):
         dock = self.dock
         dock.settings()
