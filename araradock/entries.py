@@ -14,6 +14,7 @@ from .core import Matcher, is_pin, normalize
 INTERFACE = 'com.canonical.Unity.LauncherEntry'
 PREFIX = 'application://'
 MAX_APPS = 128
+MAX_PER_SENDER = 16  # so that one process cannot keep the others out
 INTERVAL = .2  # seconds between two redraws of one launcher
 
 State = namedtuple('State', 'count count_visible progress progress_visible urgent',
@@ -70,8 +71,12 @@ class Model:
         if owner is None and len(self.states) >= MAX_APPS:
             return None
         if owner != sender:  # Another process: nothing of the previous one carries over.
+            if sum(other == sender for other, _ in self.states.values()) >= MAX_PER_SENDER:
+                return None
             state = State()
         new = state._replace(**values)
+        if new == State():  # Nothing published any more, so it takes no place either.
+            return key if self.states.pop(key, None) else None
         self.states[key] = sender, new
         return key if new != state or owner != sender else None
 

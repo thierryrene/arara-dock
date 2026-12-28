@@ -32,8 +32,8 @@ code also has to keep working on Python 3.8. The unit suite had 76 tests on 28 D
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 44 tests, about 40 s
-    ./tests/check-ui.sh                         # end-to-end smoke test
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 105 tests, about 100 s
+    ./tests/check-ui.sh                         # end-to-end smoke test, about 60 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
 it did not allow for GLib timers with a granularity of one second. If one fails, run the suite again, and mention it in the pull request even if it then passes.
@@ -55,8 +55,8 @@ Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-sessi
 graphical suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit in seconds (90 for the
-component suite, 180 for the benchmark, 45 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. The
+`ARARA_TIMEOUT` changes the time limit in seconds (200 for the
+component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. The
 performance panel is drawn with made up process names, but the network panel shows the real
 interface names of your machine: check it before publishing it.
 

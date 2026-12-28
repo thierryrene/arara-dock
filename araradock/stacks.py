@@ -1,13 +1,21 @@
 """Pinned folders: a tile on the bar, a panel listing it, and their list in the preferences."""
 import os
 
+from . import background
 from .widgets import Gtk, Gdk, Gio, GLib, Panel, button, column, line, styled
 from .clipboard import fit
 from .core import MAX_FOLDERS, is_folder
-from .folders import dropped_folders, folder_name, list_folder, readable
+from .folders import Listing, dropped_folders, folder_name, list_folder, readable
 from .pins import following, insert, move
 
 FOLDER_TARGET = 'application/x-arara-folder'
+
+
+def pin_dropped(uris, pin):
+    """pin(the folders among dropped items); also True while the disk has not answered yet."""
+    answers = []
+    done = background.run(lambda: dropped_folders(uris), lambda paths: answers.append(pin(paths)))
+    return answers[0] if done else True
 
 
 def open_path(path):
@@ -40,7 +48,9 @@ class StackPanel(Panel):
         self.back = button('go-previous', 'Voltar', self.leave_folder)
         self.back.set_no_show_all(True)
         head.add(self.back)
-        self.title = line('', 'heading', 22)
+        # It takes whatever the width of the panel leaves: a small natural width keeps the panel
+        # from growing when the back button appears beside a long name.
+        self.title = line('', 'heading', 12)
         head.pack_start(self.title, True, True, 0)
         box.add(head)
         self.listing = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
@@ -57,16 +67,29 @@ class StackPanel(Panel):
         box.add(self.open_folder)
         self.tallest = max(160, min(420, anchor.get_toplevel().workarea().height - 240))
         super().__init__(anchor, box)
+        self.connect('destroy', self.forget)
         self.render()
 
+    def forget(self, *_):
+        self.ticket = None
+
     def render(self):
-        for row in self.listing.get_children():
-            row.destroy()
         path = self.trail[-1]
-        found = list_folder(path)
         self.title.set_text(folder_name(path))
         self.title.set_tooltip_text(readable(path))
         self.back.set_visible(len(self.trail) > 1)
+        ticket = self.ticket = object()
+
+        def show(found):
+            if ticket is self.ticket:  # Neither closed nor in another folder by now.
+                self.show_listing(found)
+
+        if not background.run(lambda: list_folder(path), show):
+            self.show_listing(Listing(error='Lendo a pasta…'))
+
+    def show_listing(self, found):
+        for row in self.listing.get_children():
+            row.destroy()
         for item in found.items:
             row = Gtk.ListBoxRow()
             row.item = item
@@ -122,14 +145,20 @@ class StackPanel(Panel):
 
 class FolderTile(Gtk.Button):
     def __init__(self, path, size, error):
-        name = folder_name(path)
         # A themed icon, so showing the tile does not touch the folder.
-        super().__init__(image=picture(Gio.ThemedIcon.new('folder'), size), tooltip_text=name)
+        super().__init__(image=picture(Gio.ThemedIcon.new('folder'), size),
+                         tooltip_text=readable(path))
         styled(self, 'tile')
         self.set_valign(Gtk.Align.CENTER)
-        self.get_accessible().set_name('Pasta ' + name)
         self.path, self.error, self.pop = path, error, None
         self.connect('clicked', self.expand)
+
+    def introduce(self, shared):
+        """Its name for a screen reader, with the place when another tile has the same one."""
+        name = 'Pasta ' + folder_name(self.path)
+        if shared:
+            name += ' em ' + readable(os.path.dirname(self.path.rstrip('/')))
+        self.get_accessible().set_name(name)
 
     def expand(self, *_):
         if self.pop:
@@ -160,6 +189,9 @@ class Stacks(Gtk.Box):
             self.reorder_child(tile, index)
         for tile in tiles.values():
             tile.destroy()
+        names = [folder_name(path) for path in self.paths]
+        for tile in self.get_children():
+            tile.introduce(names.count(folder_name(tile.path)) > 1)
         self.set_visible(bool(self.paths))
 
     def tile(self, path):
@@ -194,9 +226,9 @@ class Stacks(Gtk.Box):
         if info == 0:
             self.change(move(self.paths, data.get_data().decode('utf8', 'replace'), tile.path))
         else:
-            after = x > tile.get_allocated_width() / 2
-            self.pin(dropped_folders(data.get_uris()),
-                     following(self.paths, tile.path) if after else tile.path)
+            path, after = tile.path, x > tile.get_allocated_width() / 2
+            pin_dropped(data.get_uris(), lambda paths: self.get_parent() is not None and self.pin(
+                paths, following(self.paths, path) if after else path))
 
     def pin(self, paths, before=None):
         """Add folders in front of the one named, or at the end; False if nothing changed."""

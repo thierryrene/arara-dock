@@ -79,6 +79,7 @@ class Preferences(unittest.TestCase):
 class Emitter:
     def __init__(self, xid=0, pid=1, windows=()):
         self.xid, self.pid, self.windows, self.handlers = xid, pid, windows, {}
+        self.maximized = self.fullscreen = False
 
     def connect(self, name, handler):
         key = object()
@@ -102,6 +103,12 @@ class Emitter:
     def get_windows(self):
         return list(self.windows)
 
+    def is_maximized(self):
+        return self.maximized
+
+    def is_fullscreen(self):
+        return self.fullscreen
+
 
 class Watching(unittest.TestCase):
     def test_follows_windows_and_lets_go(self):
@@ -112,13 +119,27 @@ class Watching(unittest.TestCase):
         for name in Watch.SIGNALS:
             first.emit(name)
         screen.emit('active-workspace-changed', None)
-        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(calls), 3)
         screen.emit('window-opened', late)
-        late.emit('geometry-changed')
+        late.emit('state-changed')
         screen.emit('window-closed', late)
-        self.assertEqual((len(calls), late.handlers), (7, {}))
+        self.assertEqual((len(calls), late.handlers), (6, {}))
         watch.stop()
         self.assertEqual((first.handlers, screen.handlers), ({}, {}))
+
+    def test_dragging_an_ordinary_window_costs_nothing(self):
+        window, calls = Emitter(1), []
+        watch = Watch(Emitter(windows=[window]), lambda: calls.append(1), 9)
+        for _ in range(60):
+            window.emit('geometry-changed')
+        self.assertEqual(calls, [])
+        for state in ('maximized', 'fullscreen'):  # On its way to another monitor, say.
+            setattr(window, state, True)
+            window.emit('geometry-changed')
+            setattr(window, state, False)
+        self.assertEqual(len(calls), 2)
+        watch.stop()
+        self.assertEqual(window.handlers, {})
 
 
 if __name__ == '__main__':

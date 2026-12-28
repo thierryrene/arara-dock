@@ -1,6 +1,7 @@
 """Trash tile: empty or not, drop files on it, open or empty it."""
 import threading
 from .widgets import Gtk, Gdk, Gio, GLib, column, popup, styled
+from .glass import glyph, trash_can
 from .trashbin import Trash
 
 SETTLE = 200  # ms: a large move or deletion is one recount, not thousands.
@@ -15,8 +16,7 @@ class TrashTile(Gtk.Button):
         self.alive = True
         self.count = self.ticket = self.pending = None
         self.monitor = self.target = self.dialog = self.pop = None
-        self.image = Gtk.Image()
-        self.image.set_pixel_size(24)
+        self.image = glyph(lambda cr: trash_can(cr, bool(self.count)), 24)
         self.image.set_size_request(30, 30)
         self.add(self.image)
         self.present_count(0)
@@ -77,11 +77,11 @@ class TrashTile(Gtk.Button):
         self.background(self.trash.count, done)
 
     def present_count(self, count):
-        if count == self.count and self.image.get_icon_name()[0]:
+        if count == self.count and self.get_tooltip_text():
             return
+        if bool(count) != bool(self.count):
+            self.image.queue_draw()
         self.count = count
-        name = 'user-trash-full-symbolic' if count else 'user-trash-symbolic'
-        self.image.set_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR)
         text = ('Lixeira indisponível' if count is None else 'Lixeira vazia' if not count
                 else 'Lixeira: 1 item' if count == 1 else f'Lixeira: {count} itens')
         self.set_tooltip_text(text)

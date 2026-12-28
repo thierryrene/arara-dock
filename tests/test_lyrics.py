@@ -95,6 +95,14 @@ class Fetching(unittest.TestCase):
         with patch('araradock.lyrics.time.monotonic', return_value=131):
             self.assertEqual(lyrics.fetch('/b'), lyrics.MISSING)
 
+    def test_retry_after_is_bounded(self):
+        for wait in ('9' * 400, '9' * 30):
+            lyrics.blocked_until = 0
+            self.answer(429, b'', {'Retry-After': wait})
+            with patch('araradock.lyrics.time.monotonic', return_value=100):
+                self.assertEqual(lyrics.fetch('/a'), lyrics.FAILED)
+            self.assertEqual(lyrics.blocked_until, 100 + lyrics.MAX_WAIT)
+
 
 class Cache(unittest.TestCase):
     def test_recent_answers(self):

@@ -1,7 +1,8 @@
 import unittest
+from unittest.mock import patch
 
 from araradock.core import validate
-from araradock.history import History, LIMIT, SECRET, shorten, wanted
+from araradock.history import History, LIMIT, MAX_BYTES, SECRET, shorten, wanted
 
 
 class Model(unittest.TestCase):
@@ -42,6 +43,9 @@ class Model(unittest.TestCase):
         self.assertFalse(history.add('senha'))
         self.assertNotIn(b'senha', b''.join(history.refused))
         self.assertFalse(history.refuse(None))
+        with patch.object(history, 'digest') as digest:  # Never kept, so not worth hashing.
+            self.assertFalse(history.refuse('x' * (MAX_BYTES + 1)))
+        digest.assert_not_called()
 
     def test_only_unmarked_plain_text_is_wanted(self):
         text = ['TARGETS', 'UTF8_STRING', 'text/plain']

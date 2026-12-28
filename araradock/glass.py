@@ -232,6 +232,64 @@ def paint_icon(area, cr, btn, tint, edge, fill=MARK):
         cr.fill()
 
 
+def glyph(paint, size):
+    """A small icon of our own, in the text colour of wherever it sits.
+
+    The symbolic icons of a theme are SVG files, and the first one shown makes GTK load a whole
+    library that then stays in memory: too much for what is always, or at every hover, in sight.
+    """
+    area = Gtk.DrawingArea(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+    area.set_size_request(size, size)
+
+    def draw(area, cr):
+        context = area.get_style_context()
+        Gdk.cairo_set_source_rgba(cr, context.get_color(context.get_state()))
+        cr.translate((area.get_allocated_width() - size) / 2,
+                     (area.get_allocated_height() - size) / 2)
+        cr.scale(size/16, size/16)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        paint(cr)
+
+    area.connect('draw', draw)
+    return area
+
+
+def cross(cr):
+    for x in (4, 12):
+        cr.move_to(x, 4)
+        cr.line_to(16 - x, 12)
+    cr.set_line_width(2)
+    cr.stroke()
+
+
+def trash_can(cr, full):
+    cr.set_line_width(1.3)
+    cr.move_to(2.2, 4)  # The lid and its handle.
+    cr.line_to(13.8, 4)
+    cr.move_to(6, 4)
+    cr.line_to(6, 2)
+    cr.line_to(10, 2)
+    cr.line_to(10, 4)
+    cr.stroke()
+    cr.move_to(3.6, 4)
+    cr.line_to(4.3, 14)
+    cr.line_to(11.7, 14)
+    cr.line_to(12.4, 4)
+    if full:  # Solid, with the ribs left open.
+        cr.close_path()
+        for x in (5.9, 9):
+            cr.rectangle(x, 6.4, 1.1, 5.2)
+        cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        cr.fill()
+        return
+    cr.stroke()
+    for x in (6.5, 9.5):
+        cr.move_to(x, 6.8)
+        cr.line_to(x, 11.3)
+    cr.stroke()
+
+
 def symbol(widget, cr):
     """Small glass tile for the control centre."""
     draw_controls(cr, widget.get_allocated_width())

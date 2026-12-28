@@ -4,6 +4,8 @@ import shutil
 from pathlib import Path
 from gi.repository import Gio, GLib
 
+from .folders import brief
+
 NOFOLLOW = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
 
 
@@ -44,14 +46,14 @@ class Trash:
             source = Gio.File.new_for_uri(uri)
             path = source.get_path() if source.has_uri_scheme('file') else None
             if path is None:
-                errors.append(f'{uri}: não é um arquivo deste computador')
+                errors.append(f'{brief(uri)}: não é um arquivo deste computador')
             elif Path(path) == home or Path(path) in home.parents:
-                errors.append(f'{path}: a pasta pessoal não vai para a lixeira')
+                errors.append(f'{brief(path)}: a pasta pessoal não vai para a lixeira')
             else:
                 try:
                     source.trash(None)
                 except GLib.Error as error:
-                    errors.append(f'{path}: {error.message}')
+                    errors.append(f'{brief(path)}: {error.message}')
         return errors
 
     def empty(self):
@@ -67,7 +69,7 @@ class Trash:
                 try:
                     self.root.get_child(name).delete(None)
                 except GLib.Error as error:
-                    errors.append(f'{name}: {error.message}')
+                    errors.append(f'{brief(name)}: {error.message}')
             return errors
         files = Path(self.root.get_path())
         info = files.parent / 'info'
@@ -86,7 +88,7 @@ class Trash:
                 if record.exists():
                     record.unlink()
             except OSError as error:
-                errors.append(f'{name}: {error.strerror}')
+                errors.append(f'{brief(name)}: {error.strerror}')
         return errors
 
     def watched(self):

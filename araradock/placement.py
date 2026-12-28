@@ -37,7 +37,7 @@ class Watch:
 
     Signals only, so a dock that nothing covers needs no timer at all.
     """
-    SIGNALS = ('state-changed', 'geometry-changed', 'workspace-changed')
+    SIGNALS = ('state-changed', 'workspace-changed')
 
     def __init__(self, screen, changed, own_pid):
         self.screen, self.changed, self.own_pid = screen, changed, own_pid
@@ -52,7 +52,8 @@ class Watch:
         xid = window.get_xid()
         if xid not in self.windows and window.get_pid() != self.own_pid:
             self.windows[xid] = window, [window.connect(name, self.notify)
-                                         for name in self.SIGNALS]
+                                         for name in self.SIGNALS] + [
+                window.connect('geometry-changed', self.moved)]
 
     def forget(self, xid):
         window, handlers = self.windows.pop(xid, (None, ()))
@@ -69,6 +70,12 @@ class Watch:
 
     def notify(self, *_):
         self.changed()
+
+    def moved(self, window):
+        # A dragged or animated window reports every step, and only these can cover the dock.
+        # Leaving either state arrives as state-changed.
+        if window.is_maximized() or window.is_fullscreen():
+            self.changed()
 
     def stop(self):
         for handler in self.handlers:

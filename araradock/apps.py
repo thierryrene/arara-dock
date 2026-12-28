@@ -10,8 +10,8 @@ from .entries import place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
-from .folders import dropped_folders
 from .glass import paint_icon, texture
+from .stacks import pin_dropped
 from .themes import indicator, look_of, progress
 from . import launcher
 
@@ -98,6 +98,7 @@ class Apps(Gtk.Box):
         # Window ids, most recently focused first; the stacking order is the best first guess.
         self.history = [w.get_xid() for w in self.screen.get_windows_stacked()][::-1]
         self.flagged = set()  # tiles whose application published its own urgent flag
+        self.answered = set()  # those the user went to since; it may never take the flag back
         self.moving = []
         self.dragging = False
         if not prefs['animations'] or prefs['zoom'] == 100:
@@ -115,8 +116,7 @@ class Apps(Gtk.Box):
         for win in self.screen.get_windows():
             self.watch(win)
             # Already asking when the dock started: marked, but nothing new to announce.
-            self.attention.update(win.get_xid(), win.needs_attention() and not win.is_active(),
-                                  signal=False)
+            self.note_request(win, signal=False)
         self.reload()
 
     def stop_zoom(self):
@@ -183,7 +183,7 @@ class Apps(Gtk.Box):
     def window_opened(self, screen, win):
         self.watch(win)
         if win.get_pid() != os.getpid():
-            self.attention.update(win.get_xid(), win.needs_attention() and not win.is_active())
+            self.note_request(win)
         self.schedule(screen, win)
 
     def window_closed(self, screen, win):
@@ -204,11 +204,26 @@ class Apps(Gtk.Box):
         if changed & Wnck.WindowState.SKIP_TASKLIST:
             self.schedule(self.screen, win)
         if changed & ATTENTION:
-            # Wnck counts a dialog's request as its parent's, which gets no signal of its own.
-            for asking in filter(None, (win, win.get_transient())):
-                self.attention.update(asking.get_xid(),
-                                      asking.needs_attention() and not asking.is_active())
+            self.note_request(win)
             self.mark_urgency()
+
+    def listed(self, win):
+        """The window in the task list that a dialog belongs to; any other stands for itself."""
+        passed, parent = set(), win.get_transient()
+        while parent and win.is_skip_tasklist() and win.get_xid() not in passed:
+            passed.add(win.get_xid())
+            win, parent = parent, parent.get_transient()
+        return win
+
+    def note_request(self, win, signal=True):
+        owner = self.listed(win)  # Wnck reports a dialog's request on the dialog alone.
+        asking = win.needs_attention() and not (win.is_active() or owner.is_active())
+        self.attention.update(win.get_xid(), asking, signal, owner.get_xid())
+
+    def in_use(self, button):
+        """Is the user in a window of this application, or in a dialog of one?"""
+        active = self.screen.get_active_window()
+        return bool(active and self.listed(active).get_xid() in button.xids)
 
     def mark_urgency(self):
         fresh, published = False, set()
@@ -218,11 +233,15 @@ class Apps(Gtk.Box):
             # The window manager and LauncherEntry are independent sources: either one marks.
             if button.mark and button.mark.urgent:
                 published.add(button.group_key)
-                new = new or button.group_key not in self.flagged
-                urgent = True
+                if self.in_use(button):  # As with the window manager: seen, so answered.
+                    self.answered.add(button.group_key)
+                if button.group_key not in self.answered:
+                    new = new or button.group_key not in self.flagged
+                    urgent = True
             toggle(button, 'urgent', urgent)
             fresh = fresh or new
         self.flagged = published
+        self.answered &= published
         announce = getattr(self.get_toplevel(), 'signal_attention', None)
         if fresh and announce:
             announce()
@@ -245,7 +264,7 @@ class Apps(Gtk.Box):
         active = self.screen.get_active_window()
         xid = active.get_xid() if active else None
         launcher.touch(self.history, xid)
-        self.attention.update(xid, False)
+        self.attention.seen(xid)
         self.mark_urgency()
         for button in self.launchers():
             focused = xid in button.xids
@@ -416,14 +435,24 @@ class Apps(Gtk.Box):
         elif redraw:
             btn.image.queue_draw()
 
+    def largest(self):
+        """Size of an icon under the lens."""
+        size = self.prefs['size']
+        return round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
+
+    def room(self, count):
+        """Width of that many launchers side by side."""
+        return count * (max(self.prefs['size']+8, self.largest()) + self.get_spacing()) \
+            - self.get_spacing()
+
     def tile(self, app, windows, info=None):
         btn = styled(Gtk.Button(), 'launcher')
         size = self.prefs['size']
         btn.desktop_id = app.get_id() if app else None
         btn.icon_size = btn.rest = size
-        btn.limit = round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
+        btn.limit = self.largest()
         btn.image = Gtk.DrawingArea()
-        btn.image.set_size_request(max(size+8, btn.limit), max(size+14, btn.limit+8))
+        btn.image.set_size_request(self.room(1), max(size+14, btn.limit+8))
         look = look_of(self.prefs)
         btn.image.connect('draw', paint_icon, btn, indicator(look), self.prefs['edge'],
                           progress(look))
@@ -836,14 +865,15 @@ class Apps(Gtk.Box):
             if self.prefs['locked']:
                 return False
             before = self.place_before(widget, x)
-            pins = insert(self.prefs['pins'], keys, None if before in keys else before)
-            if before in keys or pins == self.prefs['pins']:
+            while before in keys:  # The place is kept by the next pin that stays put.
+                before = following(self.prefs['pins'], before)
+            pins = insert(self.prefs['pins'], keys, before)
+            if pins == self.prefs['pins']:
                 return False
             self.get_toplevel().reorder(pins)
             return True
         if widget is self or is_separator(widget.group_key):  # No launcher there to open them.
-            return not self.prefs['locked'] and self.get_toplevel().pin_folders(
-                dropped_folders(uris))
+            return not self.prefs['locked'] and pin_dropped(uris, self.get_toplevel().pin_folders)
         return self.open_with(widget, uris, timestamp)
 
     def open_with(self, btn, uris, timestamp):

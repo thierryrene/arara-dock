@@ -1,10 +1,14 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
+import gc
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import weakref
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
@@ -25,6 +29,7 @@ from araradock.core import MAX_FOLDERS, Process, Traffic, bit_rate, dock_width, 
 from araradock.widgets import column, line, popup, system_lines
 from araradock.registry import KEYS
 from araradock.settings import monitor_id
+from araradock.folders import dropped_folders, list_folder
 from araradock.history import SECRET
 from araradock.stacks import FolderTile
 from araradock.overview import Overview
@@ -297,6 +302,81 @@ class Components(unittest.TestCase):
             self.assertFalse(change(True))
             reveal.assert_called_once_with()
         dock.hidden = False
+
+    def test_a_dialog_that_asks_marks_its_application(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        main, dialog, nested = (self.urgent_window(xid) for xid in (7, 8, 9))
+        # As Wnck does: dialogs stay out of the task list and ask only for themselves.
+        dialog.get_transient, dialog.is_skip_tasklist = lambda: main, lambda: True
+        nested.get_transient, nested.is_skip_tasklist = lambda: dialog, lambda: True
+        main.is_skip_tasklist = lambda: False
+
+        def marked():
+            return button.get_style_context().has_class('urgent')
+
+        def change(window, asking):
+            window.asking = asking
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+            return marked()
+
+        with patch.object(dock, 'signal_attention') as announce:
+            for window in (dialog, nested):
+                self.assertTrue(change(window, True))
+                announce.assert_called_once_with()
+                self.assertFalse(change(window, False))
+                announce.reset_mock()
+            main.active = True  # The dialog is in sight, over the window in use.
+            self.assertFalse(change(dialog, True))
+            main.active = False
+            change(dialog, False)
+
+            # It may also be asking from the moment it opens, and close without an answer.
+            for window in (main, dialog):
+                window.get_pid, window.connect = lambda: 0, lambda *_: 1
+                window.disconnect = lambda handler: None
+            dialog.asking = True
+            with patch.object(apps, 'schedule'):
+                apps.window_opened(apps.screen, dialog)
+                apps.mark_urgency()
+                self.assertTrue(marked())
+                apps.window_closed(apps.screen, dialog)
+                apps.mark_urgency()
+            self.assertFalse(marked())
+            self.assertTrue(change(dialog, True))
+            with patch.object(apps, 'screen') as screen:
+                screen.get_active_window.return_value = main
+                apps.focus_changed()
+            self.assertFalse(marked())
+
+    def test_published_urgency_of_the_application_in_use(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        window = self.urgent_window(7)
+        uri = 'application://' + button.desktop_id
+
+        def publish(urgent):
+            dock.entries.update(':1.99', uri, {'urgent': urgent})
+            settle(250)
+            return button.get_style_context().has_class('urgent')
+
+        with patch.object(dock, 'signal_attention') as announce, \
+                patch.object(apps, 'screen') as screen:
+            screen.get_active_window.return_value = window
+            self.assertFalse(publish(True))
+            screen.get_active_window.return_value = None
+            apps.focus_changed()  # Seen already, although it was never taken back.
+            self.assertFalse(button.get_style_context().has_class('urgent'))
+            announce.assert_not_called()
+            publish(False)
+            self.assertTrue(publish(True))
+            announce.assert_called_once_with()
+            screen.get_active_window.return_value = window
+            apps.focus_changed()
+            self.assertFalse(button.get_style_context().has_class('urgent'))
+        button.xids = ()
 
     def test_urgency_has_two_sources(self):
         dock, apps = self.dock, self.dock.apps
@@ -1063,6 +1143,80 @@ class Components(unittest.TestCase):
         self.assertTrue(tile.pop.open_folder.get_visible())
         tile.pop.destroy()
 
+    def test_a_folder_that_does_not_answer_never_holds_the_dock(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, folders=['/usr'])
+        dock.build()
+        settle()
+        tile, = dock.widgets['stacks'].get_children()
+        gate = threading.Event()
+        self.addCleanup(gate.set)
+
+        def hang(path):  # As a mount whose server is gone.
+            gate.wait(20)
+            return list_folder(path)
+
+        with patch('araradock.stacks.list_folder', hang):
+            start = time.monotonic()
+            tile.clicked()
+            self.assertLess(time.monotonic() - start, 2)
+            panel = tile.pop
+            self.assertEqual(panel.note.get_text(), 'Lendo a pasta…')
+            tile.clicked()  # Given up: the late answer finds nobody.
+            tile.clicked()
+            second = tile.pop
+            gate.set()
+            settle(300)
+        self.assertEqual(panel.listing.get_children(), [])
+        self.assertIn('bin', [row.item.name for row in second.listing.get_children()])
+        self.assertFalse(second.note.get_visible())
+        second.destroy()
+
+        gate.clear()
+        with patch('araradock.stacks.dropped_folders',
+                   lambda uris: gate.wait(20) and dropped_folders(uris)), \
+                patch('araradock.dock.save'):
+            start = time.monotonic()
+            self.assertTrue(dock.apps.receive_uris(dock.apps, 0, ['file:///etc'], 0))
+            self.assertLess(time.monotonic() - start, 2)
+            self.assertEqual(dock.saved['folders'], ['/usr'])
+            gate.set()
+            settle(300)
+        self.assertEqual(dock.saved['folders'], ['/usr', '/etc'])
+
+    def test_folders_with_the_same_name_can_be_told_apart(self):
+        with tempfile.TemporaryDirectory() as root:
+            paths = [os.path.join(root, *parts) for parts in (('a', 'docs'), ('b', 'docs'), ('c',))]
+            for path in paths:
+                os.makedirs(path)
+            stacks = self.dock.widgets['stacks']
+            stacks.render(paths)
+
+            def names():
+                return [tile.get_accessible().get_name() for tile in stacks.get_children()]
+
+            self.assertEqual([tile.get_tooltip_text() for tile in stacks.get_children()], paths)
+            self.assertEqual(names(), ['Pasta docs em ' + os.path.dirname(paths[0]),
+                                       'Pasta docs em ' + os.path.dirname(paths[1]), 'Pasta c'])
+            stacks.render(paths[1:])
+            self.assertEqual(names(), ['Pasta docs', 'Pasta c'])
+
+    def test_folder_panel_keeps_its_width(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'subpasta com nome comprido demais para o cabeçalho'))
+            stacks = self.dock.widgets['stacks']
+            stacks.render([root])
+            settle()
+            tile, = stacks.get_children()
+            tile.clicked()
+            settle(200)
+            width = tile.pop.get_allocated_width()
+            tile.pop.listing.get_row_at_index(0).activate()
+            settle(200)
+            self.assertTrue(tile.pop.back.get_visible())
+            self.assertEqual(tile.pop.get_allocated_width(), width)
+            tile.pop.destroy()
+
     def test_folders_are_pinned_in_the_preferences(self):
         dock = self.dock
         dock.settings()
@@ -1272,6 +1426,41 @@ class Components(unittest.TestCase):
         self.assertFalse(watch.clipboard.handler_is_connected(handler))
         self.copy_elsewhere('depois de desligado')
         self.assertEqual(history.entries, [])
+
+    def test_a_copy_too_long_to_keep_is_not_even_transferred(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, clipboard=True)
+        dock.build()
+        settle()
+        watch = dock.clipboard
+        with patch.object(watch.history, 'add', wraps=watch.history.add) as add, \
+                patch.object(watch.history, 'refuse', wraps=watch.history.refuse) as refuse:
+            self.copy_elsewhere('5000000*x', 'UTF8_STRING', 'LENGTH')
+            self.copy_elsewhere('5000000*x', 'UTF8_STRING', 'LENGTH', SECRET)
+            add.assert_not_called()
+            refuse.assert_not_called()
+            self.copy_elsewhere('curto', 'UTF8_STRING', 'LENGTH')
+            self.copy_elsewhere('senha', 'UTF8_STRING', 'LENGTH', SECRET)
+            add.assert_called_once_with('curto')
+            refuse.assert_called_once_with('senha')
+        self.assertEqual(watch.history.entries, ['curto'])
+
+    def test_clipboard_rows_tell_similar_texts_apart(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, clipboard=True)
+        dock.build()
+        link = 'https://example.org/relatorios/2026/dezembro/vendas/'
+        for text in (link + 'a', link + 'b', 'x' * 5000):
+            dock.clipboard.history.add(text)
+        settle()
+        tile = dock.widgets['clipboard']
+        tile.clicked()
+        rows = tile.pop.listing.get_children()
+        self.assertEqual([row.get_tooltip_text() for row in rows],
+                         ['x' * 500, link + 'b', link + 'a'])
+        names = [row.get_accessible().get_name() for row in rows]
+        self.assertEqual((names[1], len(names[0])), (link + 'b', 64))
+        tile.pop.destroy()
 
     def test_clipboard_preference(self):
         dock = self.dock
@@ -1599,7 +1788,8 @@ class Components(unittest.TestCase):
         watch, tiles = dock.clipboard, widgets['stacks'].get_children()
         copied, watch_handler = watch.clipboard, watch.handler
         watch.history.add('texto')
-        sources = [widgets[key].timer for key in ('metrics', 'network', 'clock', 'battery')]
+        sources = [widgets[key].timer for key in ('metrics', 'network', 'battery')]
+        sources.append(widgets['clock'].alarm.source)
         screen, handlers = widgets['workspaces'].screen, list(widgets['workspaces'].handlers)
         monitor = widgets['trash'].monitor
         widgets['trash'].changed()
@@ -1638,8 +1828,9 @@ class Components(unittest.TestCase):
 
         def bar():
             names = {widget: key for key, widget in dock.widgets.items()}
-            return [names.get(child, '|') for child in dock.shelf.get_children()[1:-1]
-                    if child.get_visible()]
+            _, strip, *rest = dock.shelf.get_children()
+            return [names.get(child, '|') for child in dock.tray.get_children() + rest[:-1]
+                    if child.get_visible() and (strip.get_visible() or child in rest)]
 
         dock.music.registry.players = {'demo': self.fake_player()}
         dock.music.refresh()
@@ -1689,18 +1880,30 @@ class Components(unittest.TestCase):
 
         def state():
             settle(700)
-            return tile.count, tile.image.get_icon_name()[0], tile.get_tooltip_text()
+            return tile.count, tile.get_tooltip_text()
 
-        self.assertEqual(state(), (0, 'user-trash-symbolic', 'Lixeira vazia'))
+        def drawn():
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 30, 30)
+            tile.image.draw(cairo.Context(canvas))
+            canvas.flush()
+            return bytes(canvas.get_data())
+
+        self.assertEqual(state(), (0, 'Lixeira vazia'))
+        empty = drawn()
+        self.assertTrue(any(empty))
         files = [Path(folder.name) / name for name in ('um', 'dois')]
         for path in files:
             path.write_text('x')
         tile.drop([files[0].as_uri()])
-        self.assertEqual(state(), (1, 'user-trash-full-symbolic', 'Lixeira: 1 item'))
+        self.assertEqual(state(), (1, 'Lixeira: 1 item'))
+        full = drawn()
+        self.assertNotEqual(full, empty)
         self.assertFalse(files[0].exists())
         # A change made by someone else reaches the tile through the monitor.
         Gio.File.new_for_path(str(files[1])).trash(None)
-        self.assertEqual(state()[::2], (2, 'Lixeira: 2 itens'))
+        with patch.object(tile.image, 'queue_draw') as redraw:
+            self.assertEqual(state(), (2, 'Lixeira: 2 itens'))
+            redraw.assert_not_called()  # It looks the same.
         error.assert_not_called()
         tile.drop(['https://example.org/a'])
         settle(300)
@@ -1711,6 +1914,29 @@ class Components(unittest.TestCase):
             add.assert_not_called()
         self.assertEqual(tile.trash.empty(), [])  # The sandbox trash.
         self.assertEqual(state()[0], 0)
+        self.assertEqual(drawn(), empty)
+
+    def test_trash_failures_are_always_shown(self):
+        tile, area = self.dock.widgets['trash'], self.dock.workarea()
+
+        def dialog():
+            settle(300)
+            found, = [w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.MessageDialog)]
+            return found
+
+        # One name that is not UTF-8 must not hide the failures it is shown with.
+        tile.drop(['file:///nonexistent/caf%E9.txt', 'file:///nonexistent/b.txt'])
+        shown = dialog()
+        self.assertIn('b.txt', shown.get_property('text'))
+        shown.destroy()
+        address = 'data:image/png;base64,' + 'QmFzZTY0' * 40000
+        for fail in (lambda: tile.drop([address] * 3), lambda: self.dock.error(address),
+                     lambda: self.dock.error('ruim ' + chr(0xDCE9))):
+            fail()
+            shown = dialog()
+            self.assertLess(shown.get_allocated_height(), area.height)
+            self.assertLess(shown.get_allocated_width(), area.width)
+            shown.destroy()
 
     def test_emptying_asks_first(self):
         tile = self.dock.widgets['trash']
@@ -1744,17 +1970,21 @@ class Components(unittest.TestCase):
         now = [datetime(2026, 3, 7, 9, 5, 42, 500000)]
         self.assertEqual(until_next_minute(now[0]), 17520)
         self.assertEqual(until_next_minute(now[0].replace(second=0, microsecond=0)), 60020)
-        with patch('araradock.clocktile.GLib.timeout_add', return_value=7) as timeout:
+        with patch('araradock.clocktile.Alarm') as alarm, \
+                patch('araradock.clocktile.time.time', return_value=1000), \
+                patch('araradock.clocktile.time.tzset') as zone:
             clock = Clock(lambda: now[0])
+            alarm.assert_called_once_with(clock.tick)
             self.assertEqual((clock.time.get_text(), clock.date.get_text()), ('09:05', 'sáb 07/03'))
             self.assertEqual(clock.get_tooltip_text(), '07/03/2026')
-            timeout.assert_called_once_with(17520, clock.tick)
+            alarm.return_value.set.assert_called_once_with(1017.52)
             now[0] = datetime(2026, 3, 7, 9, 6, 0, 20000)
-            self.assertFalse(clock.tick())  # One shot, scheduled again for the next turn.
+            clock.tick()  # Set again for the next turn.
             self.assertEqual(clock.time.get_text(), '09:06')
-            self.assertEqual(timeout.call_args[0][0], 60000)
-        clock.timer = None
-        clock.destroy()
+            self.assertEqual(alarm.return_value.set.call_args[0][0], 1060)
+            self.assertEqual(zone.call_count, 2)  # The time zone may have changed since.
+            clock.destroy()
+            alarm.return_value.close.assert_called_once_with()
 
     def test_battery_tile(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1855,7 +2085,7 @@ class Components(unittest.TestCase):
                                      dock.metrics.get_allocated_height())
                     for label in network.compact + network.period_totals:
                         self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
-        # Optional tiles included, with separators and a long list of pins: only the list shrinks.
+        # Optional tiles included, with separators and a long list of pins: the list shrinks.
         self.switch(True)
         dock.saved = dict(dock.saved, size=52, netunit='bits',  # The wider style.
                           pins=self.icons + ['separator_1', 'separator_2'])
@@ -1868,6 +2098,65 @@ class Components(unittest.TestCase):
         budget = dock_width(dock.workarea().width)
         self.assertLessEqual(dock.shelf.get_preferred_width()[0], budget)
         self.assertLessEqual(dock.shelf.get_preferred_width()[1], budget)
+
+    def test_everything_at_once_stays_on_a_narrow_screen(self):
+        dock = self.dock
+        screen = Mock()
+        screen.get_workspaces.return_value = [
+            Mock(**{'get_name.return_value': str(n), 'get_number.return_value': n})
+            for n in range(12)]
+        screen.get_active_workspace.return_value = screen.get_workspaces()[0]
+        real = dock.workarea()
+
+        def workarea():
+            area = Gdk.Rectangle()
+            area.x, area.y, area.height, area.width = 0, real.y, real.height, width
+            return area
+
+        def right(widget):
+            return widget.translate_coordinates(dock.shelf, 0, 0)[0] + widget.get_allocated_width()
+
+        with patch('araradock.workspaces.Workspaces', lambda: Workspaces(screen)), \
+                patch.object(dock, 'workarea', workarea):
+            for width in (1366, 1280, 1080):
+                for size, unit in ((42, 'bytes'), (52, 'bits')):
+                    with self.subTest(width=width, size=size):
+                        self.switch(True, size=size, netunit=unit)
+                        dock.music.registry.players = {'demo': self.fake_player()}
+                        dock.music.refresh()
+                        settle(200)
+                        capture(dock, 'crowded-%d-%d' % (width, size))
+                        self.assertLessEqual(dock.bounds[2], dock_width(width))
+                        self.assertGreaterEqual(dock.bounds[0], 0)
+                        launchers, strip, _, config = dock.shelf.get_children()
+                        self.assertLessEqual(right(config), dock.shelf.get_allocated_width())
+                        self.assertGreaterEqual(launchers.get_allocated_width(), dock.apps.room(3))
+                        # What does not fit is reached with the wheel, the trash at the end.
+                        place, trash = strip.get_hadjustment(), dock.widgets['trash']
+                        self.assertGreater(place.get_upper(), place.get_page_size())
+                        for _ in range(40):
+                            self.assertTrue(strip.turn(strip, SimpleNamespace(
+                                direction=Gdk.ScrollDirection.DOWN)))
+                        settle(50)
+                        self.assertLessEqual(right(trash), right(strip))
+            width = 1600
+            dock.saved = dict(self.prefs)
+            dock.build()
+            settle()
+            strip = dock.shelf.get_children()[1]
+            self.assertFalse(strip.turn(strip, SimpleNamespace(
+                direction=Gdk.ScrollDirection.DOWN)))  # Everything is in sight already.
+            self.assertEqual(strip.get_allocated_width(), dock.tray.get_preferred_width()[1])
+            dock.saved = dict(self.prefs, **{key: False for key in KEYS})
+            dock.build()
+            self.assertFalse(dock.shelf.get_children()[1].get_visible())  # Nor a gap.
+
+    def test_closing_the_dock_releases_the_widgets(self):
+        dock, gone = self.dock, set()
+        for key, widget in dock.widgets.items():
+            widget.connect('destroy', lambda _, k=key: gone.add(k))
+        dock.destroy()
+        self.assertEqual(gone, set(dock.widgets))
 
     def test_tracks_and_values_do_not_resize_the_shelf(self):
         dock = self.dock
@@ -2048,6 +2337,42 @@ class Components(unittest.TestCase):
         settings.destroy()
         self.assertEqual(self.dock.prefs['theme'], 'noite')
 
+    def test_closed_preferences_are_released(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, folders=['/usr', '/etc'])
+        dock.build()
+        gone = []
+        for _ in range(3):
+            dock.settings()
+            settle()
+            weakref.finalize(dock.panel, gone.append, True)
+            dock.panel.destroy()
+        settle()
+        gc.collect()
+        self.assertEqual(len(gone), 3)
+
+    def test_disabled_choices_can_still_be_read(self):
+        self.dock.settings()
+        panel = self.dock.panel
+        settle(300)
+        for key, limit in (('theme', 7), ('theme_light', 3), ('theme_dark', 3)):
+            combo = panel.fields[key]
+            self.assertEqual(combo.get_sensitive(), key == 'theme')
+            width, height = combo.get_allocated_width(), combo.get_allocated_height()
+            canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
+            cr = cairo.Context(canvas)
+            cr.set_source_rgb(1, 1, 1)
+            cr.paint()
+            combo.draw(cr)
+            canvas.flush()
+            data, stride = bytes(canvas.get_data()), canvas.get_stride()
+            found = Counter(tuple(data[y*stride + x*4:y*stride + x*4 + 3][::-1])
+                            for y in range(height) for x in range(width * 2 // 3))  # No arrow.
+            ground = found.most_common(1)[0][0]
+            seen = max(contrast(rgb, ground) for rgb in found)
+            self.assertGreater(seen, limit, key)
+        panel.destroy()
+
     def test_preference_rows_never_share_a_cell(self):
         self.dock.settings()
         pending, grids = [self.dock.panel], []
@@ -2106,6 +2431,24 @@ class Components(unittest.TestCase):
         self.assertEqual(panel.read('theme'), 'user:meu')
         self.assertFalse(panel.apply_btn.get_sensitive())
         panel.destroy()
+
+    def test_preferences_open_whatever_the_theme_files_are_called(self):
+        folder = self.follow_themes()
+        dock = self.dock
+        dock.settings()
+        usual = dock.panel.get_preferred_width()[0]
+        latin = os.fsencode(str(folder)) + b'/caf\xe9.json'  # As old archives name files.
+        with patch('sys.stderr'):
+            with open(latin, 'w') as theme:
+                json.dump(dict(body='#101010', rim='#000000', reflection='#ffffff'), theme)
+            settle(600)  # It arrives while the window is open.
+            self.assertEqual(dock.panel.read('theme'), 'noite')
+            dock.panel.destroy()
+            dock.saved = dict(self.prefs, theme_dark='user:' + 'w' * 60)
+            dock.settings()
+        self.assertEqual(dock.panel.read('theme_dark'), 'user:' + 'w' * 60)
+        self.assertLessEqual(dock.panel.get_preferred_width()[0], max(usual, 574))
+        dock.panel.destroy()
 
     def test_follows_the_system(self):
         desktop_settings = Gio.Settings.new('org.gnome.desktop.interface')
@@ -2378,6 +2721,23 @@ class Components(unittest.TestCase):
             self.assertFalse(self.drop(apps, uris))
         self.assertEqual(self.dock.saved['pins'], before)
 
+    def test_dropping_several_applications_on_one_of_them(self):
+        new, a, b = self.icons[:3]
+        apps = self.dock.apps
+        for target, x, pins in ((a, 0, [a, new, b]), (b, 0, [a, new, b]),
+                                (a, 10000, [a, new, b]), (b, 10000, [b, a, new])):
+            with self.subTest(target=target, x=x):
+                self.dock.saved['pins'] = self.dock.prefs['pins'] = [a, b]
+                apps.reload()
+                tile = next(t for t in apps.launchers() if t.group_key == target)
+                self.assertTrue(self.drop(tile, [self.app_uri(a), self.app_uri(new)], x))
+                self.assertEqual(self.dock.saved['pins'], pins)
+        self.dock.saved['pins'] = self.dock.prefs['pins'] = [a, b]
+        apps.reload()
+        self.assertTrue(self.drop(apps, [self.app_uri(a), self.app_uri(new)], 0))
+        self.assertEqual(self.dock.saved['pins'], [a, new, b])
+        self.assertFalse(self.drop(apps, [self.app_uri(a), self.app_uri(new)], 0))  # As it is.
+
     def test_drop_opens_files_with_the_launcher(self):
         tile = self.dock.apps.get_children()[0]
         app = Mock()
@@ -2625,6 +2985,25 @@ class Components(unittest.TestCase):
             activate.assert_called_once_with(5)
             self.assertEqual((view.capture_timer, view.capture_idle, view.shots), (None, None, {}))
 
+    def test_what_is_always_in_sight_needs_no_themed_icon(self):
+        """The first symbolic icon, an SVG, makes GTK load a library of 8 MiB that then stays."""
+        apps, dock = self.dock.apps, self.dock
+
+        def images(widget):
+            found = [widget] if isinstance(widget, Gtk.Image) and widget.get_mapped() else []
+            if isinstance(widget, Gtk.Container):
+                widget.forall(lambda child: found.extend(images(child)))
+            return found
+
+        self.assertEqual(images(dock.shelf), [])
+        with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail):
+            view = Overview(apps, apps.get_children()[0], True)
+            self.addCleanup(view.destroy)
+            settle(200)
+            self.assertEqual(len(view.cards.get_children()), 2)
+            self.assertEqual(images(view), [])
+
     def test_preview_card_close_button(self):
         apps = self.dock.apps
         button = apps.get_children()[0]
@@ -2649,9 +3028,18 @@ class Components(unittest.TestCase):
             settle(300)
             card = view.cards.get_children()[1]
             self.assertEqual(shut(card).get_accessible().get_name(), 'Fechar janela')
-            with patch.object(apps, 'close_window') as close:
+            with patch.object(apps, 'close_window') as close, \
+                    patch.object(apps, 'activate') as activate:
                 shut(card).clicked()
-            close.assert_called_once_with(2)
+                close.assert_called_once_with(2)
+                # Enter goes to the button that has the keyboard, not to the selected window.
+                shut(card).grab_focus()
+                for key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+                    self.assertFalse(view.key(view, SimpleNamespace(keyval=key)))
+                activate.assert_not_called()
+                view.activate_focus()  # What GTK then does with the key.
+                settle(400)  # The button shows itself pressed for a moment first.
+                self.assertEqual(close.call_count, 2)
             self.assertFalse(view.passive)  # It stays open although it is about to shrink.
             del windows[1]  # What the window-closed signal leads to.
             view.render(view.groups)

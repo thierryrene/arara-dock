@@ -1,9 +1,9 @@
-from .widgets import Gtk, Gdk, Gio, button, column, line, styled
+from .widgets import Gtk, Gdk, Gio, Pango, button, column, line, styled
 from .apps import desktop
 from .glass import miniature
 from .core import save, validate, resolve, search, PROFILE, CORNERS, THEME_KEYS
 from .pins import is_separator, new_separator
-from .themes import ACCENTS
+from .themes import ACCENTS, unavailable
 from .integrate import LOGIN, shortcut
 from .registry import WIDGETS
 from .orderlist import OrderList
@@ -12,6 +12,8 @@ from .stacks import FolderList
 
 def selector(options, value):
     combo = Gtk.ComboBoxText()
+    # Themes are named by their files: a long name must not dictate the width of the window.
+    combo.get_cells()[0].set_property('ellipsize', Pango.EllipsizeMode.END)
     for key, label in options.items():
         combo.append(str(key), label)
     combo.set_active_id(str(value))
@@ -214,6 +216,10 @@ class Settings(Gtk.Window):
             field.connect(signal, self.update_dirty)
         self.update_dirty()
         self.connect('key-press-event', self.key)
+        # As in Dock.build: a scrolled window lets go of what it holds without destroying it, and
+        # the buttons of these rows would keep the whole closed window in memory.
+        self.connect('destroy', lambda window: (window.listing.destroy(),
+                                                window.folders.rows.destroy()))
 
     def key(self, widget, event):
         """Escape clears the search, then closes; pending edits keep the window open."""
@@ -244,7 +250,7 @@ class Settings(Gtk.Window):
             for key in THEME_KEYS:
                 theme = values.get(key)
                 if theme and theme not in names:
-                    names[theme] = theme.partition(':')[2] + ' · indisponível'
+                    names[theme] = unavailable(theme)
         return names
 
     def themes_changed(self):
@@ -253,7 +259,7 @@ class Settings(Gtk.Window):
         names = self.theme_options()
         for key, value in chosen.items():
             options = dict(names)
-            options.setdefault(value, value.partition(':')[2] + ' · indisponível')
+            options.setdefault(value, unavailable(value))
             combo = self.fields[key]
             combo.remove_all()
             for option, label in options.items():

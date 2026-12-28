@@ -1,9 +1,9 @@
 """Interactive, transient window/tab list. The pointer alone never requests focus."""
 import os
-from .widgets import Panel, Gdk, Gtk, GLib, Pango, button, line, column, styled
+from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
 from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
-from .glass import emblem, rounded, texture
+from .glass import cross, emblem, glyph, rounded, texture
 from .preview import Camera
 
 
@@ -36,8 +36,10 @@ class Card(Gtk.FlowBoxChild):
         self.area.connect('draw', self.paint)
         picture = Gtk.Overlay()
         picture.add(self.area)
-        shut = styled(button('window-close', 'Fechar janela', lambda _: close(self.action), 14),
-                      'shut')
+        shut = styled(Gtk.Button(tooltip_text='Fechar janela'), 'action', 'shut')
+        shut.add(glyph(cross, 14))
+        shut.get_accessible().set_name('Fechar janela')
+        shut.connect('clicked', lambda _: close(self.action))
         shut.set_halign(Gtk.Align.END)
         shut.set_valign(Gtk.Align.START)
         picture.add_overlay(shut)
@@ -378,6 +380,8 @@ class Overview(Panel):
                 self.scroll_to_selected()
             return True
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if isinstance(self.get_focus(), Gtk.Button):  # The close button of a card.
+                return super().key(widget, event)
             self.run_selected()
             return True
         return super().key(widget, event)
