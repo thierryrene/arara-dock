@@ -1,7 +1,7 @@
-from .widgets import Gtk, Gio, button, column, line, styled
+from .widgets import Gtk, Gdk, Gio, button, column, line, styled
 from .apps import desktop
 from .glass import miniature
-from .core import save, validate, THEMES, PROFILE, CORNERS
+from .core import save, validate, resolve, search, THEMES, PROFILE, CORNERS
 from .integrate import LOGIN, shortcut
 
 
@@ -16,7 +16,7 @@ def selector(options, value):
 def monitor_id(display, index):
     monitor = display.get_monitor(index) if 0 <= index < display.get_n_monitors() else None
     monitor = monitor or display.get_primary_monitor() or display.get_monitor(0)
-    return monitor, f'{index}:{monitor.get_manufacturer()}:{monitor.get_model()}'
+    return monitor, f'{monitor.get_manufacturer()}:{monitor.get_model()}'
 
 
 class Settings(Gtk.Window):
@@ -27,11 +27,12 @@ class Settings(Gtk.Window):
         self.set_default_size(574, min(607, max(390, dock.workarea().height - 130)))
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_icon_name('preferences-desktop')
-        prefs = dock.prefs
-        self.pins = prefs['pins'].copy()
-        self.profiles = prefs['profiles'].copy()
+        saved = dock.saved
+        self.pins = saved['pins'].copy()
+        self.profiles = saved['profiles'].copy()
         self.pending_monitors = set()
-        self.current = prefs['monitor']
+        self.current = saved['monitor']
+        prefs = resolve(saved, monitor_id(dock.get_display(), self.current)[1], self.current)
         header = Gtk.HeaderBar(title='Arara Dock', show_close_button=True)
         styled(header, 'arara-header')
         self.set_titlebar(header)
@@ -76,6 +77,7 @@ class Settings(Gtk.Window):
             label = line(title)
             label.set_hexpand(True)
             label.set_mnemonic_widget(widget)
+            widget.bind_property('sensitive', label, 'sensitive', 2)
             if tip:
                 widget.set_tooltip_text(tip)
                 label.set_tooltip_text(tip)
@@ -141,7 +143,7 @@ class Settings(Gtk.Window):
         self.pinned_rows()
         stack.add_titled(apps, 'apps', 'Aplicativos')
         footer = Gtk.Box(spacing=8)
-        reset = styled(Gtk.Button(label='Desfazer alterações'), 'quit')
+        reset = styled(Gtk.Button(label='Desfazer alterações'), 'secondary')
         reset.set_tooltip_text('Voltar aos valores salvos sem gravar nada')
         reset.connect('clicked', self.discard)
         self.reset = reset
@@ -155,9 +157,22 @@ class Settings(Gtk.Window):
             signal = 'notify::active' if isinstance(field, Gtk.Switch) else 'changed'
             field.connect(signal, self.update_dirty)
         self.update_dirty()
+        self.connect('key-press-event', self.key)
+
+    def key(self, widget, event):
+        """Escape clears the search, then closes; pending edits keep the window open."""
+        if event.keyval != Gdk.KEY_Escape:
+            return False
+        if self.search.get_text():
+            self.search.set_text('')
+        elif not self.apply_btn.get_sensitive():
+            self.destroy()
+        else:
+            return False
+        return True
 
     def update_dirty(self, *_):
-        changed = (self.pins != self.dock.prefs['pins'] or
+        changed = (self.pins != self.dock.saved['pins'] or
                    bool(self.pending_monitors) or
                    any(self.read(k) != v for k, v in self.initial.items()))
         self.reset.set_sensitive(changed)
@@ -165,7 +180,7 @@ class Settings(Gtk.Window):
 
     def discard(self, *_):
         self.fields['monitor'].set_active_id(str(self.initial['monitor']))
-        self.profiles = self.dock.prefs['profiles'].copy()
+        self.profiles = self.dock.saved['profiles'].copy()
         self.pending_monitors.clear()
         for key, value in self.initial.items():
             field = self.fields[key]
@@ -173,19 +188,18 @@ class Settings(Gtk.Window):
                 field.set_active(value)
             else:
                 field.set_active_id(str(value))
-        self.pins = self.dock.prefs['pins'].copy()
+        self.pins = self.dock.saved['pins'].copy()
         self.search.set_text('')
         self.pinned_rows()
 
     def matches(self, term):
         if self.catalog is None:
-            self.catalog = sorted(
-                ((app.get_display_name().casefold(), app.get_id()) for app in Gio.AppInfo.get_all()
-                 if app.should_show() and app.get_id() and app.get_id().endswith('.desktop')))
-        return [key for name, key in self.catalog if term in name or term in key.casefold()]
+            self.catalog = [(app.get_display_name(), app.get_id()) for app in Gio.AppInfo.get_all()
+                            if app.should_show() and app.get_id() and app.get_id().endswith('.desktop')]
+        return search(self.catalog, term)
 
     def pin_first(self, entry):
-        term = entry.get_text().strip().casefold()
+        term = entry.get_text().strip()
         if term:
             results = self.matches(term)
             if results:
@@ -200,7 +214,7 @@ class Settings(Gtk.Window):
     def pinned_rows(self, *_):
         for child in self.listing.get_children():
             child.destroy()
-        term = self.search.get_text().strip().casefold()
+        term = self.search.get_text().strip()
         keys = self.matches(term) if term else self.pins
         if term:
             heading = 'Resultados' if len(keys) <= 30 else 'Primeiros 30 resultados · refine a busca'
@@ -251,38 +265,65 @@ class Settings(Gtk.Window):
         return int(text) if type(self.dock.prefs[key]) is int else text
 
     def save_profile(self):
-        _, name = monitor_id(self.get_display(), self.current)
+        """Draft the controls as the profile of the monitor they describe.
+
+        A disconnected monitor is shown with the principal's settings. No profile is created
+        from that; one the principal already has is updated, or the edit would have no effect.
+        """
+        _, device = monitor_id(self.get_display(), self.current)
         values = {key: self.read(key) for key in PROFILE}
-        self.profiles[name] = values
-        original = self.dock.prefs['profiles'].get(name, {})
-        if any(value != original.get(key, self.dock.prefs[key]) for key, value in values.items()):
-            self.pending_monitors.add(name)
+        original = resolve(self.dock.saved, device, self.current)
+        stored = self.dock.saved['profiles']
+        keys = (device, f'{self.current}:{device}', f'-1:{device}')
+        if (self.current >= self.get_display().get_n_monitors()
+                and not any(key in self.profiles for key in keys)):
+            return None, values, original
+        if any(value != original[key] for key, value in values.items()):
+            self.profiles[device] = values
+            self.pending_monitors.add(device)
         else:
-            self.pending_monitors.discard(name)
+            self.pending_monitors.discard(device)
+            if device in stored:
+                self.profiles[device] = stored[device]
+            else:
+                self.profiles.pop(device, None)
+        return device, values, original
 
     def profile_changed(self, *_):
         self.save_profile()
         self.current = self.read('monitor')
-        _, name = monitor_id(self.get_display(), self.current)
-        # A new or legacy profile must not inherit uncommitted edits from another display.
-        self.pending_monitors.discard(name)  # Current edits are tracked by the controls.
-        saved = self.profiles.get(name, {})
+        _, device = monitor_id(self.get_display(), self.current)
+        self.pending_monitors.discard(device)  # Current edits are tracked by the controls.
+        shown = resolve(dict(self.dock.saved, profiles=self.profiles), device, self.current)
         for key in PROFILE:
-            self.fields[key].set_active_id(str(saved.get(key, self.dock.prefs[key])))
+            self.fields[key].set_active_id(str(shown[key]))
 
     def apply(self, *_):
-        self.save_profile()
-        new = {key: self.read(key) for key in self.fields if key != 'login'}
-        new.update(pins=self.pins, profiles=self.profiles)
-        login = self.read('login')
+        device, values, original = self.save_profile()
+        new = dict(self.dock.saved)
+        new.update({key: self.read(key) for key in self.fields
+                    if key != 'login' and key not in PROFILE})
+        # Only what was changed here becomes a default; values inherited from a profile do not.
+        new.update({key: value for key, value in values.items() if value != original[key]})
+        profiles = dict(self.profiles)
+        if device:
+            profiles[device] = values
+        new.update(pins=self.pins, profiles=profiles)
         try:
             new = validate(new)
-            if login != LOGIN.exists():
-                shortcut(LOGIN, login)
             save(self.dock.path, new)
         except (OSError, ValueError) as exc:
             self.dock.error(str(exc))
             return
-        self.dock.prefs = new
-        self.dock.build()
+        login, problem = self.read('login'), None
+        try:
+            if login != LOGIN.exists():
+                shortcut(LOGIN, login)
+        except (OSError, ValueError) as exc:
+            problem = str(exc)
+        dock = self.dock
+        dock.saved = new
+        dock.update_layout()
         self.destroy()
+        if problem:  # After destroy, so the dialog is not parented to the closing window.
+            dock.error(problem)
