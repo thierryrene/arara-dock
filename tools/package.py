@@ -9,7 +9,7 @@ with ZipFile(out, 'w') as z:
     for p in sorted(root.rglob('*')):
         rel = p.relative_to(root)
         if rel.parts[0] not in ('araradock', 'browser', 'docs', 'tests', 'tools', 'arara-dock',
-                                'integrar', 'LICENSE', 'PLANO.md', 'README.md', 'README.en.md',
+                                'integrar', 'arara-dock.desktop', 'LICENSE', 'PLANO.md', 'README.md', 'README.en.md',
                                 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md'):
             continue
         if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc':

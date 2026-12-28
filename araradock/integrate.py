@@ -8,6 +8,7 @@ import sys
 from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parent.parent
+APP_ID = 'io.github.thierryrene.AraraDock'
 HOME = Path.home()
 CONFIG = Path(os.getenv('XDG_CONFIG_HOME') or HOME / '.config')
 DATA = Path(os.getenv('XDG_DATA_HOME') or HOME / '.local/share')
@@ -32,13 +33,27 @@ def write(path, text, mode=0o644):
             temp.unlink(missing_ok=True)
 
 
+def packaged_launcher(root):
+    """The command of the .deb layout, <prefix>/bin beside <prefix>/lib/arara-dock; None in a checkout.
+
+    Entries must name that command, not the private copy behind it, so they survive upgrades.
+    """
+    link = root.parent.parent / 'bin/arara-dock'
+    if link.is_symlink() and link.resolve() == (root / 'arara-dock').resolve():
+        return link
+    return None
+
+
 def shortcut(path, enabled):
     if path.exists() and MARKER not in path.read_text().splitlines():
         raise ValueError('Já existe um atalho não gerenciado: ' + str(path))
     if not enabled:
         path.unlink(missing_ok=True)
         return
-    exe = str(ROOT / 'arara-dock')
+    launcher = packaged_launcher(ROOT)
+    exe = str(launcher or ROOT / 'arara-dock')
+    # The per user menu entry hides the system one, so it must keep the packaged icon.
+    icon = APP_ID if launcher else 'preferences-desktop'
     if any(c in exe for c in '\n"\\$`%'):
         raise ValueError('Mova o Arara para um diretório sem caracteres especiais.')
     write(path, f"""[Desktop Entry]
@@ -46,7 +61,7 @@ Type=Application
 Name=Arara Dock
 Comment=Aplicativos, guias, música e desempenho
 Exec="{exe}"
-Icon=preferences-desktop
+Icon={icon}
 Terminal=false
 Categories=Utility;
 {MARKER}

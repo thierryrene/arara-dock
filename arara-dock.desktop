@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Arara Dock
-Comment=Aplicativos, música e desempenho do sistema
+Comment=Aplicativos, guias, música e desempenho
 Exec=arara-dock
-Icon=preferences-desktop
+Icon=io.github.thierryrene.AraraDock
 Categories=Utility;
 Terminal=false

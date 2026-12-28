@@ -31,3 +31,24 @@ jobs:
 
       - name: Byte-compile
         run: /usr/bin/python3 -m py_compile araradock/*.py tools/*.py tests/*.py browser/host
+
+  package:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # dpkg-deb and python3 ship with the runner; nothing is installed to build.
+      - name: Build the .deb twice and compare
+        run: |
+          tools/build-deb.sh dist
+          tools/build-deb.sh "$RUNNER_TEMP/again"
+          cmp dist/*.deb "$RUNNER_TEMP"/again/*.deb
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arara-dock-deb
+          path: dist/*.deb
+          if-no-files-found: error
