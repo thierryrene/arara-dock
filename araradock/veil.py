@@ -60,6 +60,19 @@ def veiled(monitors, spared):
     return rects
 
 
+def shared(rect, other):
+    """Area that two rectangles have in common."""
+    width = min(rect[0] + rect[2], other[0] + other[2]) - max(rect[0], other[0])
+    height = min(rect[1] + rect[3], other[1] + other[3]) - max(rect[1], other[1])
+    return max(0, width) * max(0, height)
+
+
+def in_sight(window, monitors, spared):
+    """How much of what the monitors have of a window is not behind the bar and the panel."""
+    whole = sum(shared(window, monitor) for monitor in monitors)
+    return whole and sum(shared(window, rect) for rect in veiled(monitors, spared)) / whole
+
+
 def outline(window, area, width):
     """Middle of a line around the window, brought inside where the screen would cut it."""
     x, y, w, h = window

@@ -1,7 +1,7 @@
 import unittest
 
 from araradock.core import overlaps, validate
-from araradock.veil import bounds, logical, outline, rounded_rows, stage, subtract, veiled
+from araradock.veil import bounds, in_sight, logical, outline, rounded_rows, stage, subtract, veiled
 
 LAPTOP = (0, 0, 1366, 768)
 DESK = (1366, 0, 1920, 1080)
@@ -65,6 +65,20 @@ class Veiled(unittest.TestCase):
         self.assertEqual(rounded_rows(PANEL, 0), [PANEL])
         self.assertLessEqual(area(rounded_rows((0, 0, 10, 10), 40)), 100)
         self.assertEqual(subtract([(0, 0, 10, 10)], (-5, -5, 50, 50)), [])
+
+
+class InSight(unittest.TestCase):
+    def test_share_of_the_window(self):
+        spared = [(BAR, 0), (PANEL, 0)]
+        self.assertEqual(in_sight((10, 10, 300, 200), [LAPTOP], spared), 1)
+        self.assertEqual(in_sight((500, 500, 100, 100), [LAPTOP], spared), 0)
+        self.assertAlmostEqual(in_sight((500, 600, 100, 100), [LAPTOP], spared), .1)
+        self.assertAlmostEqual(in_sight((370, 500, 100, 100), [LAPTOP], spared), .5)
+
+    def test_only_what_the_monitors_have_counts(self):
+        self.assertEqual(in_sight((-390, 100, 400, 300), [LAPTOP], [(PANEL, 0)]), 1)
+        self.assertAlmostEqual(
+            in_sight((1266, 100, 200, 100), [LAPTOP, DESK], [((1266, 0, 100, 768), 0)]), .5)
 
 
 class Outline(unittest.TestCase):

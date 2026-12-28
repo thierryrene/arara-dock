@@ -3900,6 +3900,50 @@ class Components(unittest.TestCase):
         portrait.assert_not_called()
         self.assertQuiet(view)
 
+    def test_highlight_needs_the_window_on_this_workspace(self):
+        windows = self.watched_windows(2)
+        windows[0].get_screen().get_active_workspace.return_value = 'este'
+        view, portrait = self.peeking(windows)
+        for signalled in (True, False):
+            windows[0].get_workspace.return_value = 'este'
+            # It comes back on the same card, with no other visited in between.
+            self.aim(view, 0, dx=.4 + .1 * signalled)
+            self.until(lambda: view.peek.veil)
+            windows[0].get_workspace.return_value = 'outro'
+            if signalled:
+                next(call[0][1] for call in reversed(windows[0].connect.call_args_list)
+                     if call[0][0] == 'workspace-changed')(windows[0])
+                self.assertQuiet(view)
+            self.until(lambda: not view.peek.veil, 1500)
+            self.assertQuiet(view)
+            reads = portrait.call_count
+            self.aim(view, 0, dx=.6 + .1 * signalled)
+            self.until(lambda: view.peek.timer is None)
+            self.assertQuiet(view)
+            self.assertEqual(portrait.call_count, reads)
+
+    def test_window_behind_the_panel_is_not_highlighted(self):
+        view, portrait = self.peeking(self.watched_windows(2))
+        (x, y, width, height), _ = view.spared()[1]
+        hidden = x + 20, y + 20, width - 40, height - 18  # Two pixels of it are in sight.
+
+        def picture(xid):
+            place = hidden if xid == 1 else (x, y, width, height * 2)
+            return cairo.ImageSurface(cairo.FORMAT_ARGB32, place[2], place[3]), place
+        portrait.side_effect = picture
+        self.aim(view, 0)
+        self.until(lambda: view.peek.timer is None)
+        self.assertQuiet(view)  # The whole screen would be dimmed and nothing shown.
+        began = time.monotonic()
+        self.aim(view, 0, dx=.6)
+        self.until(lambda: portrait.call_count == 2)
+        self.assertGreaterEqual(time.monotonic() - began, .9)  # Not at every step of the pointer.
+        self.aim(view, 1)
+        self.until(lambda: view.peek.veil)
+        self.aim(view, 0)
+        self.until(lambda: not view.peek.veil)
+        self.assertQuiet(view)
+
     def test_highlight_covers_the_monitors_of_the_window(self):
         left, right = (0, 0, 700, 600), (700, 0, 600, 500)
         with patch('araradock.peek.monitors', return_value=[left, right]):

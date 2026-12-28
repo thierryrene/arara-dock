@@ -7,11 +7,12 @@ a card is pointed at or chosen with the arrow keys, and the picture goes away wi
 import cairo
 from .widgets import Gdk, GLib, Gtk, styled
 from .glass import rounded
-from .veil import bounds, logical, outline, stage, veiled
+from .veil import bounds, in_sight, logical, outline, stage, veiled
 
 REST = 250  # ms on a card before its window is shown: crossing the panel shows nothing
 SETTLE = 80  # ms once a window is already shown, or with the arrow keys, which can repeat
 REFRESH = 1000  # ms between two pictures of the window shown
+SLIVER = .1  # of a window in sight around the bar and the panel: too little to show where it is
 LINE = 4  # width of the outline
 CORNER = 8  # radius of the picture, close to that of a title bar
 
@@ -83,10 +84,14 @@ class Peek:
 
     def aim(self, xid, wait=REST):
         """Show this window once it has been the chosen one for a moment."""
-        if not self.enabled or xid == self.target:
+        if not self.enabled or xid == self.target and (self.veil or self.timer is not None):
             return
+        if self.veil:
+            wait = SETTLE
+        elif xid == self.target:  # It could not be shown: no more than a picture per second.
+            wait = REFRESH
         self.target = xid
-        self.schedule(SETTLE if self.veil else wait)
+        self.schedule(wait)
 
     def schedule(self, wait):
         self.cancel()
@@ -127,21 +132,22 @@ class Peek:
     def start(self):
         self.timer = None
         self.unwatch()  # Of the window shown until now; its veil stays to be reused.
-        window = self.panel.find(self.target)
-        if window is None or self.panel.missing(window) or not self.refresh():
-            self.clear()
-            return False
-        self.refresher = GLib.timeout_add(REFRESH, self.refresh)
-        self.watch(window)
+        if self.refresh():
+            self.refresher = GLib.timeout_add(REFRESH, self.refresh)
+            self.watch(self.panel.find(self.target))
         return False
 
     def refresh(self):
         """Read the window again; False, and nothing on the screen, if it cannot be shown."""
+        window = self.panel.find(self.target)
+        if window is None or self.panel.missing(window):
+            self.end()  # Without a target, the same card can bring it back.
+            return False
         picture = self.panel.lens().portrait(self.target)
         scale = self.panel.get_scale_factor()
         place = picture and logical(picture[1], scale)
         screens = place and stage(place, monitors(self.panel.get_display()))
-        if not screens:
+        if not screens or in_sight(place, screens, self.panel.spared()) < SLIVER:
             self.clear()
             return False
         shot = picture[0]
@@ -168,7 +174,7 @@ class Peek:
 
         def checked(*_):
             if self.panel.missing(window):
-                self.clear()
+                self.end()
 
         def closed(_, gone):
             if gone.get_xid() == self.target:
@@ -180,6 +186,7 @@ class Peek:
         dock = self.panel.get_transient_for()
         self.handlers = [(source, source.connect(signal, handler)) for source, signal, handler in (
             (window, 'geometry-changed', moved), (window, 'state-changed', checked),
+            (window, 'workspace-changed', checked),
             (owner, 'active-workspace-changed', checked), (owner, 'window-closed', closed),
             (screen, 'composited-changed', self.disturbed),
             (screen, 'monitors-changed', self.disturbed),
