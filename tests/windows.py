@@ -1,12 +1,30 @@
 import os
+import signal
 import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, GLib
 
+COLOURS = {'Lago': (1, 0, 0), 'Mar': (0, 0, 1)}  # solid, so a thumbnail can be checked
+
+
+def fill(window, cr, colour):
+    cr.set_source_rgb(*colour)
+    cr.paint()
+    return True
+
+
 if os.environ.get('ARARA_ISOLATED') == 'yes':
     GLib.set_prgname('arara-window-fixture')
-    windows = [Gtk.Window(title=s) for s in ('Lago', 'Mar')]
-    for w in windows:
-        w.show_all()
-    GLib.timeout_add_seconds(15, Gtk.main_quit)
+    windows = {name: Gtk.Window(title=name) for name in COLOURS}
+    for name, window in windows.items():
+        window.set_default_size(420, 300)
+        window.set_app_paintable(True)
+        window.connect('draw', fill, COLOURS[name])
+        window.show_all()
+
+    def close_one():  # For the test of a window that goes away while a panel shows it.
+        windows['Mar'].destroy()
+        return False
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, close_one)
+    GLib.timeout_add_seconds(30, Gtk.main_quit)
     Gtk.main()
