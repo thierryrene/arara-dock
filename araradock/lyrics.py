@@ -11,6 +11,7 @@ AGENT = 'Arara Dock'
 LIMIT = 1024 * 1024
 TIMEOUT = 8
 RECENT = 32
+MAX_WAIT = 3600  # seconds; a server cannot turn lyrics off for good
 TAG = re.compile(r'\[(\d{1,3}):([0-5]?\d)(?:[.:](\d{1,3}))?\]')
 
 # kind: synced, plain, instrumental, missing or failed. lines: ((seconds, text), ...).
@@ -87,7 +88,7 @@ def fetch(path):
         response = connection.getresponse()
         if response.status == 429:
             wait = (response.getheader('Retry-After') or '').strip()
-            blocked_until = time.monotonic() + (int(wait) if wait.isdecimal() else 60)
+            blocked_until = time.monotonic() + (min(int(wait), MAX_WAIT) if wait.isdecimal() else 60)
         return interpret(response.status, response.read(LIMIT + 1))
     except (OSError, ValueError, http.client.HTTPException):
         return FAILED
