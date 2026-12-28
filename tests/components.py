@@ -1712,6 +1712,28 @@ class Components(unittest.TestCase):
         self.assertEqual(tile.trash.empty(), [])  # The sandbox trash.
         self.assertEqual(state()[0], 0)
 
+    def test_trash_failures_are_always_shown(self):
+        tile, area = self.dock.widgets['trash'], self.dock.workarea()
+
+        def dialog():
+            settle(300)
+            found, = [w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.MessageDialog)]
+            return found
+
+        # One name that is not UTF-8 must not hide the failures it is shown with.
+        tile.drop(['file:///nonexistent/caf%E9.txt', 'file:///nonexistent/b.txt'])
+        shown = dialog()
+        self.assertIn('b.txt', shown.get_property('text'))
+        shown.destroy()
+        address = 'data:image/png;base64,' + 'QmFzZTY0' * 40000
+        for fail in (lambda: tile.drop([address] * 3), lambda: self.dock.error(address),
+                     lambda: self.dock.error('ruim ' + chr(0xDCE9))):
+            fail()
+            shown = dialog()
+            self.assertLess(shown.get_allocated_height(), area.height)
+            self.assertLess(shown.get_allocated_width(), area.width)
+            shown.destroy()
+
     def test_emptying_asks_first(self):
         tile = self.dock.widgets['trash']
         with patch.object(tile.trash, 'empty', return_value=[]) as empty:

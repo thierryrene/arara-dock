@@ -4,7 +4,7 @@ import sys
 import time
 from pathlib import Path
 import cairo
-from .widgets import Gtk, Gdk, GLib, styled, Panel
+from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel
 from .bar import populate
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
@@ -20,6 +20,7 @@ from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, 
 GAP = 10  # between the bar and the edge of the work area
 CLEARANCE = 6  # kept free between the bar and maximised windows, so they never touch it
 ATTENTION_SECONDS = 3  # how long a window asking for attention brings a hidden dock back
+MAX_MESSAGE = 600  # characters of an error; its button must stay on the screen
 
 
 def rect_tuple(rect):
@@ -163,9 +164,15 @@ class Dock(Gtk.ApplicationWindow):
             self.panel.destroy()
 
     def error(self, message):
+        # What other programs and file names put in it need not be short or even valid text.
+        if len(message) > MAX_MESSAGE:
+            message = message[:MAX_MESSAGE - 1] + '…'
+        message = message.encode('utf8', 'replace').decode('utf8')
         dialog = Gtk.MessageDialog(transient_for=self.panel or self, modal=True,
                                    message_type=Gtk.MessageType.WARNING,
                                    buttons=Gtk.ButtonsType.CLOSE, text=message)
+        for label in dialog.get_message_area().get_children():
+            label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)  # An address has no spaces.
         dialog.connect('response', lambda w, _: w.destroy())
         dialog.show()
 

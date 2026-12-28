@@ -21,6 +21,13 @@ def readable(name):
     return ''.join('?' if unicodedata.category(char) == 'Cc' else char for char in name)
 
 
+def brief(name, limit=80):
+    """A name or address of any length as part of a message: both ends of it."""
+    if len(name) > limit:
+        name = name[:limit//2 - 1] + '…' + name[-limit//2:]
+    return readable(name)
+
+
 def order(item):
     return not item.folder, fold(item.name), item.name
 

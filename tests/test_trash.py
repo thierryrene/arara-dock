@@ -4,6 +4,7 @@ import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from gi.repository import Gio
 
@@ -73,3 +74,16 @@ class TrashModel(unittest.TestCase):
                                  Path.home().as_uri(), Path('/').as_uri(),
                                  (self.base / 'absent').as_uri()])
         self.assertEqual(len(errors), 5, errors)
+
+    def test_messages_are_short_text(self):
+        errors = self.trash.add(['data:image/png;base64,' + 'A' * 3000000,
+                                 (self.base / 'absent').as_uri() + '/caf%E9.txt'])
+        self.assertEqual(len(errors), 2)
+        for message in errors:
+            self.assertLess(len(message), 300)
+            message.encode('utf8')
+        self.assertIn('caf' + chr(0xFFFD) + '.txt', errors[1])
+        self.files.mkdir(parents=True)
+        os.mkdir(os.fsencode(str(self.files)) + b'/caf\xe9')
+        with patch('araradock.trashbin.shutil.rmtree', side_effect=OSError(1, 'negado')):
+            self.assertEqual(self.trash.empty(), ['caf' + chr(0xFFFD) + ': negado'])
