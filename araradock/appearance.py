@@ -5,7 +5,7 @@ one signal of the desktop settings. Nothing is ever polled.
 """
 import sys
 from gi.repository import Gdk, Gio, GLib, Gtk
-from .themes import Library, BASE, hexadecimal, highlights, system_is_dark
+from .themes import Library, BASE, hexadecimal, highlights, indicator, ink, system_is_dark
 
 INTERFACE = 'org.gnome.desktop.interface'
 KEYS = ('color-scheme', 'gtk-theme')
@@ -105,8 +105,11 @@ class Appearance:
         return look
 
     def paint(self, look):
-        selection, mark = map(hexadecimal, highlights(look))
-        rules = '@define-color arara_accent %s; @define-color arara_mark %s;' % (selection, mark)
+        # The panels are always dark, so the bar needs its own shade of the same accent.
+        bar = indicator(look)
+        colours = zip(('accent', 'mark', 'bar', 'bar_ink'), highlights(look) + (bar, ink(bar)))
+        rules = ' '.join('@define-color arara_%s %s;' % (name, hexadecimal(rgb))
+                         for name, rgb in colours)
         if rules == self.rules:
             return
         self.drop_colours()

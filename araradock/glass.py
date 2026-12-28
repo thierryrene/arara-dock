@@ -3,7 +3,7 @@ import math
 import cairo
 from gi.repository import Gdk, GLib, Gtk
 from .core import DEFAULTS, body_alpha
-from .themes import find, look_of
+from .themes import BADGE, MARK, TRACK, TRACK_ALPHA, find, look_of
 
 
 def rounded(cr, x, y, width, height, radius):
@@ -148,13 +148,13 @@ def emblem(cr, source, x, y, size):
     cr.restore()
 
 
-def progress_bar(cr, x, y, size, fraction):
+def progress_bar(cr, x, y, size, fraction, fill):
     """Across the foot of the icon. Its own dark track keeps it legible on any theme or art."""
     width, height = size * .84, max(5, size * .12)
     left, top = x + (size-width)/2, y + size - height
     cr.save()
     rounded(cr, left, top, width, height, height/2)
-    cr.set_source_rgba(.03, .07, .14, .86)
+    cr.set_source_rgba(*(n / 255 for n in TRACK), TRACK_ALPHA)
     cr.fill_preserve()
     cr.set_line_width(1)
     cr.set_source_rgba(1, 1, 1, .8)
@@ -162,7 +162,7 @@ def progress_bar(cr, x, y, size, fraction):
     if fraction > 0:
         inner = height - 2
         rounded(cr, left+1, top+1, max(inner, (width-2)*fraction), inner, inner/2)
-        cr.set_source_rgb(.35, .9, .8)
+        cr.set_source_rgb(*(n / 255 for n in fill))
         cr.fill()
     cr.restore()
 
@@ -181,7 +181,7 @@ def count_badge(cr, limit, x, y, size, text):
     cr.set_source_rgba(.03, .07, .14, .35)
     cr.fill()
     rounded(cr, left, top, width, height, height/2)
-    cr.set_source(gradient(0, top+height, [(0, (232, 62, 84), 1), (1, (196, 28, 58), 1)]))
+    cr.set_source(gradient(0, top+height, [(0, BADGE[0], 1), (1, BADGE[1], 1)]))
     cr.fill_preserve()
     cr.set_line_width(1.2)
     cr.set_source_rgba(1, 1, 1, .95)
@@ -193,7 +193,8 @@ def count_badge(cr, limit, x, y, size, text):
     cr.restore()
 
 
-def paint_icon(area, cr, btn, tint, edge):
+def paint_icon(area, cr, btn, tint, edge, fill=MARK):
+    """tint is the colour of the running and active marks, fill the one of the progress bar."""
     w, h = area.get_allocated_width(), area.get_allocated_height()
     size = min(btn.icon_size, w, h-8)
     top = edge == 'top'  # the indicator sits on the screen-edge side
@@ -218,7 +219,7 @@ def paint_icon(area, cr, btn, tint, edge):
     mark = getattr(btn, 'mark', None)
     if mark:
         if mark.progress is not None:
-            progress_bar(cr, x, y, size, mark.progress / 100)
+            progress_bar(cr, x, y, size, mark.progress / 100, fill)
         if mark.count:
             count_badge(cr, w, x, y, size, mark.count)
     if btn.xids:

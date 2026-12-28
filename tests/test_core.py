@@ -11,8 +11,8 @@ from araradock.core import battery, cpu_temperature, disk_usage, load_average, u
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
 from araradock.core import body_alpha
-from araradock.themes import (ACCENTS, SHIPPED, Library, contrast, highlights, indicator, middle,
-                             mix)
+from araradock.themes import (ACCENTS, BADGE, SHIPPED, TRACK, TRACK_ALPHA, WHITE, Library, colour,
+                             contrast, highlights, indicator, ink, middle, mix, progress)
 from araradock.core import search
 from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
@@ -616,6 +616,25 @@ class Contrast(unittest.TestCase):
                     self.assertGreaterEqual(contrast(indicator(look), middle(look.theme)), 3)
                     for shade in highlights(look):
                         self.assertGreaterEqual(contrast(shade, middle(look.panel)), 3)
+                    # The workspace number is written on the mark itself.
+                    self.assertGreaterEqual(contrast(ink(indicator(look)), indicator(look)), 4.5)
+                    for art in ((0, 0, 0), WHITE):  # The icon under the track of a progress bar.
+                        track = mix(art, TRACK, TRACK_ALPHA)
+                        self.assertGreaterEqual(contrast(progress(look), track), 3)
+
+    def test_badge_and_urgency_on_every_theme(self):
+        for red in BADGE:
+            self.assertGreaterEqual(contrast(WHITE, red), 4.5)
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        ring = r'%s button\.launcher\.urgent \{[^}]*inset 0 0 0 2px (#\w{6})'
+        rings = dict(dark=colour(re.search(ring % r'\.arara', css)[1]),
+                     light=colour(re.search(ring % r'\.arara \.light', css)[1]))
+        for key, theme in SHIPPED.items():
+            with self.subTest(theme=key):
+                self.assertGreaterEqual(contrast(rings[theme.mode], middle(theme)), 3)
+                # The badge has a white outline, which is what shows on the dark themes.
+                self.assertGreaterEqual(
+                    max(contrast(edge, middle(theme)) for edge in BADGE + (WHITE,)), 3)
 
     def test_body_alpha(self):
         self.assertEqual(body_alpha('noite', 65), .65)

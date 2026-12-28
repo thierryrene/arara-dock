@@ -2,6 +2,9 @@
 /* Selection and active marks; appearance.py redefines them with the chosen accent. */
 @define-color arara_accent #a7cfff;
 @define-color arara_mark #64ebd6;
+/* The same on the bar, which can be light while the panels are always dark. */
+@define-color arara_bar #ffffff;
+@define-color arara_bar_ink #000000;
 window.arara { background: transparent; }
 .arara, .preferences { font-family: "Lato", "Ubuntu", sans-serif; font-size: 14px; }
 .shelf, .panel { color: #f7fbff; background: transparent; }
@@ -23,7 +26,7 @@ window.arara { background: transparent; }
     font-size: 10px; font-weight: 800;
 }
 .arara button.space:hover { background: alpha(currentColor,.24); }
-.arara button.space.current { background: alpha(currentColor,.42); }
+.arara button.space.current { background: @arara_bar; color: @arara_bar_ink; }
 .arara .motion button { transition: background-color 130ms ease; }
 .arara button.action:hover, .arara button.tile:hover, .arara button.config:hover {
     background-color: alpha(currentColor,.13);
@@ -36,6 +39,7 @@ window.arara { background: transparent; }
     background-color: alpha(#ffb454,.30); box-shadow: inset 0 0 0 2px #ffb454;
 }
 .arara .light button.launcher.urgent { box-shadow: inset 0 0 0 2px #b35c00; }
+.arara .shelf button:drop(active) { box-shadow: inset 0 0 0 2px @arara_bar; }
 @keyframes arara-urgent { from { background-color: alpha(#ffb454,.9); }
                           to { background-color: alpha(#ffb454,.30); } }
 .arara .motion button.launcher.urgent { animation: arara-urgent 900ms ease-out 1; }

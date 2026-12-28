@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -27,7 +28,7 @@ from araradock.preview import Camera
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
 from araradock.appearance import Appearance
-from araradock.themes import indicator
+from araradock.themes import SHIPPED, contrast, highlights, indicator, progress
 from .render import capture, glass_preview
 
 
@@ -531,6 +532,7 @@ class Components(unittest.TestCase):
         uri = 'application://' + tile.desktop_id
 
         def pixels(widget):
+            fill = progress(dock.prefs['look'])
             width, height = widget.get_allocated_width(), widget.get_allocated_height()
             canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
             widget.draw(cairo.Context(canvas))
@@ -538,10 +540,10 @@ class Components(unittest.TestCase):
             data = bytes(canvas.get_data())
             found = [tuple(data[i:i+3][::-1]) for i in range(0, len(data), 4) if data[i+3] > 250]
             red = sum(r > 180 and g < 80 and b < 100 for r, g, b in found)
-            teal = sum(abs(r-89) < 8 and abs(g-229) < 8 and abs(b-204) < 8 for r, g, b in found)
-            return red, teal
+            filled = sum(all(abs(a-b) < 8 for a, b in zip(rgb, fill)) for rgb in found)
+            return red, filled
 
-        for theme in ('noite', 'neve'):
+        for theme in ('noite', 'neve', 'areia'):  # The last one has an accent.
             for size in (42, 52):
                 with self.subTest(theme=theme, size=size):
                     dock.saved = dict(self.prefs, theme=theme, size=size)
@@ -555,9 +557,9 @@ class Components(unittest.TestCase):
                     self.assertEqual(tile.mark, ('12', 75, False))
                     self.assertEqual(tile.get_accessible().get_description(),
                                      'Contador: 12, Progresso: 75%')
-                    red, teal = pixels(tile.image)
+                    red, filled = pixels(tile.image)
                     self.assertGreater(red, plain[0] + 60)
-                    self.assertGreater(teal, plain[1] + 40)
+                    self.assertGreater(filled, plain[1] + 40)
                     dock.apps.enter(tile, SimpleNamespace(detail=Gdk.NotifyType.ANCESTOR))
                     settle(250)
                     self.assertGreater(pixels(tile.image)[0], red)  # The badge grows with the lens.
@@ -1579,8 +1581,8 @@ class Components(unittest.TestCase):
         self.assertEqual(self.bar()[0].id, 'noite')
 
     def test_accent(self):
-        def accent():
-            found, colour = self.dock.shelf.get_style_context().lookup_color('arara_accent')
+        def accent(name='arara_accent'):
+            found, colour = self.dock.shelf.get_style_context().lookup_color(name)
             self.assertTrue(found)
             return tuple(round(n * 255) for n in (colour.red, colour.green, colour.blue))
 
@@ -1603,6 +1605,68 @@ class Components(unittest.TestCase):
         self.dock.update_layout()
         settle()
         self.assertEqual(accent(), (138, 226, 159))
+        self.dock.saved = dict(self.prefs, theme='lavanda')  # A light bar over dark panels.
+        self.dock.update_layout()
+        settle()
+        look = self.dock.prefs['look']
+        self.assertEqual((accent('arara_bar'), accent()), (indicator(look), highlights(look)[0]))
+        self.assertNotEqual(accent('arara_bar'), accent())
+
+    def test_every_tile_shows_on_every_theme(self):
+        """The real bar over the worst backdrop, for the tiles that bring no colour of their own."""
+        dock = self.dock
+        self.switch(True)
+        pins = self.icons[:1] + ['separator_1'] + self.icons[1:]
+        for key, theme in SHIPPED.items():
+            with self.subTest(theme=key):
+                dock.saved = dict(dock.saved, theme=key, pins=pins)
+                dock.build()
+                tile, other = dock.apps.launchers()[:2]
+                dock.entries.update(':1.99', 'application://' + tile.desktop_id, {
+                    'count': 12, 'count-visible': True, 'progress': .75, 'progress-visible': True})
+                dock.entries.update(':1.99', 'application://' + other.desktop_id, {'urgent': True})
+                settle(1200)  # The flash of the urgent mark ends on its steady colour.
+                dock.widgets['battery'].present((55, 'Discharging'))
+                settle(50)
+                pixels = self.bar_pixels()
+                for name, ratio in (('clock', 4.5), ('battery', 3), ('trash', 3), ('desktop', 3)):
+                    found = Counter(pixels(dock.widgets[name]))
+                    ground = found.most_common(1)[0][0]
+                    seen = max(contrast(rgb, ground) for rgb in found)
+                    self.assertGreaterEqual(seen, ratio, name)
+                look = dock.prefs['look']
+                current = next(cell for cell in dock.widgets['workspaces'].cells
+                               if cell.get_style_context().has_class('current'))
+                found = Counter(pixels(current))
+                mark = found.most_common(1)[0][0]
+                self.assertEqual(mark, indicator(look))
+                self.assertGreaterEqual(max(contrast(rgb, mark) for rgb in found), 4.5)
+                self.assertIn(progress(look), pixels(tile.image))
+                self.assertTrue(other.get_style_context().has_class('urgent'))
+                ring = (179, 92, 0) if theme.mode == 'light' else (255, 180, 84)
+                self.assertIn(ring, pixels(other))
+                capture(dock, 'theme-' + key)
+                dock.entries.forget(':1.99')
+
+    def bar_pixels(self):
+        """A reader of the RGB pixels under a widget, with the bar over the opposite of its text."""
+        dock = self.dock
+        width, height = dock.get_allocated_width(), dock.get_allocated_height()
+        canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
+        cr = cairo.Context(canvas)
+        cr.set_source_rgb(*[dock.prefs['look'].theme.mode == 'dark'] * 3)
+        cr.paint()
+        dock.draw(cr)
+        canvas.flush()
+        data, stride = bytes(canvas.get_data()), canvas.get_stride()
+
+        def read(widget):
+            left, top = widget.translate_coordinates(dock, 0, 0)
+            return [tuple(data[at:at+3][::-1])
+                    for y in range(top, top + widget.get_allocated_height())
+                    for at in range(y*stride + left*4,
+                                    y*stride + (left + widget.get_allocated_width())*4, 4)]
+        return read
 
     def test_follow_system_controls(self):
         self.dock.settings()

@@ -32,7 +32,11 @@ ACCENTS = dict(theme='Do tema', blue='Azul', teal='Turquesa', green='Verde', ora
 ACCENT_RGB = dict(blue=(108, 182, 255), teal=(74, 222, 200), green=(126, 214, 110),
                   orange=(255, 164, 82), pink=(255, 128, 180), purple=(182, 150, 255))
 SELECTION = (167, 207, 255)  # Selected rows and focus rings when nothing asks for an accent.
-MARK = (100, 235, 214)  # The dot beside the active window.
+MARK = (100, 235, 214)  # The dot beside the active window and the filled part of a progress bar.
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+# What the launchers draw on top of any icon brings its own background, the same on every theme.
+TRACK, TRACK_ALPHA = (8, 18, 36), .86
+BADGE = ((220, 48, 72), (196, 28, 58))  # Dark enough for the small white digits.
 DARK_NAME = re.compile(r'dark(?!er)|black(?:$|[-_])|inverse$', re.IGNORECASE)
 
 
@@ -64,14 +68,23 @@ def middle(theme):
     return mix(theme.body, theme.rim, .5/.68)
 
 
-def legible(rgb, theme, ratio=3):
-    """rgb, moved towards white or black only as far as needed to show on the theme."""
-    towards = (0, 0, 0) if theme.mode == 'light' else (255, 255, 255)
+def shift(rgb, ground, towards, ratio=3):
+    """rgb, moved towards another colour only as far as needed to show on the ground."""
     for step in range(11):
         shade = tuple(map(round, mix(rgb, towards, step / 10)))
-        if contrast(shade, middle(theme)) >= ratio:
+        if contrast(shade, ground) >= ratio:
             break
     return shade
+
+
+def legible(rgb, theme):
+    """rgb, moved towards white or black only as far as needed to show on the theme."""
+    return shift(rgb, middle(theme), BLACK if theme.mode == 'light' else WHITE)
+
+
+def ink(rgb):
+    """Black or white, whichever reads better on a mark filled with rgb."""
+    return max((BLACK, WHITE), key=lambda tone: contrast(tone, rgb))
 
 
 def parse(data, theme_id, default_name):
@@ -210,6 +223,13 @@ def indicator(look):
     if look.accent:
         return legible(look.accent, look.theme)
     return (13, 31, 56) if look.theme.mode == 'light' else (255, 255, 255)
+
+
+def progress(look):
+    """Filled part of the progress bars. Its track is dark on light themes as well."""
+    if look.accent:
+        return shift(look.accent, mix(WHITE, TRACK, TRACK_ALPHA), WHITE)
+    return MARK
 
 
 def highlights(look):
