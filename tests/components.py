@@ -1013,6 +1013,25 @@ class Components(unittest.TestCase):
         settings.destroy()
         self.assertEqual(self.dock.prefs['theme'], 'noite')
 
+    def test_preference_rows_never_share_a_cell(self):
+        self.dock.settings()
+        pending, grids = [self.dock.panel], []
+        while pending:
+            widget = pending.pop()
+            if isinstance(widget, Gtk.Grid):
+                grids.append(widget)
+            if isinstance(widget, Gtk.Container):
+                pending.extend(widget.get_children())
+        self.assertGreaterEqual(len(grids), 3)
+        for grid in grids:
+            taken = []
+            for child in grid.get_children():
+                left, top, width, height = (grid.child_get_property(child, name) for name in
+                                            ('left-attach', 'top-attach', 'width', 'height'))
+                taken += [(x, y) for x in range(left, left + width) for y in range(top, top + height)]
+            self.assertEqual(len(taken), len(set(taken)))
+        self.dock.panel.destroy()
+
     def test_monitor_drafts(self):
         _, key = monitor_id(self.dock.get_display(), 0)
         self.dock.saved['profiles'] = {'0:' + key: {'theme': 'oceano'}}
@@ -1231,6 +1250,19 @@ class Components(unittest.TestCase):
         self.dock.build()
         settle()
         self.assertEqual(self.shown()[:3], ['separator_1', a, b])
+
+    def test_counters_skip_separators(self):
+        a, b = self.icons[:2]
+        self.dock.saved = dict(self.dock.saved, pins=[a, 'separator_1', b])
+        self.dock.prefs['pins'] = self.dock.saved['pins']
+        self.dock.apps.reload()
+        line = self.dock.apps.get_children()[1]
+        self.dock.entries.update(':1.99', 'application://' + b, {'count': 3, 'count-visible': True})
+        settle(250)
+        self.dock.apps.reload()
+        self.assertEqual([tile.mark for tile in self.dock.apps.launchers()][:2],
+                         [None, ('3', None, False)])
+        self.assertFalse(hasattr(line, 'mark'))
 
     def test_selection(self):
         button = self.dock.apps.get_children()[0]

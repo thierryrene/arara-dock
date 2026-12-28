@@ -252,7 +252,7 @@ class Apps(Gtk.Box):
         """Counters and progress on the tiles; only the ones that changed are redrawn."""
         if not self.entries:
             return
-        buttons = self.get_children()
+        buttons = self.launchers()
         marks = {}
         if self.entries.marks:
             installed, catalog, ambiguous = self.catalog()
