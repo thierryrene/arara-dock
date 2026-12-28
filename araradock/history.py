@@ -60,7 +60,7 @@ class History:
 
     def refuse(self, text):
         """Never keep this text; True if it had to be removed."""
-        if not text:
+        if not text or len(text) > self.max_bytes:  # Too long to be ever added.
             return False
         self.refused.append(self.digest(text))
         if text in self.entries:

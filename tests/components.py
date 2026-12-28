@@ -1273,6 +1273,24 @@ class Components(unittest.TestCase):
         self.copy_elsewhere('depois de desligado')
         self.assertEqual(history.entries, [])
 
+    def test_a_copy_too_long_to_keep_is_not_even_transferred(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, clipboard=True)
+        dock.build()
+        settle()
+        watch = dock.clipboard
+        with patch.object(watch.history, 'add', wraps=watch.history.add) as add, \
+                patch.object(watch.history, 'refuse', wraps=watch.history.refuse) as refuse:
+            self.copy_elsewhere('5000000*x', 'UTF8_STRING', 'LENGTH')
+            self.copy_elsewhere('5000000*x', 'UTF8_STRING', 'LENGTH', SECRET)
+            add.assert_not_called()
+            refuse.assert_not_called()
+            self.copy_elsewhere('curto', 'UTF8_STRING', 'LENGTH')
+            self.copy_elsewhere('senha', 'UTF8_STRING', 'LENGTH', SECRET)
+            add.assert_called_once_with('curto')
+            refuse.assert_called_once_with('senha')
+        self.assertEqual(watch.history.entries, ['curto'])
+
     def test_clipboard_preference(self):
         dock = self.dock
         dock.settings()

@@ -1,6 +1,20 @@
-"""Clipboard history widget: it listens to owner changes and never polls."""
+"""Clipboard history widget: it listens to owner changes and never polls.
+
+GTK hands a text over only when all of it has arrived. An owner that says how long its text is
+(the LENGTH target) is not asked for one too long to keep; from any other owner a very large
+copy still passes through the memory of the dock once before it is dropped.
+"""
+import struct
 from .widgets import Gtk, Gdk, Panel, column, icon, line, styled
-from .history import History, secret, shorten, wanted
+from .history import MAX_BYTES, History, secret, shorten, wanted
+
+LONG = struct.calcsize('l')  # what a 32 bit item of a selection takes in memory
+
+
+def announced_length(data):
+    """The number a LENGTH reply carries, or None if there is none."""
+    raw = data.get_data() if data.get_format() == 32 else None
+    return struct.unpack_from('l', raw)[0] if raw and len(raw) >= LONG else None
 
 
 class Watch:
@@ -25,10 +39,24 @@ class Watch:
         if self.stale(generation):
             return
         targets = [atom.name() for atom in atoms or ()]
-        if secret(targets):
-            clipboard.request_text(self.secret_ready)
-        elif wanted(targets):
-            clipboard.request_text(self.text_ready, generation)
+        if not secret(targets) and not wanted(targets):
+            return
+        if 'LENGTH' in targets:
+            clipboard.request_contents(Gdk.Atom.intern('LENGTH', False), self.length_ready,
+                                       (generation, secret(targets)))
+        else:
+            self.request(generation, secret(targets))
+
+    def length_ready(self, clipboard, data, asked):
+        length = announced_length(data)
+        if not self.stale(asked[0]) and (length is None or length <= MAX_BYTES):
+            self.request(*asked)
+
+    def request(self, generation, hidden):
+        if hidden:
+            self.clipboard.request_text(self.secret_ready)
+        else:
+            self.clipboard.request_text(self.text_ready, generation)
 
     def secret_ready(self, clipboard, text, *_):
         if self.handler is not None and self.history.refuse(text):
