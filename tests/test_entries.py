@@ -2,7 +2,7 @@
 import unittest
 from araradock.core import Entry, Matcher, validate
 from araradock.entries import (INTERVAL, MAX_APPS, MAX_PER_SENDER, Mark, Model, Throttle,
-                               app_id, mark, place)
+                               app_id, asks_again, mark, place)
 
 MAIL = 'application://mail.desktop'
 
@@ -40,6 +40,16 @@ class Values(unittest.TestCase):
         self.assertEqual(show(urgent=True), Mark(urgent=True))
         self.assertEqual(show(**{'progress-visible': True, 'urgent': False}), Mark('', 0))
         self.assertIsNone(show(**{'progress-visible': False}))
+
+    def test_a_higher_counter_asks_again_only_while_urgent(self):
+        up = lambda count: Mark(count, None, True)
+        for old, new in ((up('1'), up('2')), (up('9'), up('10')), (up('99'), up('99+'))):
+            self.assertTrue(asks_again(old, new), (old, new))
+        # The flag and the first count of one request may come as two signals.
+        for old, new in ((None, up('1')), (up(''), up('1')), (Mark('1'), up('2')),
+                         (up('1'), Mark('2')), (up('2'), up('1')), (up('2'), up('2')),
+                         (up('3'), Mark('3', 50, True)), (up('99+'), up('99+')), (up('1'), None)):
+            self.assertFalse(asks_again(old, new), (old, new))
 
     def test_sender_leaving_and_replacement(self):
         model = Model()

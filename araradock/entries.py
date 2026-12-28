@@ -57,6 +57,14 @@ def mark(state):
     return None if found == Mark() else found
 
 
+def asks_again(old, new):
+    """Whether an urgent tile got a new request: chats keep the flag up and count one more."""
+    if not (old and new and old.urgent and new.urgent and old.count and new.count):
+        return False
+    was, now = (100 if count == '99+' else int(count) for count in (old.count, new.count))
+    return now > was
+
+
 class Model:
     """Last valid state of each desktop id, and the bus name that published it."""
     def __init__(self):

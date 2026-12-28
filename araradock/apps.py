@@ -6,7 +6,7 @@ from gi.repository import Gio, GLib, Wnck
 from .widgets import Gtk, Gdk, styled
 from .overview import Overview
 from .tabs import family
-from .entries import place
+from .entries import asks_again, place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
@@ -361,6 +361,8 @@ class Apps(Gtk.Box):
             value = marks.get(btn.group_key)
             if value != btn.mark:
                 changed = True
+                if asks_again(btn.mark, value):
+                    self.flagged.discard(btn.group_key)
                 btn.mark = value
                 btn.get_accessible().set_description(describe(value))
                 btn.image.queue_draw()

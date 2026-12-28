@@ -525,6 +525,34 @@ class Components(unittest.TestCase):
         self.dock.reveal()
         self.at_rest()
 
+    def test_a_higher_counter_is_a_new_request(self):
+        apps, entries = self.dock.apps, self.dock.entries
+        tile = apps.launchers()[0]
+
+        def publish(**values):
+            entries.update(':1.99', 'application://' + tile.desktop_id,
+                           {name.replace('_', '-'): value for name, value in values.items()})
+            settle(250)
+            return tile.group_key in apps.bouncer.bounces
+
+        with patch.object(self.dock, 'signal_attention') as announce, self.held():
+            self.assertTrue(publish(urgent=True, count=1, count_visible=True))
+            self.frame(0)
+            self.frame(3.01)
+            self.at_rest()
+            self.assertTrue(publish(urgent=True, count=2, count_visible=True))
+            self.assertEqual(announce.call_count, 2)
+            self.frame(0)
+            self.frame(3.01)
+            self.at_rest()
+            # The same request again, one message read, a progress that moves: nothing new.
+            self.assertFalse(publish(urgent=True, count=2, count_visible=True))
+            self.assertFalse(publish(urgent=True, count=1))
+            self.assertFalse(publish(urgent=True, progress=.5, progress_visible=True))
+            self.assertFalse(publish(urgent=False))
+            self.assertFalse(publish(count=5))
+            self.assertEqual(announce.call_count, 2)
+
     def test_attention_bounces_three_times(self):
         apps = self.dock.apps
         tile = apps.launchers()[0]
