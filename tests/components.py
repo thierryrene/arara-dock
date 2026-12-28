@@ -3,15 +3,18 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
+import cairo
 
 if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'memory':
     raise RuntimeError('Use ARARA_COMPONENTS=yes ./tests/check-ui.sh')
 
-from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf
+from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
+from gi.repository import GObject, Wnck  # Versions were pinned by araradock.
 from araradock.core import validate
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
+from araradock.glass import material, paint_icon, surface
 from .render import capture, glass_preview
 
 
@@ -43,6 +46,447 @@ class Components(unittest.TestCase):
         self.dock = Dock(None)
         self.addCleanup(self.dock.destroy)
         settle()
+
+    def test_launch_guard(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        self.assertEqual(button.xids, ())
+        app = Mock()
+        apps.clicked(button, app, 'Teste')
+        apps.clicked(button, app, 'Teste')
+        self.assertEqual(app.launch.call_count, 1)
+        self.assertTrue(button.get_style_context().has_class('launching'))
+        rebuilt = apps.tile(desktop(button.desktop_id), [])
+        self.assertTrue(rebuilt.get_style_context().has_class('launching'))
+        rebuilt.destroy()
+        settle(4200)
+        self.assertFalse(button.get_style_context().has_class('launching'))
+        app.launch.side_effect = GLib.Error('falhou')
+        apps.error = Mock()
+        apps.clicked(button, app, 'Teste')
+        apps.clicked(button, app, 'Teste')
+        self.assertEqual((app.launch.call_count, apps.error.call_count), (3, 2))
+        self.assertFalse(apps.launching)
+
+    def test_window_signals(self):
+        class Window(GObject.Object):
+            __gsignals__ = {
+                'class-changed': (GObject.SignalFlags.RUN_FIRST, None, ()),
+                'name-changed': (GObject.SignalFlags.RUN_FIRST, None, ()),
+                'workspace-changed': (GObject.SignalFlags.RUN_FIRST, None, ()),
+                'state-changed': (GObject.SignalFlags.RUN_FIRST, None, (int, int))}
+
+            def get_xid(self):
+                return 1
+
+            def get_pid(self):
+                return 0
+
+            instance = group = 'firefox'
+
+            def get_class_instance_name(self):
+                return self.instance
+
+            def get_class_group_name(self):
+                return self.group
+
+        apps = self.dock.apps
+        apps.prefs['workspace'] = True
+        window = Window()
+        apps.schedule = Mock()
+        apps.watch(window)
+        apps.watch(window)
+        handlers = apps.watched[1][1]
+        window.emit('class-changed')
+        window.emit('workspace-changed')
+        window.emit('state-changed', int(Wnck.WindowState.MINIMIZED), 0)
+        self.assertEqual(apps.schedule.call_count, 2)
+        window.emit('state-changed', int(Wnck.WindowState.SKIP_TASKLIST), 0)
+        self.assertEqual(apps.schedule.call_count, 3)
+        window.emit('name-changed')  # A named application: its title does not name the tile.
+        self.assertEqual(apps.schedule.call_count, 3)
+        window.instance = 'crx_' + 'a'*32
+        window.emit('name-changed')
+        window.instance = 'chrome-' + 'a'*32 + '-Profile_2'
+        window.emit('name-changed')
+        window.instance, window.group = None, None
+        window.emit('name-changed')
+        self.assertEqual(apps.schedule.call_count, 6)
+        apps.destroy()
+        self.assertFalse(any(window.handler_is_connected(h) for h in handlers))
+
+    def test_web_app_is_not_the_browser(self):
+        def window(instance):
+            return SimpleNamespace(get_xid=lambda: 2, is_active=lambda: False,
+                                   get_class_group_name=lambda: 'Google-chrome',
+                                   get_class_instance_name=lambda: instance,
+                                   get_icon=lambda: None, get_icon_is_fallback=lambda: True,
+                                   get_name=lambda: 'Reunião')
+        apps = self.dock.apps
+        chrome = apps.tile(None, [window('google-chrome')])
+        web = apps.tile(None, [window('crx_' + 'a'*32)])
+        old = apps.tile(None, [window('chrome-' + 'a'*32 + '-Profile_2')])
+        self.assertEqual((chrome.family, web.family, old.family), ('Chrome', None, None))
+        self.assertEqual(web.display_name, 'Reunião')
+        apps.prefs['titles'] = False
+        hidden = apps.tile(None, [window('crx_' + 'a'*32)])
+        self.assertEqual(hidden.display_name, 'Aplicativo web')
+        self.assertEqual(hidden.get_accessible().get_name(), 'Aplicativo web')
+        for tile in (chrome, web, old, hidden):
+            tile.destroy()
+
+    def test_tiles_survive_window_changes(self):
+        def window(xid, name='firefox'):
+            return SimpleNamespace(
+                get_xid=lambda: xid, is_active=lambda: False, is_skip_tasklist=lambda: False,
+                get_window_type=lambda: Wnck.WindowType.NORMAL, get_workspace=lambda: None,
+                get_pid=lambda: 0, get_class_group_name=lambda: name,
+                get_class_instance_name=lambda: name, get_icon=lambda: None,
+                get_icon_is_fallback=lambda: True,
+                get_name=lambda: 'Janela %d' % xid)
+
+        apps = self.dock.apps
+        apps.prefs['tabs'] = False
+        windows = [window(1), window(2)]
+        screen = Mock()
+        screen.get_windows = lambda: list(windows)
+        screen.get_active_window.return_value = None
+        with patch.object(apps, 'screen', screen):
+            apps.reload()
+            tile = next(b for b in apps.get_children() if b.desktop_id == 'firefox.desktop')
+            texture = tile.texture
+            apps.enter(tile, SimpleNamespace(detail=Gdk.NotifyType.ANCESTOR))
+            timer, size = apps.hover_timer, tile.icon_size
+            self.assertIsNotNone(timer)
+            windows.append(window(3, 'arara-other'))
+            apps.reload()
+            self.assertIs(apps.hover_timer, timer)
+            self.assertIs(apps.hovered, tile)
+            apps.open_list(tile, True)
+            panel = apps.overview
+            panel.render({'A': [(1, 1, 'Guia', True, False)]})
+            windows.append(window(4))
+            apps.reload()
+            self.assertIn(tile, apps.get_children())
+            self.assertIs(apps.overview, panel)
+            self.assertEqual((panel.anchor, panel.kind), (tile, 'guia'))
+            panel.render({})
+            del windows[0]
+            apps.reload()
+            self.assertEqual([row.action for row in panel.listing.get_children()], [2, 4])
+            self.assertEqual(tile.xids, (2, 4))
+            self.assertIs(tile.texture, texture)
+            self.assertGreaterEqual(tile.icon_size, size)
+            del windows[:]
+            apps.reload()
+            self.assertIn(tile, apps.get_children())
+            self.assertIsNone(apps.overview)
+            self.assertFalse(tile.get_style_context().has_class('running'))
+            self.assertTrue(tile.get_has_tooltip())
+
+            # Removing the hovered or dragged tile leaves nothing pointing at it.
+            windows.append(window(5, 'arara-other'))
+            apps.reload()
+            other = apps.get_children()[-1]
+            apps.start_drag(other, None)
+            apps.hovered, apps.moving = other, [(other, 42, 55)]
+            del windows[:]
+            apps.reload()
+            self.assertEqual((apps.hovered, apps.drag_source, apps.dragging), (None, None, False))
+            self.assertNotIn(other, [move[0] for move in apps.moving])
+
+    def test_gap_between_icons(self):
+        apps = self.dock.apps
+        first, second = apps.get_children()[:2]
+        event = SimpleNamespace(detail=Gdk.NotifyType.ANCESTOR)
+        apps.enter(first, event)
+        settle(250)
+        apps.leave(first, event)
+        self.assertEqual(first.icon_size, first.limit)
+        apps.enter(second, event)
+        self.assertIsNone(apps.unzoom_timer)
+        settle(250)
+        self.assertEqual(second.icon_size, second.limit)
+        apps.leave(second, event)
+        settle(350)
+        self.assertEqual([b.icon_size for b in apps.get_children()],
+                         [b.rest for b in apps.get_children()])
+
+    def test_still_class(self):
+        self.assertFalse(self.dock.apps.get_style_context().has_class('still'))
+        for change in ({'zoom': 100}, {'animations': False}):
+            self.dock.saved = dict(self.prefs, **change)
+            self.dock.build()
+            self.assertTrue(self.dock.apps.get_style_context().has_class('still'))
+
+    def test_icon_pixels_and_indicator(self):
+        checker = cairo.ImageSurface(cairo.FORMAT_ARGB32, 42, 42)
+        cr = cairo.Context(checker)
+        for x in range(42):
+            for y in range(42):
+                cr.set_source_rgb(*[(x+y) % 2]*3)
+                cr.rectangle(x, y, 1, 1)
+                cr.fill()
+        context = SimpleNamespace(has_class=lambda name: True)
+        btn = SimpleNamespace(icon_size=42, rest=42, limit=55, rest_texture=checker,
+                              texture=None, xids=(1,), get_style_context=lambda: context)
+        area = SimpleNamespace(get_allocated_width=lambda: 55, get_allocated_height=lambda: 63,
+                               get_scale_factor=lambda: 1)
+        # Bottom: icon at (6, 8) and dash on rows 58-60. Top mirrors it.
+        for edge, top, dash, empty in (('bottom', 8, 59, 3), ('top', 13, 3, 59)):
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 55, 63)
+            paint_icon(area, cairo.Context(canvas), btn, False, edge)
+            canvas.flush()
+            data, stride = bytes(canvas.get_data()), canvas.get_stride()
+            pixel = lambda x, y: data[y*stride + x*4:y*stride + x*4 + 4]
+            self.assertEqual({pixel(x, y) for x in range(6, 48) for y in range(top, top+42)},
+                             {b'\0\0\0\xff', b'\xff\xff\xff\xff'})
+            self.assertEqual(pixel(27, dash)[3], 255)
+            self.assertEqual(pixel(27, empty)[3], 0)
+
+    def test_profile_is_applied_and_never_becomes_the_default(self):
+        dock = self.dock
+        _, key = monitor_id(dock.get_display(), -1)
+        dock.saved['profiles'] = {'-1:' + key: {'theme': 'oceano', 'edge': 'bottom'}}
+        dock.update_layout()
+        self.assertEqual((dock.prefs['theme'], dock.prefs['edge']), ('oceano', 'bottom'))
+        self.assertEqual((dock.saved['theme'], dock.saved['edge']), ('noite', 'top'))
+        with patch('araradock.dock.save') as save:
+            dock.reorder(dock.prefs['pins'][::-1])
+        self.assertEqual(save.call_args[0][1]['theme'], 'noite')
+        dock.settings()
+        self.assertEqual(dock.panel.read('theme'), 'oceano')
+        dock.panel.fields['corners'].set_active_id('28')
+        with patch('araradock.settings.save') as save, patch('araradock.settings.shortcut'):
+            dock.panel.apply()
+        written = save.call_args[0][1]
+        self.assertEqual((written['theme'], written['edge'], written['corners']), ('noite', 'top', 28))
+        self.assertEqual(written['profiles'][key]['theme'], 'oceano')
+        self.assertIn('-1:' + key, written['profiles'])
+        self.assertEqual(dock.prefs['theme'], 'oceano')
+
+    def test_recovered_settings_are_announced(self):
+        def load(path, issues):
+            issues.append(path)
+            return dict(self.prefs)
+        with patch('araradock.dock.load', load), patch.object(Dock, 'error') as error:
+            dock = Dock(None)
+            self.addCleanup(dock.destroy)
+        error.assert_called_once()
+        self.assertIn('settings.json.bak', error.call_args[0][0])
+
+    def test_rebuild_only_when_needed(self):
+        dock = self.dock
+        dock.saved['alerts'] = True
+        dock.build()
+        apps, metrics, history = dock.apps, dock.metrics, dock.metrics.monitor
+        for _ in range(3):
+            history.sample(details=False)
+        samples = len(history.cpu)
+        with patch.object(dock, 'build', wraps=dock.build) as build:
+            for _ in range(3):
+                dock.monitors_changed()
+            settle(450)
+            build.assert_not_called()
+            dock.saved = dict(dock.saved, pins=dock.saved['pins'][::-1])
+            dock.update_layout()
+            build.assert_not_called()
+            settle(150)
+            self.assertEqual([b.desktop_id for b in apps.get_children()][:2], dock.saved['pins'][:2])
+            dock.built = None  # As after a resolution or scale change.
+            for _ in range(3):
+                dock.monitors_changed()
+            settle(450)
+            build.assert_called_once_with()
+        self.assertIsNot(dock.metrics, metrics)
+        self.assertIs(dock.metrics.monitor, history)
+        self.assertGreaterEqual(len(history.cpu), samples)
+        self.assertEqual(dock.metrics.alerts, dock.alerts)
+
+    def test_rebuild_releases_the_old_list(self):
+        dock = self.dock
+        apps, screen = dock.apps, dock.apps.screen
+        gone = []
+        apps.connect('destroy', lambda *_: gone.append(True))
+        dock.build()
+        self.assertTrue(gone and dock.apps is not apps)
+        # A list left alive would still answer every window and icon signal.
+        self.assertFalse(any(screen.handler_is_connected(h) for h in apps.handlers))
+
+    def test_focus_and_fullscreen_are_followed(self):
+        class Window(GObject.Object):
+            __gsignals__ = {'state-changed': (GObject.SignalFlags.RUN_FIRST, None, (int, int))}
+
+        dock, first, second = self.dock, Window(), Window()
+        with patch.object(dock, 'wnck') as screen, patch.object(dock, 'visibility') as check:
+            screen.get_active_window.return_value = first
+            dock.follow_active()
+            old = dock.follow_handler
+            screen.get_active_window.return_value = second
+            dock.follow_active()
+            settle(40)
+            self.assertFalse(first.handler_is_connected(old))
+            check.reset_mock()
+            first.emit('state-changed', 0, 0)
+            settle(40)
+            check.assert_not_called()
+            second.emit('state-changed', 0, 0)
+            settle(40)
+            check.assert_called_once_with()
+            dock.unfollow()
+
+    def test_any_visible_window_covers_the_dock(self):
+        dock = self.dock
+        x, y, w, h = dock.bounds
+        def window(kind=Wnck.WindowType.NORMAL, minimized=False, top=y):
+            return SimpleNamespace(get_window_type=lambda: kind, is_minimized=lambda: minimized,
+                                   get_pid=lambda: 1, is_visible_on_workspace=lambda _: True,
+                                   get_geometry=lambda: (x, top, w, h))
+        with patch.object(dock, 'wnck') as screen:
+            for windows, covered in (([window()], True), ([window(Wnck.WindowType.DOCK)], False),
+                                     ([window(minimized=True)], False),
+                                     ([window(top=y + 500), window()], True)):
+                screen.get_windows.return_value = windows
+                self.assertEqual(dock.any_window_over_dock(), covered)
+
+    def test_shadow_margin_is_not_part_of_the_bar(self):
+        dock = self.dock
+        with patch.object(dock, 'input_shape_combine_region') as shape:
+            dock.place(dock, dock.get_allocation())
+        bar, region = dock.shelf.get_allocation(), shape.call_args[0][0].get_extents()
+        self.assertEqual((region.x, region.y, region.width, region.height),
+                         (bar.x, bar.y, bar.width, bar.height))
+        self.assertEqual((bar.x, bar.y), (dock.margin, dock.margin))
+        self.assertEqual(dock.bounds[2:], (bar.width, bar.height))
+        self.assertEqual(dock.get_allocation().width, bar.width + 2*dock.margin)
+
+    def test_strut_follows_hide_mode_and_monitor_changes(self):
+        dock = self.dock
+        if dock.strut.values is None:
+            self.skipTest('sem espaço reservado neste servidor')
+        area, bounds = dock.workarea(), dock.bounds
+        with patch.object(dock, 'build', wraps=dock.build) as build:
+            dock.monitors_changed()  # Only the work area differs: keep the strut.
+            self.assertIsNotNone(dock.strut.values)
+            settle(450)
+            build.assert_not_called()
+        dock.signature = None  # As after a monitor change.
+        dock.monitors_changed()
+        self.assertIsNone(dock.strut.values)
+        settle(450)
+        self.assertIsNotNone(dock.strut.values)
+        self.assertEqual((dock.bounds, dock.workarea().y), (bounds, area.y))
+        dock.saved = dict(dock.saved, hide='smart')
+        dock.update_layout()
+        settle()
+        self.assertIsNone(dock.strut.values)
+
+    def test_strut_reads_the_work_area_again_on_another_edge(self):
+        dock = self.dock
+        if dock.strut.values is None:
+            self.skipTest('sem espaço reservado neste servidor')
+        key = rect_tuple(dock.get_display().get_monitor(0).get_geometry())
+        stale = dock.base[key]
+        stale.height -= 100  # As if a panel that has since quit still held the bottom.
+        dock.base[key] = stale
+        dock.saved = dict(dock.saved, edge='bottom')
+        dock.update_layout()
+        self.assertIsNone(dock.strut.values)
+        settle(1500)
+        self.assertIsNotNone(dock.strut.values)
+        area = dock.base[key]
+        self.assertEqual(dock.bounds[1] + dock.bounds[3] + GAP, area.y + area.height)
+        self.assertNotEqual(area.height, stale.height)
+
+    def fake_player(self, name='Demo', title='Maré de verão', elapsed=54):
+        return SimpleNamespace(name=name, status='Playing', changed=0,
+            track=(title, 'Arara Sessions', '', 192), allowed=lambda key: True,
+            sync_position=Mock(), can_seek=lambda: True, elapsed=lambda: elapsed)
+
+    def test_panels_toggle_on_second_click(self):
+        metrics, music = self.dock.metrics, self.dock.music
+        metrics.clicked()
+        settle()
+        metrics.clicked()
+        settle(250)
+        self.assertEqual((metrics.pop, metrics.detail), (None, []))
+        metrics.clicked()
+        settle(1500)
+        self.assertTrue(metrics.pop and metrics.detail)
+        self.assertIn('%', metrics.detail[1][2].get_text())
+        metrics.pop.destroy()
+        music.registry.players = {'demo': self.fake_player()}
+        music.refresh()
+        music.anchor.clicked()
+        settle()
+        self.assertIsNotNone(music.pop)
+        music.anchor.clicked()
+        settle()
+        self.assertIsNone(music.pop)
+
+    def test_tracks_and_values_do_not_resize_the_shelf(self):
+        dock = self.dock
+        music, metrics = dock.music, dock.metrics
+        widths = []
+        for title in ('A', 'Uma faixa com um título muito comprido mesmo, sem fim algum'):
+            music.registry.players = {'demo': self.fake_player(title=title)}
+            music.refresh()
+            settle()
+            widths.append((music.get_preferred_width(), dock.shelf.get_preferred_width()))
+        self.assertEqual(widths[0], widths[1])
+        GLib.source_remove(metrics.timer)
+        metrics.timer = GLib.timeout_add_seconds(60, lambda: True)
+        seen = []
+        for value in (None, 0, 7.4, 88, 100):
+            for series, _ in metrics.compact:
+                series.append(value)
+            metrics.refresh()
+            settle()
+            rect = metrics.get_allocation()
+            seen.append((rect.x, rect.width, metrics.get_preferred_width()))
+            expected = '—' if value is None else f'{round(value)}%'
+            self.assertEqual([label.get_text() for _, label in metrics.compact], [expected]*2)
+        self.assertEqual(seen, seen[:1] * len(seen))
+
+    def test_widget_tiles_share_a_band(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, theme='vidro')
+        dock.build()
+        dock.music.registry.players = {'demo': self.fake_player()}
+        dock.music.refresh()
+        settle(200)
+        heights = dock.metrics.get_allocated_height(), dock.music.get_allocated_height()
+        self.assertLessEqual(abs(heights[0] - heights[1]), 2, heights)
+
+    def test_player_panel_is_stable(self):
+        music, player = self.dock.music, self.fake_player()
+        music.registry.players = {'demo': player}
+        music.refresh()
+        music.expand()
+        self.addCleanup(lambda: music.pop and music.pop.destroy())
+        settle()
+        image = music.full_buttons['PlayPause'].get_image()
+        self.assertEqual(image.get_icon_name()[0], 'media-playback-pause-symbolic')
+        with patch.object(music.source, 'remove_all', wraps=music.source.remove_all) as cleared:
+            music.refresh()
+            music.refresh()
+            cleared.assert_not_called()
+            self.assertIs(music.full_buttons['PlayPause'].get_image(), image)
+            fraction = music.bar.get_fraction()
+            self.assertAlmostEqual(fraction, 54 / 192)
+            player.elapsed = lambda: None  # Position still on its way.
+            music.refresh()
+            self.assertTrue(music.bar.get_visible() and music.time.get_visible())
+            self.assertEqual(music.bar.get_fraction(), fraction)
+            player.track = ('Outra', 'Arara Sessions', '', 200)
+            music.refresh()
+            self.assertEqual((music.bar.get_fraction(), music.time.get_text()), (0, '—  /  3:20'))
+            music.registry.players['other'] = self.fake_player('Outro')
+            music.refresh()
+            cleared.assert_called_once_with()
+        settle()
+        self.assertTrue(music.source.get_visible())
+        capture(music.pop, 'player-sources')
 
     def test_width(self):
         # Compare the same shelf with and without a secondary widget.
@@ -82,14 +526,14 @@ class Components(unittest.TestCase):
         capture(settings, 'settings')
         for page in ['behavior', 'widgets', 'apps']:
             settings.stack.set_visible_child_name(page)
-            settle(220)
+            settle(600)  # Past the crossfade, or the previous page shows in the capture.
             capture(settings, page)
         settings.destroy()
         self.assertEqual(self.dock.prefs['theme'], 'noite')
 
     def test_monitor_drafts(self):
         _, key = monitor_id(self.dock.get_display(), 0)
-        self.dock.prefs['profiles'] = {key: {'theme': 'oceano'}}
+        self.dock.saved['profiles'] = {'0:' + key: {'theme': 'oceano'}}
         self.dock.settings()
         panel = self.dock.panel
         monitor = panel.fields['monitor']
@@ -98,17 +542,87 @@ class Components(unittest.TestCase):
         monitor.set_active_id('-1')
         self.assertFalse(panel.apply_btn.get_sensitive())
         panel.fields['corners'].set_active_id('28')
-        monitor.set_active_id('0')
-        self.assertEqual(panel.read('corners'), 12)
-        panel.fields['corners'].set_active_id('4')
-        monitor.set_active_id('-1')
+        monitor.set_active_id('0')  # The same screen, so the same draft.
         self.assertEqual(panel.read('corners'), 28)
-        panel.fields['corners'].set_active_id('12')
+        monitor.set_active_id('-1')
         self.assertTrue(panel.apply_btn.get_sensitive())
         panel.discard()
         self.assertFalse(panel.apply_btn.get_sensitive())
-        self.assertEqual(panel.profiles, {key: {'theme': 'oceano'}})
+        self.assertEqual(panel.profiles, {'0:' + key: {'theme': 'oceano'}})
         panel.destroy()
+
+    def test_drafts_of_two_monitors_stay_apart(self):
+        real = monitor_id
+
+        def two_screens(display, index):  # The test server has a single monitor.
+            return real(display, index)[0], 'Test:A' if index < 0 else 'Test:B'
+
+        self.dock.saved['monitor'] = -1
+        with patch('araradock.settings.monitor_id', two_screens), patch('araradock.settings.save') as save:
+            self.dock.settings()
+            panel = self.dock.panel
+            monitor = panel.fields['monitor']
+            panel.fields['corners'].set_active_id('28')
+            monitor.set_active_id('0')
+            self.assertEqual(panel.read('corners'), 12)
+            panel.fields['corners'].set_active_id('4')
+            monitor.set_active_id('-1')
+            self.assertEqual(panel.read('corners'), 28)
+            panel.apply()
+            profiles = save.call_args[0][1]['profiles']
+        self.assertEqual((profiles['Test:A']['corners'], profiles['Test:B']['corners']), (28, 4))
+
+    def test_dependent_rows_and_escape(self):
+        self.dock.settings()
+        panel = self.dock.panel
+        label = next(w for w in panel.fields['remote'].get_parent().get_children()
+                     if isinstance(w, Gtk.Label) and w.get_mnemonic_widget() is panel.fields['remote'])
+        self.assertTrue(label.get_sensitive())
+        panel.fields['media'].set_active(False)
+        self.assertFalse(label.get_sensitive())
+        self.assertTrue(panel.reset.get_style_context().has_class('secondary'))
+        self.assertFalse(panel.reset.get_style_context().has_class('quit'))
+        escape = SimpleNamespace(keyval=Gdk.KEY_Escape)
+        panel.search.set_text('fire')
+        self.assertTrue(panel.key(panel, escape))
+        self.assertEqual(panel.search.get_text(), '')
+        self.assertFalse(panel.key(panel, escape))  # A pending edit keeps the window.
+        self.assertIs(self.dock.panel, panel)
+        panel.discard()
+        self.assertTrue(panel.key(panel, escape))
+        self.assertIsNone(self.dock.panel)
+
+    def test_disconnected_monitor_creates_no_profile(self):
+        dock = self.dock
+        _, key = monitor_id(dock.get_display(), 5)
+        dock.saved['monitor'] = 5
+        for profiles in ({}, {key: {'theme': 'oceano'}}):
+            dock.saved = dict(dock.saved, profiles=profiles, corners=12)
+            dock.settings()
+            dock.panel.fields['corners'].set_active_id('28')
+            with patch('araradock.settings.save') as save, patch('araradock.settings.shortcut'):
+                dock.panel.apply()
+            written = save.call_args[0][1]
+            self.assertEqual(written['corners'], 28)
+            self.assertEqual(set(written['profiles']), set(profiles))
+            self.assertEqual(dock.prefs['corners'], 28)
+
+    def test_failed_save_leaves_login_alone(self):
+        dock = self.dock
+        dock.settings()
+        panel = dock.panel
+        panel.fields['login'].set_active(True)
+        with patch('araradock.settings.save', side_effect=OSError('cheio')), \
+                patch('araradock.settings.shortcut') as link, patch.object(dock, 'error') as error:
+            panel.apply()
+        link.assert_not_called()
+        error.assert_called_once_with('cheio')
+        self.assertIs(dock.panel, panel)
+        with patch('araradock.settings.save'), patch.object(dock, 'error') as error, \
+                patch('araradock.settings.shortcut', side_effect=ValueError('atalho alheio')):
+            panel.apply()
+        error.assert_called_once_with('atalho alheio')
+        self.assertIsNone(dock.panel)
 
     def test_search_and_discard(self):
         self.dock.settings()
@@ -150,11 +664,89 @@ class Components(unittest.TestCase):
         self.assertIsNone(view.listing.get_selected_row())
         self.assertTrue(view.empty.get_visible())
 
+    def test_material_cache(self):
+        width, height = 300, 66
+        prefs = dict(self.prefs, theme='vidro')
+        widget, box = Mock(), Mock()
+        box.get_allocated_width.return_value = width
+        box.get_allocated_height.return_value = height
+        box.get_scale_factor.return_value = 1
+        box.get_screen.return_value.is_composited.return_value = True
+        surface(widget, prefs)
+        handlers = dict(call.args for call in widget.connect.call_args_list)
+
+        def image(paint):
+            target = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, box.get_allocated_height())
+            paint(cairo.Context(target))
+            target.flush()
+            return bytes(target.get_data())
+
+        def cached():
+            return image(lambda cr: handlers['draw'](box, cr))
+
+        def direct():
+            return image(lambda cr: material(
+                cr, width, box.get_allocated_height(), 'vidro', prefs['opacity'],
+                box.get_screen().is_composited(), corners=prefs['corners']))
+
+        with patch('araradock.glass.material', wraps=material) as renders:
+            self.assertEqual(cached(), direct())
+            self.assertEqual(cached(), direct())
+            self.assertEqual(renders.call_count, 1)
+            box.get_screen.return_value.is_composited.return_value = False
+            self.assertEqual(cached(), direct())
+            box.get_allocated_height.return_value = 70
+            self.assertEqual(cached(), direct())
+            prefs['corners'] = 28
+            self.assertEqual(cached(), direct())
+            self.assertEqual(renders.call_count, 4)
+            handlers['destroy'](widget)
+            cached()
+            self.assertEqual(renders.call_count, 5)
+
+    def test_partial_tabs_and_panel_focus(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        button.display_name, button.family = 'Firefox · Simulação', 'Firefox'
+        windows = [Mock(**{'get_xid.return_value': xid, 'get_name.return_value': 'Privado',
+                           'is_active.return_value': False}) for xid in (11, 12)]
+        with patch.object(apps, 'live', return_value=windows):
+            view = Overview(apps, button, True)
+            self.addCleanup(view.destroy)
+            self.assertFalse(view.get_accept_focus())
+            self.assertFalse(view.search.get_visible())
+            view.emit('button-press-event', Gdk.Event.new(Gdk.EventType.BUTTON_PRESS))
+            self.assertFalse(view.passive)
+            self.assertTrue(view.get_accept_focus())
+            self.assertIs(view.get_focus(), view.listing.get_selected_row())
+            view.render({'A': [(1, 2, 'Guia', True, False)]})
+            self.assertEqual([record[-1] for record in view.records], [('A', 1, 2), 11, 12])
+            self.assertEqual([record[1] for record in view.records],
+                             ['Guia', 'Ir para a janela 1', 'Ir para a janela 2'])
+            self.assertEqual([record[0] for record in view.records], ['J1', '', ''])
+            self.assertEqual(view.count.get_text(), '1 guia')
+            view.search.set_text('janela')
+            view.filter_rows()
+            self.assertEqual(view.count.get_text(), '0 de 1 guia')
+            view.search.set_text('')
+            view.render({'A': [(1, 2, 'Guia', True, False), (3, 4, 'Outra', False, False)]})
+            self.assertEqual(len(view.records), 2)
+
+    def test_square_corners(self):
+        def radius():
+            child = self.dock.apps.get_children()[0]
+            return child.get_style_context().get_property('border-radius', Gtk.StateFlags.NORMAL)
+        self.assertEqual(radius(), 7)
+        self.dock.saved = dict(self.prefs, corners=4)
+        self.dock.build()
+        settle()
+        self.assertEqual(radius(), 3)
+
     def test_materials(self):
         for theme in ['noite', 'vidro']:
             dock = self.dock
             if theme == 'vidro':
-                dock.prefs = dict(self.prefs, theme=theme, opacity=80, edge='bottom')
+                dock.saved = dict(self.prefs, theme=theme, opacity=80, edge='bottom')
                 dock.build()
             music = dock.music
             player = SimpleNamespace(name='Demo', status='Playing', changed=0,

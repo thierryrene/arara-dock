@@ -1,4 +1,5 @@
 """Short observation on a private X11 display; not an application ranking."""
+import json
 import os
 import subprocess
 import time
@@ -28,11 +29,25 @@ def wait(seconds):
         time.sleep(.01)
 
 
+def voluntary(status):
+    return next(int(l.split()[1]) for l in status.read_text().splitlines()
+                if l.startswith('voluntary_ctxt_switches'))
+
+
+def thread_switches(proc):
+    total = 0
+    for task in (proc / 'task').iterdir():
+        try:
+            total += voluntary(task / 'status')
+        except OSError:  # The thread ended while being read.
+            pass
+    return total
+
+
 def snapshot(pid):
     proc = Path('/proc') / str(pid)
     cpu = sum(map(int, (proc / 'stat').read_text().split()[13:15]))
-    switches = next(int(l.split()[1]) for l in (proc / 'status').read_text().splitlines()
-                    if l.startswith('voluntary_ctxt_switches'))
+    switches = voluntary(proc / 'status'), thread_switches(proc)
     mem = {row.split()[0]: int(row.split()[1]) for row in (proc / 'smaps_rollup').read_text().splitlines()
            if row.startswith(('Rss:', 'Pss:'))}
     return time.monotonic(), cpu / os.sysconf('SC_CLK_TCK'), switches, mem
@@ -61,7 +76,8 @@ def measure(cmd):
             wait(float(os.getenv('ARARA_SECONDS', '5')))
             t2, c2, s2, mem = snapshot(proc.pid)
             print(mode, 'CPU %', round(100*(c2-c)/(t2-t), 2),
-                  'alternâncias voluntárias/s', round((s2-s)/(t2-t),1),
+                  'alternâncias voluntárias/s: principal', round((s2[0]-s[0])/(t2-t), 1),
+                  'todas as threads', round((s2[1]-s[1])/(t2-t), 1),
                   'RSS/PSS MiB', round(mem['Rss:']/1024, 1), round(mem['Pss:']/1024, 1))
             if mode == 'MPRIS':
                 Gio.bus_unown_name(owner)
@@ -70,8 +86,14 @@ def measure(cmd):
         proc.wait(timeout=3)
 
 
-for _ in range(int(os.getenv('ARARA_RUNS', '1'))):
-    measure('./arara-dock')
+config = Path(os.environ['XDG_CONFIG_HOME']) / 'arara-dock' / 'settings.json'  # Sandboxed.
+config.parent.mkdir(parents=True, exist_ok=True)
+for name, prefs in [('padrão', {}), ('metrics=false', {'metrics': False}),
+                    ('fullscreen=false', {'fullscreen': False})]:
+    config.write_text(json.dumps(prefs))
+    print('configuração:', name)
+    for _ in range(int(os.getenv('ARARA_RUNS', '1'))):
+        measure('./arara-dock')
 if os.getenv('ARARA_ONLY') == 'yes':
     raise SystemExit(0)
 bamf = Path('/usr/lib/x86_64-linux-gnu/bamf/bamfdaemon')

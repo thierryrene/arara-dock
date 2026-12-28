@@ -1,9 +1,112 @@
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from araradock.core import cpu_times, utilization, memory, Monitor, load, save, validate
+from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
+from araradock.core import PALETTE, body_alpha
+from araradock.core import search
+from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from araradock.media import choose, Player
+
+
+MEET = 'kjgfgldnnfoeklkmfkjfagphfepbbdan'
+NOTES = 'abcdefghijklmnopabcdefghijklmnop'
+MEET_ID = 'chrome-%s-Profile_2.desktop' % MEET
+NOTES_ID = 'chrome-%s-Profile_2.desktop' % NOTES
+CHROME = Entry('google-chrome.desktop', 'google-chrome', 'Google Chrome', '/usr/bin/google-chrome-stable')
+CATALOG = [
+    CHROME,
+    Entry(MEET_ID, 'crx_' + MEET, 'Meet', '/opt/google/chrome/google-chrome'),
+    Entry(NOTES_ID, NOTES_ID[:-8], 'Notes', '/opt/google/chrome/google-chrome'),
+    Entry('spotify_spotify.desktop', 'spotify', 'Spotify', 'env'),
+    Entry('firefox.desktop', None, 'Firefox', 'firefox'),
+    Entry('org.gnome.Nautilus.desktop', None, 'Arquivos', 'nautilus'),
+    Entry('org.gnome.Terminal.desktop', None, 'Terminal', 'gnome-terminal'),
+    Entry('org.telegram.desktop.desktop', None, 'Telegram', '/usr/bin/flatpak'),
+    Entry('libreoffice-writer.desktop', 'libreoffice-writer', 'Writer', 'libreoffice'),
+    Entry('libreoffice-calc.desktop', 'libreoffice-calc', 'Calc', 'libreoffice'),
+]
+# (class, instance) as X11 reports them.
+WINDOWS = dict(chrome=('Google-chrome', 'google-chrome'), meet=('Google-chrome', 'crx_' + MEET),
+               notes=('Google-chrome', 'crx_' + NOTES), spotify=('Spotify', 'spotify'),
+               # Seen in the owner's session: a shortcut from an older Chrome keeps this instance.
+               notes_old=('Google-chrome', NOTES_ID[:-8]),
+               meet_other=('Google-chrome', 'chrome-%s-Profile_3' % MEET),
+               firefox=('Firefox', 'Navigator'),
+               nautilus=('Org.gnome.Nautilus', 'org.gnome.Nautilus'),
+               terminal=('Gnome-terminal', 'gnome-terminal-server'),
+               flatpak=('org.telegram.desktop', 'telegram-desktop'))
+
+
+class Search(unittest.TestCase):
+    def test_accents_and_prefix_order(self):
+        catalog = [('Ajustes do Gerenciador de Arquivos', 'files-settings.desktop'),
+                   ('Arquivos', 'org.gnome.Nautilus.desktop'),
+                   ('Configurações', 'gnome-control-center.desktop')]
+        self.assertEqual(search(catalog, 'CONFIGURACOES'), ['gnome-control-center.desktop'])
+        self.assertEqual(search(catalog, 'configurações '), ['gnome-control-center.desktop'])
+        self.assertEqual(search(catalog, 'arquivos'),
+                         ['org.gnome.Nautilus.desktop', 'files-settings.desktop'])
+        self.assertEqual(search(catalog, 'nautilus'), ['org.gnome.Nautilus.desktop'])
+        self.assertEqual(search(catalog, 'nada'), [])
+
+
+class Matching(unittest.TestCase):
+    def group(self, window, pinned=(), catalog=CATALOG):
+        ambiguous = ambiguous_executables(catalog)
+        pins = Matcher([e for key in pinned for e in CATALOG if e.id == key], ambiguous, loose=True)
+        return window_group(*WINDOWS[window], pins, Matcher(catalog, ambiguous))
+
+    def test_known_apps_pinned_or_not(self):
+        expected = dict(chrome=CHROME.id, meet=MEET_ID, notes=NOTES_ID, notes_old=NOTES_ID,
+                        meet_other=MEET_ID,
+                        spotify='spotify_spotify.desktop', firefox='firefox.desktop',
+                        nautilus='org.gnome.Nautilus.desktop',
+                        terminal='org.gnome.Terminal.desktop',
+                        flatpak='org.telegram.desktop.desktop')
+        for window, desktop_id in expected.items():
+            with self.subTest(window=window):
+                self.assertEqual(self.group(window), desktop_id)
+                self.assertEqual(self.group(window, [desktop_id]), desktop_id)
+
+    def test_web_app_next_to_pinned_chrome(self):
+        for pinned in ([CHROME.id, MEET_ID], [MEET_ID, CHROME.id]):
+            self.assertEqual(self.group('meet', pinned), MEET_ID)
+            self.assertEqual(self.group('chrome', pinned), CHROME.id)
+        self.assertEqual(self.group('meet', [CHROME.id]), MEET_ID)
+        self.assertEqual(self.group('notes_old', [CHROME.id]), NOTES_ID)
+        self.assertEqual(self.group('chrome', [MEET_ID]), CHROME.id)
+        self.assertEqual(self.group('chrome', [NOTES_ID]), CHROME.id)
+
+    def test_web_app_without_an_entry_stays_apart(self):
+        self.assertEqual(self.group('meet', [CHROME.id], [CHROME]), 'crx-' + MEET)
+        self.assertEqual(self.group('notes_old', [CHROME.id], [CHROME]),
+                         'chrome-%s-profile-2' % NOTES)
+
+    def test_shared_launchers_are_not_guessed(self):
+        self.assertEqual(ambiguous_executables(CATALOG), {'libreoffice'})
+        pins = Matcher([CATALOG[-2]], {'libreoffice'}, loose=True)
+        self.assertIsNone(pins.match('Libreoffice-draw', 'libreoffice'))
+        self.assertIsNone(Matcher(CATALOG).match('Env', 'env'))
+
+    def test_declared_identity_outranks_a_guess(self):
+        other = Entry('old.spotify.desktop', None, 'Old', 'old')
+        pins = Matcher([other, CATALOG[3]], loose=True)
+        self.assertEqual(pins.match('Spotify', 'spotify'), 'spotify_spotify.desktop')
+
+    def test_unknown_window(self):
+        empty = Matcher([])
+        self.assertEqual(window_group('My_App', 'x', empty, empty), 'my-app')
+        self.assertIsNone(window_group(None, None, empty, empty))
+
+    def test_web_app_detection(self):
+        self.assertTrue(is_pwa(MEET_ID))
+        self.assertTrue(is_pwa(None, 'crx_' + MEET))
+        self.assertTrue(is_pwa(None, NOTES_ID[:-8]))
+        self.assertFalse(is_pwa(None, 'chrome-devtools'))
+        self.assertFalse(is_pwa(CHROME.id, 'google-chrome'))
 
 
 class Linux(unittest.TestCase):
@@ -91,3 +194,132 @@ class Config(unittest.TestCase):
             with self.assertRaises(ValueError):
                 save(path, dict(theme='broken'))
             self.assertEqual(load(path)['theme'], 'neve')
+
+
+class Recovery(unittest.TestCase):
+    def read(self, raw):
+        with tempfile.TemporaryDirectory() as folder:
+            path, issues = Path(folder) / 'settings.json', []
+            path.write_bytes(raw)
+            prefs = load(path, issues)
+            backup = path.with_name('settings.json.bak')
+            self.assertEqual(path.read_bytes(), raw)
+            self.assertEqual(bool(issues), backup.exists())
+            if issues:
+                self.assertEqual(backup.read_bytes(), raw)
+                self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+            return prefs, bool(issues)
+
+    def test_unreadable_content(self):
+        for raw in (b'{"theme": "vid', b'\xff\xfe{}', b'[1, 2]', b'null'):
+            self.assertEqual(self.read(raw), (DEFAULTS, True))
+
+    def test_absurd_nesting(self):
+        raw = b'{"pins":' + b'[' * 5000 + b']' * 5000 + b'}'
+        self.assertEqual(self.read(raw), (DEFAULTS, True))
+
+    def test_only_the_bad_parts_are_lost(self):
+        prefs, warned = self.read(b'{"theme": "aurora", "size": 52, "zoom": 130.0, "monitor": 999,'
+                                  b' "pins": ["a.desktop", 3, "../b.desktop"],'
+                                  b' "profiles": {"0:a:b": {"blur": true, "edge": "bottom"},'
+                                  b' "bad": 5, "1:a:b": {"size": 32}}}')
+        self.assertTrue(warned)
+        self.assertEqual((prefs['theme'], prefs['size'], prefs['zoom'], prefs['monitor']),
+                         ('noite', 52, 130, -1))
+        self.assertEqual(prefs['pins'], ['a.desktop'])
+        self.assertEqual(prefs['profiles'], {'0:a:b': {'edge': 'bottom'}, '1:a:b': {'size': 32}})
+
+    def test_newer_option_is_backed_up(self):
+        prefs, warned = self.read(b'{"future": 1, "size": 52}')
+        self.assertEqual((prefs['size'], warned), (52, True))
+        self.assertFalse(self.read(b'{"size": 52}')[1])
+
+
+class Profiles(unittest.TestCase):
+    def test_resolution_order(self):
+        device = 'ACM:HDMI-1'
+        saved = validate({'theme': 'vidro', 'profiles': {
+            '-1:' + device: {'theme': 'neve'}, '0:' + device: {'theme': 'oceano'}}})
+        for index, theme in ((0, 'oceano'), (-1, 'neve'), (1, 'neve')):
+            self.assertEqual(resolve(saved, device, index)['theme'], theme)
+        saved['profiles'][device] = {'theme': 'ameixa'}
+        self.assertEqual(resolve(saved, device, 0)['theme'], 'ameixa')
+        unknown = resolve(saved, 'AUO:eDP-1', 0)
+        self.assertEqual(unknown['theme'], 'vidro')
+        unknown['theme'] = 'noite'
+        self.assertEqual(saved['theme'], 'vidro')
+
+    def test_reveal_strip_reaches_the_screen_edge(self):
+        screen, under_panel = (0, 0, 1920, 1080), (0, 32, 1920, 1048)
+        other = (1920, 0, 1920, 1080)
+        for py, hit in ((0, True), (20, True), (38, True), (39, False)):
+            self.assertEqual(reveal_hit('top', screen, under_panel, 600, 700, 900, py), hit, py)
+        self.assertTrue(reveal_hit('top', other, other, 2500, 700, 2900, 0))
+        self.assertFalse(reveal_hit('top', other, other, 2500, 700, 900, 0))
+        for py, hit in ((1079, True), (1074, True), (1073, False), (1080, False)):
+            self.assertEqual(reveal_hit('bottom', screen, under_panel, 600, 700, 900, py), hit, py)
+
+    def test_strut_top_and_bottom(self):
+        left, right = (0, 0, 1920, 1080), (1920, 0, 1920, 1080)
+        screens = [left, right]
+        under_panel = (0, 32, 1920, 1048)
+        self.assertEqual(strut_values(under_panel, screens, 'top', 66, 1),
+                         (0, 0, 98, 0, 0, 0, 0, 0, 0, 1919, 0, 0))
+        self.assertEqual(strut_values(right, screens, 'top', 66, 1),
+                         (0, 0, 66, 0, 0, 0, 0, 0, 1920, 3839, 0, 0))
+        self.assertEqual(strut_values(right, screens, 'bottom', 66, 1),
+                         (0, 0, 0, 66, 0, 0, 0, 0, 0, 0, 1920, 3839))
+        self.assertEqual(strut_values(under_panel, screens, 'top', 66, 2),
+                         (0, 0, 196, 0, 0, 0, 0, 0, 0, 3839, 0, 0))
+
+    def test_strut_counts_from_the_screen_edge(self):
+        tall, short = (0, 0, 1920, 1200), (1920, 0, 1920, 1080)
+        self.assertEqual(strut_values(short, [tall, short], 'bottom', 66, 1)[3], 186)
+        upper, lower = (0, 0, 1920, 1080), (0, 1080, 1920, 1080)
+        self.assertIsNone(strut_values(lower, [upper, lower], 'top', 66, 1))
+        self.assertIsNone(strut_values(upper, [upper, lower], 'bottom', 66, 1))
+        self.assertEqual(strut_values(upper, [upper, lower], 'top', 66, 1)[2], 66)
+
+
+def mix(under, over, alpha):
+    return tuple(u*(1-alpha) + o*alpha for u, o in zip(under, over))
+
+
+def contrast(first, second):
+    def luminance(rgb):
+        linear = [n/255/12.92 if n/255 <= .04045 else ((n/255+.055)/1.055)**2.4 for n in rgb]
+        return .2126*linear[0] + .7152*linear[1] + .0722*linear[2]
+    low, high = sorted((luminance(first), luminance(second)))
+    return (high+.05) / (low+.05)
+
+
+class Contrast(unittest.TestCase):
+    def test_text_on_the_composited_mid_tone(self):
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        muted = float(re.search(r'\.arara \.muted \{[^}]*opacity: ([.\d]+)', css)[1])
+        for theme, (top, low, _) in PALETTE.items():
+            light = theme == 'neve'  # Worst backdrop: the opposite of the text.
+            backdrop = (0, 0, 0) if light else (255, 255, 255)
+            text = (17, 38, 65) if light else (247, 251, 255)
+            # Halfway down the bar, between the stops at 0 (top) and .68 (low).
+            body = mix(backdrop, mix(top, low, .5/.68), body_alpha(theme, 90))
+            # The overlays of the music and CPU/RAM tiles, which hold the small text.
+            tiles = [((255, 255, 255), .4) if light else ((5, 18, 36), .14)]
+            if theme == 'vidro':
+                tiles.append(((11, 32, 59), .24))
+            for background in [body] + [mix(body, *tile) for tile in tiles]:
+                for alpha in (1, muted):
+                    with self.subTest(theme=theme, background=background, alpha=alpha):
+                        self.assertGreaterEqual(
+                            contrast(mix(background, text, alpha), background), 4.5)
+
+    def test_body_alpha(self):
+        self.assertEqual(body_alpha('noite', 65), .65)
+        self.assertAlmostEqual(body_alpha('vidro', 90), .765)
+        self.assertEqual(body_alpha('vidro', 80, panel=True), .92)
+        self.assertEqual(body_alpha('noite', 98, panel=True), .98)
+        self.assertEqual(body_alpha('vidro', 65, composited=False), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

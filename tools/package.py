@@ -8,8 +8,9 @@ out.parent.mkdir(exist_ok=True)
 with ZipFile(out, 'w') as z:
     for p in sorted(root.rglob('*')):
         rel = p.relative_to(root)
-        if rel.parts[0] not in ('arara', 'browser', 'docs', 'tests', 'tools', 'arara-dock',
-                                'integrar', 'PLANO.md', 'README.md'):
+        if rel.parts[0] not in ('araradock', 'browser', 'docs', 'tests', 'tools', 'arara-dock',
+                                'integrar', 'LICENSE', 'PLANO.md', 'README.md', 'README.pt-BR.md',
+                                'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md'):
             continue
         if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc':
             info = ZipInfo('arara-dock/' + rel.as_posix())

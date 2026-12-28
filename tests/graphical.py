@@ -1,4 +1,5 @@
 """Integration smoke test. ONLY under tests/check-ui.sh: never a real session."""
+import ctypes
 import os
 import sys
 import subprocess
@@ -12,6 +13,8 @@ from araradock.dock import Application, Gdk, GLib, Gtk
 from gi.repository import Gio
 from araradock.media import PLAYER, PATH, PREFIX
 from araradock.apps import desktop
+from araradock.overview import Overview
+from araradock.settings import monitor_id
 
 xml = """<node><interface name="org.mpris.MediaPlayer2.Player">
 <method name="SetPosition"><arg type="o" direction="in"/><arg type="x" direction="in"/></method>
@@ -48,12 +51,71 @@ def change(status):
                     GLib.Variant('(sa{sv}as)', (PLAYER, {'PlaybackStatus': props['PlaybackStatus']}, [])))
 
 
+class XTest:
+    """Real input events on the nested server, which is what the window manager obeys."""
+    def __init__(self):
+        self.x11, self.tst = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libXtst.so.6')
+        self.x11.XOpenDisplay.restype = ctypes.c_void_p
+        self.display = ctypes.c_void_p(self.x11.XOpenDisplay(None))
+        self.x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+
+    def button(self, number):
+        for press in (1, 0):
+            self.tst.XTestFakeButtonEvent(self.display, number, press, 0)
+        self.x11.XFlush(self.display)
+
+    def key(self, keyval):
+        code = self.x11.XKeysymToKeycode(self.display, keyval)
+        for press in (1, 0):
+            self.tst.XTestFakeKeyEvent(self.display, code, press, 0)
+        self.x11.XFlush(self.display)
+
+    def close(self):
+        self.x11.XCloseDisplay(self.display)
+
+
 def check():
     dock = app.dock
     assert dock and not dock.music.get_visible()
     assert desktop('arara-does-not-exist.desktop') is None
     assert len(dock.apps.get_children()) > 0
     print('inicial:', dock.get_size(), dock.get_position(), flush=True)
+    if os.environ.get('ARARA_WM') == 'yes':
+        def strut():
+            return subprocess.check_output(
+                ['xprop', '-id', str(dock.get_window().get_xid()), '_NET_WM_STRUT_PARTIAL'], text=True)
+
+        def live():
+            return monitor_id(dock.get_display(), dock.prefs['monitor'])[0].get_workarea()
+
+        yield 500
+        base, (x, y, w, h) = dock.workarea(), dock.bounds
+        assert dock.prefs['hide'] == 'none' and 'CARDINAL' in strut(), strut()
+        assert (y, live().y) == (base.y + 10, base.y + 10 + h), (y, base.y, live().y, h)
+        position = tuple(dock.get_position())
+        assert position == (x - dock.margin, y - dock.margin), (position, dock.bounds)
+        for _ in range(2):
+            dock.place(dock, dock.get_allocation())
+            yield 300
+            assert dock.bounds == (x, y, w, h) and tuple(dock.get_position()) == position
+        pointer = dock.get_display().get_default_seat().get_pointer()
+        for py, ours in ((y + h // 2, True), (y + h + 6, False)):  # The shadow is click-through.
+            pointer.warp(dock.get_screen(), x + w // 2, py)
+            yield 150
+            assert (pointer.get_window_at_position()[0] is not None) == ours, (py, ours)
+        pointer.warp(dock.get_screen(), 80, 500)
+        yield 300
+        original = dock.saved
+        dock.saved = dict(original, hide='auto')
+        dock.update_layout()
+        yield 500
+        assert 'not found' in strut(), strut()
+        assert live().y == base.y and dock.workarea().y == base.y
+        dock.saved = original
+        dock.update_layout()
+        yield 500
+        assert 'CARDINAL' in strut() and dock.bounds[1] == y, (strut(), dock.bounds, y)
+        print('Mutter: espaço reservado e liberado, posição estável', flush=True)
     owner = Gio.bus_own_name_on_connection(bus, PREFIX + 'Demo', Gio.BusNameOwnerFlags.NONE, None, None)
     yield 1800
     music = dock.music
@@ -77,7 +139,7 @@ def check():
 
     assert music.pop and music.bar.get_fraction() > .2
     print('player:', music.pop.get_window().get_origin(), music.pop.get_position())
-    assert music.pop.get_position()[1] >= dock.get_position()[1] + dock.get_size()[1]
+    assert music.pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
     capture(music.pop, 'player')
     music.player.seek(.6)
     yield 150
@@ -92,21 +154,21 @@ def check():
     music.pop.destroy()
     yield 400
     dock.metrics.clicked()
-    yield 700
+    yield 2300  # Per-core bars need two samples, one second apart.
     assert dock.metrics.detail and 'GiB' in dock.metrics.usage.get_text()
     pop = dock.metrics.usage.get_toplevel()
     print('monitor:', pop.get_window().get_origin(), pop.get_position())
-    assert pop.get_position()[1] >= dock.get_position()[1] + dock.get_size()[1]
+    assert pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
     capture(pop, 'monitor')
     pop.destroy()
     yield 350
-    original = dock.prefs
-    dock.prefs = dict(original, theme='vidro', edge='bottom', opacity=80)
+    original = dock.saved
+    dock.saved = dict(original, theme='vidro', edge='bottom', opacity=80)
     dock.build()
     yield 1750
     assert dock.music.get_visible() and dock.metrics.monitor.cpu[-1] is not None
     glass_preview(dock, 'vidro.png')
-    dock.prefs = original
+    dock.saved = original
     dock.build()
     yield 500
     music = dock.music
@@ -142,7 +204,7 @@ def check():
     dock.metrics.clicked()
     yield 450
     pop = dock.metrics.usage.get_toplevel()
-    assert pop.get_position()[1] + pop.get_size()[1] <= dock.get_position()[1]
+    assert pop.get_position()[1] + pop.get_size()[1] <= dock.bounds[1]
     pop.destroy()
     if os.environ.get('ARARA_WM') == 'yes':
         before = len(dock.apps.get_children())
@@ -207,7 +269,27 @@ def check():
             dock.apps.open_list(grouped, False)
             yield 300
             assert len(dock.apps.overview.records) == 2
-            dock.apps.overview.destroy()
+            overview = dock.apps.overview
+            overview.destroy()
+            yield 100
+            # A short list has no search entry: a real click must still hand it the keyboard.
+            overview = Overview(dock.apps, grouped, True)
+            dock.apps.overview = overview
+            yield 400
+            assert not overview.search.get_visible() and not overview.is_active()
+            ox, oy = overview.get_position()
+            dock.get_display().get_default_seat().get_pointer().warp(
+                dock.get_screen(), ox + 8, oy + 8)
+            yield 150
+            fake = XTest()
+            fake.button(1)
+            yield 400
+            assert overview.is_active() and not overview.passive
+            fake.key(Gdk.KEY_Escape)
+            yield 300
+            assert dock.apps.overview is None
+            fake.close()
+            print('Mutter: clique dá o teclado ao painel e Esc fecha')
         finally:
             fixture.terminate()
             fixture.wait(timeout=3)
@@ -228,7 +310,9 @@ def check():
     dock.grace = 0
     yield 400
     assert dock.hidden
-    pointer.warp(dock.get_screen(), 683, 767)
+    area = dock.workarea()  # The nested screen size varies between test servers.
+    pointer.warp(dock.get_screen(), area.x + area.width // 2,
+                 area.y if dock.prefs['edge'] == 'top' else area.y + area.height - 1)
     yield 500
     assert dock.get_visible()
     print("encerrando janela")
