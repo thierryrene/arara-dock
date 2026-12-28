@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
+  <title id="t">Arara Dock</title>
+  <desc id="d">The Arara Dock mark, a scarlet macaw on a glass dock bar, beside the name and the line A dock for GNOME on X11.</desc>
+  <defs>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4f3f"/>
+      <stop offset="1" stop-color="#d81e32"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#37a0ff"/>
+      <stop offset="1" stop-color="#1b5fe0"/>
+    </linearGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f9e4b4"/>
+      <stop offset="1" stop-color="#dfb571"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5c7194"/>
+      <stop offset="1" stop-color="#1d2a45"/>
+    </linearGradient>
+    <clipPath id="wing">
+      <path d="M100 84C74 104 54 144 52 206C92 194 128 166 131 120C132 96 116 76 100 84Z"/>
+    </clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18233c"/>
+      <stop offset="1" stop-color="#090d18"/>
+    </linearGradient>
+    <radialGradient id="glowRed">
+      <stop offset="0" stop-color="#e8384a" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#e8384a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue">
+      <stop offset="0" stop-color="#2f8dff" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#2f8dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".04"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <circle cx="240" cy="120" r="420" fill="url(#glowRed)"/>
+  <circle cx="1080" cy="580" r="460" fill="url(#glowBlue)"/>
+  <rect x="64" y="64" width="1152" height="512" rx="44" fill="url(#glass)"/>
+  <rect x="65" y="65" width="1150" height="510" rx="43" fill="none" stroke="#dcebff" stroke-width="2" opacity=".28"/>
+  <g transform="translate(120 122) scale(1.55)">
+    <!-- dock bar and running indicators -->
+    <rect x="16" y="168" width="224" height="46" rx="15" fill="url(#bar)"/>
+    <rect x="17.500" y="169.500" width="221" height="43" rx="13.500" fill="none" stroke="#dcebff" stroke-width="2" opacity=".6"/>
+    <circle cx="156" cy="192" r="6" fill="#fff" opacity=".85"/>
+    <rect x="178" y="186.500" width="38" height="11" rx="5.500" fill="#fff"/>
+    <g transform="translate(14 1) scale(.92)">
+      <!-- tail -->
+      <path d="M64 160L26 262C24 270 33 273 38 267L100 180Z" fill="url(#blue)"/>
+      <path d="M78 160L48 268C47 276 56 278 60 271L118 176Z" fill="#c9152c"/>
+      <!-- body -->
+      <path d="M186 40C170 6 112 4 98 50C94 64 90 90 78.500 107.500C68 132 74 190 106 190C142 190 166 162 168 126C169 112 178 104 186 94Z" fill="url(#red)"/>
+      <!-- wing -->
+      <g clip-path="url(#wing)">
+        <rect x="40" y="70" width="100" height="140" fill="url(#blue)"/>
+        <path d="M40 70H140V122C124 152 86 166 40 160Z" fill="#ffc928"/>
+        <path d="M40 70H140V98C122 128 88 136 40 128Z" fill="#c9152c"/>
+        <path d="M116 150C102 168 82 180 62 187" fill="none" stroke="#1448b8" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <!-- beak -->
+      <path d="M176 78H208C212 94 200 108 180 102Z" fill="#434c68"/>
+      <path d="M176 32C218 22 246 56 230 108C222 88 206 82 176 84Z" fill="url(#beak)"/>
+      <!-- bare face patch -->
+      <path d="M178 32C156 30 142 44 142 64C142 86 160 100 182 96C190 78 190 50 178 32Z" fill="#fff8ee"/>
+      <path d="M152 76Q163 84 178 82M157 86Q166 91 178 90" fill="none" stroke="#e8453f" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="164" cy="56" r="9" fill="#1b2136"/>
+      <circle cx="167" cy="53" r="3" fill="#fff"/>
+      <!-- feet -->
+      <path d="M118 181v11M133 179v13" stroke="#a3aeca" stroke-width="9" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <text x="552" y="326" font-size="92" font-weight="700" fill="#fff">Arara Dock</text>
+    <text x="555" y="392" font-size="42" fill="#c3d0e8">A dock for GNOME on X11</text>
+  </g>
+</svg>
