@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work as expected
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Describe what you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Distribution, GNOME Shell version, display scale, number of monitors.
+      placeholder: Ubuntu 24.04, GNOME on Xorg, 100%, two monitors
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session type
+      description: Output of `echo $XDG_SESSION_TYPE`. Only X11 is supported today.
+      options:
+        - x11
+        - wayland
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Terminal output
+      description: Run `./arara-dock` from a terminal. Remove window titles, paths and any personal data before pasting.
+      render: text
+  - type: textarea
+    id: window
+    attributes:
+      label: Window class (for grouping or icon problems)
+      description: Output of `xprop WM_CLASS` after clicking the affected window.
+      render: text
