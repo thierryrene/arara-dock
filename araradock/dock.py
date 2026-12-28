@@ -4,13 +4,14 @@ import sys
 import time
 from pathlib import Path
 import cairo
-from .widgets import Gtk, Gdk, GLib, Music, Metrics, Network, styled, Panel
+from .widgets import Gtk, Gdk, GLib, styled, Panel
+from .bar import populate
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
 from .apps import Apps, Wnck, initial_pins
 from .entries import LauncherEntries
 from .settings import Settings, monitor_id
-from .core import Monitor, Traffic, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
+from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
     strut_values
 
 GAP = 10  # between the bar and the edge of the work area
@@ -374,28 +375,13 @@ class Dock(Gtk.ApplicationWindow):
         scroll.set_overlay_scrolling(True)
         scroll.add(self.apps)
         shelf.add(scroll)
-        self.music = self.metrics = self.network = None
-        if self.prefs['media']:
-            try:
-                self.music = Music(self.error, self.prefs['remote'], self.prefs['lyrics'])
-                shelf.add(self.music)
-            except GLib.Error:
-                print('MPRIS indisponível nesta sessão.', file=sys.stderr)
-        if self.prefs['metrics'] or self.prefs['network']:
-            shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-        bits, every = self.prefs['netunit'] == 'bits', self.prefs['netscope'] == 'all'
+        # Set before the widgets are built, and even with all of them off: the panels read it.
+        every = self.prefs['netscope'] == 'all'
         self.usage_history.every = every
-        if self.prefs['metrics']:
-            self.metrics = Metrics(self.usage_history, self.alerts if self.prefs['alerts'] else (),
-                                   bits)
-            shelf.add(self.metrics)
-        if self.prefs['network']:
-            self.traffic = self.traffic or Traffic(
-                Path(GLib.get_user_data_dir()) / 'arara-dock' / 'traffic.json')
-            self.traffic.count(every)
-            self.network = Network(self.traffic, bits)
-            shelf.add(self.network)
-        else:
+        self.widgets = populate(self, shelf)
+        self.music, self.metrics, self.network = map(self.widgets.get,
+                                                     ('media', 'metrics', 'network'))
+        if not self.prefs['network']:
             self.save_traffic()  # Turned off: nothing of it keeps running.
         shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         config = styled(Gtk.Button(tooltip_text='Preferências do Arara'), 'config')

@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .pins import is_separator
+from .registry import SWITCHES, arrange
 
 
 def normalize(name):
@@ -722,8 +723,9 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), edge=('top', 'bottom
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
                hide=('none', 'smart', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
-DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, network=True,
-                netunit='bytes', netscope='physical', media=True, animations=True, pins=None, hover=True, titles=True, tabs=False,
+DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
+                netunit='bytes', netscope='physical',
+                corners=12, theme='noite', edge='top', size=42, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 badges=True, locked=False, previews=True)
@@ -772,6 +774,10 @@ def validate(data):
             for name, values in profiles.items()):
         raise ValueError('Perfil inválido')
     prefs['profiles'] = {key: v.copy() for key, v in profiles.items()}
+    order = prefs['widget_order']
+    if not isinstance(order, list) or not all(isinstance(k, str) for k in order):
+        raise ValueError('Ordem dos widgets inválida')
+    prefs['widget_order'] = arrange(order)  # Unknown keys go, new widgets get a place.
     pins = prefs['pins']
     if pins is not None:
         if not isinstance(pins, list) or not all(map(is_pin, pins)):
