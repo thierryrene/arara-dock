@@ -121,12 +121,17 @@ class Settings(Gtk.Window):
         grid = page('widgets', 'Widgets')
         row('media', 'Mídia em reprodução')
         row('remote', 'Carregar capas HTTPS do Spotify', tip='Acessa apenas i.scdn.co e i.spotifycdn.com')
+        row('lyrics', 'Mostrar letra da música (LRCLIB)',
+            tip='Envia título, artista, álbum e duração para lrclib.net com o painel do player aberto')
         row('metrics', 'CPU e memória em tempo real')
         row('alerts', 'Alertas de uso elevado')
         grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
                          'As capas externas ficam só em memória. A rede do provedor\n'
-                         'recebe seu IP e o identificador da imagem solicitada.', 'minor'), 0, 4, 2, 1)
-        for source, target in [('media', 'remote'), ('metrics', 'alerts'),
+                         'recebe seu IP e o identificador da imagem solicitada.\n'
+                         'Letra: com o painel do player aberto, o título, o artista, o álbum\n'
+                         'e a duração da faixa são enviados para lrclib.net.', 'minor'),
+                    0, len(grid.get_children()) // 2, 2, 1)
+        for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
                                ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
         apps = styled(column(10), 'sheet')

@@ -352,7 +352,7 @@ class Dock(Gtk.ApplicationWindow):
         self.music = self.metrics = None
         if self.prefs['media']:
             try:
-                self.music = Music(self.error, self.prefs['remote'])
+                self.music = Music(self.error, self.prefs['remote'], self.prefs['lyrics'])
                 shelf.add(self.music)
             except GLib.Error:
                 print('MPRIS indisponível nesta sessão.', file=sys.stderr)

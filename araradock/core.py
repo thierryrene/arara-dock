@@ -506,7 +506,7 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), edge=('top', 'bottom
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, media=True,
                 animations=True, pins=None, hover=True, titles=True, tabs=False,
-                alerts=False, remote=False, hide='none', zoom=130, delay=350,
+                alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 previews=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')

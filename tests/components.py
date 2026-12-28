@@ -15,6 +15,7 @@ from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
 from araradock.preview import Camera
+from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
 from .render import capture, glass_preview
 
@@ -534,6 +535,78 @@ class Components(unittest.TestCase):
         settle()
         self.assertTrue(music.source.get_visible())
         capture(music.pop, 'player-sources')
+
+    def test_lyrics_follow_the_player(self):
+        music, player = self.dock.music, self.fake_player(elapsed=13)
+        now, asked = [13], []
+        player.elapsed = lambda: now[0]
+        player.song = lambda: (player.track[0], 'Arara Sessions', 'Demo', 192)
+        music.registry.players = {'demo': player}
+        music.refresh()
+        answers = {'Mar': Lyrics('synced', tuple((10 * n, f'verso {n} ' + 'longo ' * (8 * (n == 2)))
+                                                 for n in range(8))),
+                   'Sem': MISSING,
+                   'Lis': Lyrics('plain', text='linha\n' * 60)}
+
+        def fake(path):
+            asked.append(path)
+            return next(value for key, value in answers.items() if 'track_name=' + key in path)
+
+        music.fetch_lyrics = fake
+
+        def shown():
+            return [label.get_text().split(' longo')[0].strip() for label in music.lyric_lines]
+
+        def size():
+            return music.pop.get_allocated_width(), music.pop.get_allocated_height()
+
+        music.expand()  # The preference is off by default.
+        settle()
+        self.assertEqual((asked, music.lyrics, music.lyrics_loader), ([], False, None))
+        without = size()
+        music.pop.destroy()
+
+        music.lyrics = True
+        self.assertEqual(asked, [])  # Nothing while the panel is closed.
+        music.expand()
+        self.addCleanup(lambda: music.pop and music.pop.destroy())
+        settle(300)
+        self.assertEqual(shown(), ['', 'verso 0', 'verso 1', 'verso 2', 'verso 3'])
+        self.assertEqual(size()[0], without[0])
+        first = size()
+        capture(music.pop, 'player-lyrics')
+        now[0] = 71  # A seek forward, then back, on the one second tick.
+        settle(1100)
+        self.assertEqual(shown(), ['verso 5', 'verso 6', 'verso 7', '', ''])
+        now[0] = 25
+        music.progress()
+        settle()
+        self.assertEqual(shown()[2], 'verso 2')
+        self.assertEqual(size(), first)
+        capture(music.pop, 'player-lyrics-long')
+        now[0] = None  # Position on its way: keep the line.
+        music.progress()
+        self.assertEqual(shown()[2], 'verso 2')
+
+        for title, expected in [('Sem letra', 'Letra não encontrada'), ('Lisa', None)]:
+            player.track = (title, 'Arara Sessions', '', 192)
+            music.refresh()
+            settle(300)
+            if expected:
+                self.assertEqual(shown(), ['', '', expected, '', ''])
+            else:
+                self.assertEqual(music.lyrics_box.get_visible_child_name(), 'plain')
+                adjustment = music.lyrics_scroll.get_vadjustment()
+                self.assertGreater(adjustment.get_upper(), adjustment.get_page_size())
+                capture(music.pop, 'player-lyrics-plain')
+            self.assertEqual(size(), first)
+        music.pop.destroy()
+        for title in ('Lisa', 'Sem letra'):  # Both remembered, the missing one too.
+            player.track = (title, 'Arara Sessions', '', 192)
+            music.expand()
+            settle()
+            music.pop.destroy()
+        self.assertEqual(len(asked), 3)
 
     def test_width(self):
         # Compare the same shelf with and without a secondary widget.
