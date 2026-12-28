@@ -1627,13 +1627,14 @@ class Components(unittest.TestCase):
         pins = self.icons[:1] + ['separator_1'] + self.icons[1:]
         for key, theme in SHIPPED.items():
             with self.subTest(theme=key):
-                dock.saved = dict(dock.saved, theme=key, pins=pins)
+                # Without animations the urgent mark skips its flash and is steady at once.
+                dock.saved = dict(dock.saved, theme=key, pins=pins, animations=False)
                 dock.build()
                 tile, other = dock.apps.launchers()[:2]
                 dock.entries.update(':1.99', 'application://' + tile.desktop_id, {
                     'count': 12, 'count-visible': True, 'progress': .75, 'progress-visible': True})
                 dock.entries.update(':1.99', 'application://' + other.desktop_id, {'urgent': True})
-                settle(1200)  # The flash of the urgent mark ends on its steady colour.
+                settle(250)
                 dock.widgets['battery'].present((55, 'Discharging'))
                 settle(50)
                 pixels = self.bar_pixels()
