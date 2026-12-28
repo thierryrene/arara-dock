@@ -16,6 +16,7 @@ from araradock.media import PLAYER, PATH, PREFIX
 from araradock.apps import desktop
 from araradock.overview import Overview
 from araradock.settings import monitor_id
+from tests import dnd
 
 xml = """<node><interface name="org.mpris.MediaPlayer2.Player">
 <method name="SetPosition"><arg type="o" direction="in"/><arg type="x" direction="in"/></method>
@@ -387,6 +388,10 @@ def check():
         dock.apps.receive_drag(dock.apps.get_children()[1], None, 0, 0, Drag(), 0, 0)
         yield 200
         assert dock.prefs['pins'][:2] == pins[:2][::-1]
+        if os.environ.get('ARARA_WM') == 'yes':
+            fake = XTest()
+            yield from dnd.check(dock, fake)
+            fake.close()
     pointer = dock.get_display().get_default_seat().get_pointer()
     pointer.warp(dock.get_screen(), 80, 80)
     dock.prefs['hide'] = 'auto'
