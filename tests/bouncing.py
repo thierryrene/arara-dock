@@ -5,9 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from gi.repository import GLib
+from gi.repository import Gdk, GLib
 
 KEY = 'arara-bounce-fixture.desktop'
+PAST = 8  # rows between the bar and a panel, where only a bouncing icon gets
 
 
 def geometry(dock):
@@ -33,6 +34,18 @@ def install():
     entry.parent.mkdir(parents=True, exist_ok=True)
     entry.write_text('[Desktop Entry]\nType=Application\nName=Fixture\nExec=/bin/sh %s\n'
                      'Icon=firefox\nStartupWMClass=arara-window-fixture\n' % script)
+
+
+def past_the_bar(dock, tile):
+    """RGB of the screen where a bouncing icon leaves the bar, short of a panel."""
+    x, y, _, height = dock.bounds
+    top = y + height if dock.prefs['edge'] == 'top' else y - PAST
+    left = x - dock.margin + tile.image.translate_coordinates(dock, 0, 0)[0]
+    shot = Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), left, top,
+                                      tile.image.get_allocated_width(), PAST)
+    data, step, stride = shot.get_pixels(), shot.get_n_channels(), shot.get_rowstride()
+    return [tuple(data[at:at + 3]) for row in range(PAST)
+            for at in range(row * stride, row * stride + shot.get_width() * step, step)]
 
 
 def check(dock):

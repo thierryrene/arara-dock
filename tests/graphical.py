@@ -4,6 +4,7 @@ import os
 import signal
 import sys
 import subprocess
+from unittest.mock import patch
 from .render import capture, glass_preview
 
 if not (os.environ.get('ARARA_ISOLATED') == 'yes' and os.environ['GSETTINGS_BACKEND'] == 'memory'
@@ -13,7 +14,7 @@ if not (os.environ.get('ARARA_ISOLATED') == 'yes' and os.environ['GSETTINGS_BACK
 from araradock.dock import Application, Gdk, GLib, Gtk
 from gi.repository import Gio
 from araradock.media import PLAYER, PATH, PREFIX
-from araradock.apps import desktop
+from araradock.apps import Wnck, desktop
 from araradock.overview import Overview
 from araradock.settings import monitor_id
 from tests import bouncing, dnd
@@ -405,6 +406,88 @@ def check():
             yield 300
             assert dock.apps.menu is None
             print('Mutter: rolagem alterna janelas, menu abre com o botão direito e fecha com Esc')
+            def pixel(x, y):
+                """RGB of the screen itself, as the compositor shows it."""
+                shot = Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), x, y, 1, 1)
+                return tuple(shot.get_pixels()[:3])
+
+            def card(name):  # By window: a browser's cards, as simulated above, hide the titles.
+                xid = window(name).get_xid()
+                return next((item for item in dock.apps.overview.cards if item.action == xid), None)
+
+            both = Wnck.WindowMoveResizeMask.X | Wnck.WindowMoveResizeMask.Y
+            for name, left in (('Lago', 500), ('Mar', 600)):  # Mar covers most of Lago.
+                window(name).set_geometry(Wnck.WindowGravity.CURRENT, both, left, 120, 0, 0)
+            dock.apps.activate(window('Mar').get_xid())
+            # The centre of Lago, what only Lago has, and what only Mar has.
+            middle, lago, band = (710, 288), (550, 288), (980, 288)
+            yield from until(lambda: focused() == 'Mar' and [pixel(*middle), pixel(*lago)]
+                             == [(0, 0, 255), (255, 0, 0)], 'Mar cobre Lago')
+
+            def stacking():  # Of the windows of others: the panel itself is a new one.
+                return [w.get_name() for w in dock.apps.screen.get_windows_stacked()
+                        if w.get_pid() != os.getpid()]
+
+            order = stacking()
+            assert order[-2:] == ['Lago', 'Mar'], order
+            bouncer, other = dock.apps.bouncer, dock.apps.launchers()[0]
+            assert other is not grouped
+            ground = bouncing.past_the_bar(dock, other)
+            aloft = patch('araradock.bounce.Bounce.rise', return_value=1)  # At its highest.
+            aloft.start()
+            bouncer.open(other.group_key)
+
+            def icon():  # Where on that strip of the screen an icon is seen, and its colours.
+                return {at: rgb for at, rgb in enumerate(bouncing.past_the_bar(dock, other))
+                        if rgb != ground[at]}
+
+            yield from until(lambda: len(icon()) > 40, 'ícone acima da barra')
+            yield 200
+            flying = icon()
+
+            def whole():
+                seen = bouncing.past_the_bar(dock, other)
+                return sum(seen[at] == rgb for at, rgb in flying.items()) / len(flying)
+
+            assert whole() == 1, whole()
+            dock.apps.open_list(grouped, True)
+            overview = dock.apps.overview
+            yield from until(lambda: overview.get_mapped() and card('Lago')
+                             and card('Lago').shot, 'cartões')
+            over(card('Lago'), overview)
+            yield from until(lambda: pixel(*middle) == (255, 0, 0), 'Lago em destaque')
+            assert 60 < pixel(*band)[2] < 200, pixel(*band)  # The rest is dimmed, not hidden.
+            assert card('Lago').is_selected() and overview.passive
+            assert focused() == 'Mar' and not overview.is_active()
+            assert stacking() == order, (stacking(), order)
+            # Its soft edges are blended with a darker screen; the rest is as bright as ever.
+            yield from until(lambda: whole() > .7, 'ícone no ar em destaque')
+            aloft.stop()
+            bouncer.opened(other.group_key)
+            yield from until(lambda: other.rise is None and whole() < .05, 'ícone de volta à barra')
+            assert overview.peek.veil and bouncer.tick is None
+            over(card('Mar'), overview)
+            yield from until(lambda: pixel(*band) == (0, 0, 255), 'Mar em destaque')
+            assert dock.apps.overview is overview
+            pointer = dock.get_display().get_default_seat().get_pointer()
+            pointer.warp(dock.get_screen(), 80, 300)
+            yield from until(lambda: overview.peek.veil is None
+                             and pixel(*lago) == (255, 0, 0), 'sem destaque')
+            assert (overview.peek.timer, overview.peek.refresher) == (None, None)
+            yield from until(lambda: dock.apps.overview is None, 'painel fechado')
+            dock.apps.open_list(grouped, True)
+            overview = dock.apps.overview
+            yield from until(lambda: overview.get_mapped() and card('Lago')
+                             and card('Lago').shot, 'cartões')
+            over(card('Lago'), overview)
+            yield from until(lambda: overview.peek.veil and pixel(*middle) == (255, 0, 0),
+                             'Lago em destaque outra vez')
+            fake.button(1)  # Through the highlight: the card opens its window as ever.
+            yield from until(lambda: focused() == 'Lago', 'o cartão ativa a janela')
+            assert dock.apps.overview is None and overview.peek.veil is None
+            yield from until(lambda: pixel(*middle) == (255, 0, 0)
+                             and pixel(*band) == (0, 0, 255), 'tela sem destaque')
+            print('Mutter: janela coberta em destaque no lugar dela, sem foco nem mudança de ordem')
             over(dock.apps.get_children()[0], dock)  # Away from the grouped tile.
             fixture.send_signal(signal.SIGUSR2)
             yield from until(lambda: grouped.get_style_context().has_class('urgent'), 'atenção')
@@ -489,7 +572,9 @@ def check():
                 widget = found.pop(0)
                 found += widget.get_children() if isinstance(widget, Gtk.Container) else []
             over(found[0], dock.apps.overview)
-            yield 200
+            yield from until(lambda: any(type(w).__name__ == 'GtkTooltipWindow' and w.get_mapped()
+                                         for w in Gtk.Window.list_toplevels()), 'dica do botão')
+            assert dock.apps.overview.close_hint(remaining[0]) == 'Fechar janela (Delete)'
             fake.button(1)
             yield 800
             assert dock.apps.overview is None

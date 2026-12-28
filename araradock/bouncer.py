@@ -19,6 +19,7 @@ class Bouncer:
         self.fill = progress(look_of(apps.prefs))  # Another look rebuilds the list, and this too.
         self.bounces = {}  # group key -> Bounce, so a rebuilt tile goes on where it was
         self.top = self.tick = self.painter = None
+        self.echo = None  # told what to redraw by what covers the margin, while it does: Peek
 
     def open(self, key):
         self.begin(key, Bounce.open)
@@ -120,6 +121,8 @@ class Bouncer:
         column = self.column(tile)
         for area in {tile.column, column} - {None}:
             self.top.queue_draw_area(*area)
+            if self.echo:
+                self.echo(*area)
         tile.column = column
 
     def column(self, tile):

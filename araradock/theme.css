@@ -108,7 +108,15 @@ window.arara { background: transparent; }
     padding: 4px; margin: 3px; border-radius: 50%; color: white;
     background-color: alpha(#09172b,.66);
 }
-.arara .panel .cards button.shut:hover { background-color: #c2403b; }
+/* On the card in use it stands out over any thumbnail, light or dark. */
+.arara .panel .cards flowboxchild:hover button.shut, .arara .panel .cards flowboxchild:selected button.shut {
+    padding: 6px; background-color: #09172b; box-shadow: inset 0 0 0 2px alpha(white,.9);
+}
+.arara .panel .cards flowboxchild button.shut:hover, .arara .panel .cards flowboxchild button.shut:focus {
+    background-color: #c2403b;
+}
+/* The highlighted window on the screen: the colour of its outline, and what dims the rest. */
+window.arara.peek { color: @arara_accent; background-color: alpha(black,.45); }
 /* As specific as the inherited colour of the panel labels, or the dot would stay white. */
 .arara .panel label.accent, .arara .panel label.accent:backdrop { color: @arara_mark; }
 .arara .panel .search {

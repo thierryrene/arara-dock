@@ -5,13 +5,17 @@ from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
 from .glass import cross, emblem, glyph, rounded, texture
 from .preview import Camera
+from .peek import SETTLE, Peek
+
+GAP = 8  # between two cards
+DELETE = Gdk.KEY_Delete, Gdk.KEY_KP_Delete
 
 
 class Cards(Gtk.FlowBox):
     """A grid that answers to the same names as the text list, so both are driven alike."""
     def __init__(self):
         super().__init__(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True,
-                         row_spacing=8, column_spacing=8, halign=Gtk.Align.CENTER,
+                         row_spacing=GAP, column_spacing=GAP, halign=Gtk.Align.CENTER,
                          valign=Gtk.Align.START)
 
     def get_selected_row(self):
@@ -23,10 +27,18 @@ class Cards(Gtk.FlowBox):
     def get_row_at_index(self, index):
         return self.get_child_at_index(index)
 
+    def card_at(self, x, y):
+        """The card at a point; half of the gap around a card counts as that card."""
+        def under(card):
+            rect, margin = card.get_allocation(), GAP / 2
+            return (rect.x - margin <= x < rect.x + rect.width + margin
+                    and rect.y - margin <= y < rect.y + rect.height + margin)
+        return next((card for card in self if card.get_visible() and under(card)), None)
+
 
 class Card(Gtk.FlowBoxChild):
     """One window: its thumbnail, or its app icon and why there is none, above the title."""
-    def __init__(self, title, active, icon, radius, close):
+    def __init__(self, title, active, icon, radius, close, hint):
         super().__init__()
         self.icon, self.radius = icon, radius
         self.shot = self.note = None
@@ -36,10 +48,14 @@ class Card(Gtk.FlowBoxChild):
         self.area.connect('draw', self.paint)
         picture = Gtk.Overlay()
         picture.add(self.area)
-        shut = styled(Gtk.Button(tooltip_text='Fechar janela'), 'action', 'shut')
+        shut = styled(Gtk.Button(has_tooltip=True), 'action', 'shut')
+        shut.connect('query-tooltip',
+                     lambda _, x, y, keyboard, tip: tip.set_text(hint(self)) or True)
         shut.add(glyph(cross, 14))
         shut.get_accessible().set_name('Fechar janela')
         shut.connect('clicked', lambda _: close(self.action))
+        # Reported by the overlay instead, GTK looks up the picture and finds no tooltip there.
+        shut.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
         shut.set_halign(Gtk.Align.END)
         shut.set_valign(Gtk.Align.START)
         picture.add_overlay(shut)
@@ -93,6 +109,13 @@ class Overview(Panel):
         self.awaiting = bool(anchor.family and apps.prefs['tabs'] and apps.prefs['titles'])
         self.capture_timer = self.capture_idle = self.camera = self.icon = None
         self.shots, self.queue = {}, []
+        self.peek = Peek(self, apps.prefs['highlight'])
+        self.pointer = None  # where it was last seen, in screen coordinates
+        self.guide = None  # What chose the card last: 'pointer', 'keys' or neither.
+        self.deleting = False  # Delete is held down.
+        self.closing = None  # the window last asked to close
+        self.frames = 0  # left until the cards are where a new layout puts them
+        self.spot = None  # position and size of the panel when they were last told
         self.columns = 1
         self.box = column(8)
         head = Gtk.Box(spacing=10)
@@ -101,7 +124,7 @@ class Overview(Panel):
         head.add(self.count)
         self.box.add(head)
         self.search = styled(Gtk.SearchEntry(placeholder_text='Buscar nas janelas e guias…'), 'search')
-        self.search.connect('search-changed', self.filter_rows)
+        self.search.connect('search-changed', self.searched)
         self.search.connect('stop-search', lambda *_: self.destroy())
         self.search.connect('button-press-event', self.interact)
         self.search.connect('activate', lambda *_: self.run_selected())
@@ -110,6 +133,8 @@ class Overview(Panel):
         self.text_list.connect('row-activated', self.run_selected)
         self.cards = styled(Cards(), 'cards')
         self.cards.connect('child-activated', self.run_selected)
+        for signal in ('enter', 'leave', 'motion'):
+            self.cards.connect(signal + '-notify-event', self.point)
         self.listing = self.text_list
         holder = column(0)
         holder.add(self.text_list)
@@ -126,6 +151,9 @@ class Overview(Panel):
         self.connect('destroy', self.finish)
         self.connect('enter-notify-event', self.stay)
         self.connect('leave-notify-event', self.leave)
+        self.connect('configure-event', self.placed)
+        self.scroll.get_vadjustment().connect('value-changed', lambda _: self.follow())
+        self.connect('key-release-event', self.release)
         # A click anywhere takes focus: short lists have no search entry to click.
         self.connect('button-press-event', self.interact)
         self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
@@ -141,6 +169,7 @@ class Overview(Panel):
 
     def finish(self, *_):
         self.stay()
+        self.peek.end()
         if self.provider:
             self.provider.close()
         self.stop_capture()
@@ -208,6 +237,7 @@ class Overview(Panel):
         self.records = records.copy()
         selected = self.listing.get_selected_row()
         previous = selected.action if selected else None
+        around = self.neighbours(selected)
         self.kind = 'guia' if tabs else 'janela'
         for item in self.text_list.get_children() + self.cards.get_children():
             item.destroy()
@@ -234,11 +264,21 @@ class Overview(Panel):
         self.search.set_visible(tabs or len(self.records) > 4 or bool(self.search.get_text()))
         if self.search.get_visible() and not self.passive:
             self.search.grab_focus()
-        self.filter_rows(preferred=previous)
+        self.filter_rows(preferred=around)
         if cards:
+            chosen = self.listing.get_selected_row()
+            if self.guide == 'keys' and chosen and chosen.action != previous:
+                self.peek.aim(chosen.action, SETTLE)  # The next Delete is for this one.
+            self.follow()
             self.start_capture()
         else:
             self.stop_capture()
+
+    def neighbours(self, selected):
+        """What to select, in order of preference, should the selected row go away."""
+        shown = [item for item in self.listing if item.get_visible()]
+        at = shown.index(selected) if selected in shown else 0
+        return [item.action for item in shown[at:] + shown[:at][::-1]]
 
     def fill_cards(self, records):
         owner = self.anchor.get_toplevel()
@@ -250,7 +290,7 @@ class Overview(Panel):
         self.cards.set_max_children_per_line(self.columns)
         radius = min(owner.prefs['corners'], 16)
         for _, title, active, _, xid in records:
-            card = Card(title, active, self.icon, radius, self.close_window)
+            card = Card(title, active, self.icon, radius, self.close_window, self.close_hint)
             card.action, card.text = xid, title.casefold()
             if xid in self.shots:  # A redraw must not blink back to the placeholder.
                 card.show_shot(*self.shots[xid])
@@ -259,9 +299,16 @@ class Overview(Panel):
                       if any(xid == record[-1] for record in records)}
 
     def close_window(self, xid):
+        self.peek.end()  # The window may answer with a question, which must be in sight.
         # The panel shrinks and may leave the pointer outside: keep it, as after any click.
         self.interact()
+        self.closing = xid
         self.apps.close_window(xid)
+
+    def close_hint(self, card):
+        """Names the key only where it does the same as the button."""
+        keyed = not self.passive and card.is_selected() and not self.editing()
+        return 'Fechar janela (Delete)' if keyed else 'Fechar janela'
 
     def start_capture(self):
         if self.capture_timer is None:
@@ -290,20 +337,109 @@ class Overview(Panel):
         self.capture_idle = None
         return False
 
+    def point(self, widget, event):
+        """Follow the pointer over the cards, whichever of their parts reports it."""
+        seen = event.x_root, event.y_root
+        if self.pointer != seen:  # Cards that the arrow keys scroll under it do not count.
+            self.pointer, self.guide = seen, 'pointer'
+        self.hover(self.card_under(*seen))
+        return False
+
+    def placed(self, _, event):
+        spot = event.x, event.y, event.width, event.height
+        if self.spot != spot:  # Told again each time a card changes its looks.
+            self.spot = spot
+            self.follow()
+        return False
+
+    def follow(self):
+        """The cards are being laid out anew: find out which one a still pointer ends up on."""
+        if not self.frames:
+            self.add_tick_callback(self.track)
+        self.frames = 2  # GTK allocates in the first one, after its callbacks.
+
+    def track(self, *_):
+        self.frames -= 1
+        if self.frames:
+            return True
+        if self.listing is self.cards:
+            pointer = self.get_display().get_default_seat().get_pointer()
+            under = pointer.get_window_at_position()[0]
+            inside = under and under.get_toplevel() == self.get_window()
+            card = self.card_under(*pointer.get_position()[1:]) if inside else None
+            if card is None or card.action != self.closing:  # It may be asking a question.
+                self.hover(card)
+        return False
+
+    def hover(self, card):
+        """Mark the card the pointer is on and, if it is the pointer that guides, choose it."""
+        for other in self.cards:  # GTK does not do it for the children of a flow box.
+            if other is card:
+                other.set_state_flags(Gtk.StateFlags.PRELIGHT, False)
+            else:
+                other.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+        if self.guide != 'pointer':
+            return
+        if card is None:
+            self.peek.end()
+        elif self.peek.enabled:
+            self.peek.aim(card.action)
+            # Enter and Delete must act on the window that is shown, not on another one.
+            if self.cards.get_selected_row() is not card:
+                self.cards.select_row(card)
+                if isinstance(self.get_focus(), (Card, Gtk.Button)):  # Or a close button.
+                    card.grab_focus()
+
+    def card_under(self, x_root, y_root):
+        _, left, top = self.get_window().get_origin()
+        x, y = x_root - left, y_root - top
+        at, port = self.scroll.translate_coordinates(self, 0, 0), self.scroll.get_allocation()
+        if at and 0 <= x - at[0] < port.width and 0 <= y - at[1] < port.height:
+            return self.cards.card_at(*self.translate_coordinates(self.cards, int(x), int(y)))
+        return None
+
+    def spared(self):
+        """What a highlight must leave in sight: the bar and this panel, with their corners."""
+        dock, corners = self.get_transient_for(), self.anchor.get_toplevel().prefs['corners']
+        _, x, y = self.get_window().get_origin()
+        panel = x, y, self.get_allocated_width(), self.get_allocated_height()
+        return [(dock.bounds, min(corners, dock.bounds[3] / 2)), (panel, min(corners, 16))]
+
+    def dock_corner(self):
+        """Of the dock's window, which is larger than its bar, on the screen."""
+        dock = self.get_transient_for()
+        return dock.bounds[0] - dock.margin, dock.bounds[1] - dock.margin
+
+    def flying(self, cr):
+        """The icons that bounce, in screen coordinates, for what is drawn over the dock."""
+        cr.save()
+        cr.translate(*self.dock_corner())
+        self.apps.bouncer.draw(self.get_transient_for(), cr)
+        cr.restore()
+
+    def find(self, xid):
+        window = next((w for w in self.apps.live(self.anchor) if w.get_xid() == xid), None)
+        return None if window is None or window.get_pid() == os.getpid() else window
+
+    def missing(self, window):
+        workspace, active = window.get_workspace(), window.get_screen().get_active_workspace()
+        return absence(window.is_minimized(),
+                       bool(workspace and active and workspace != active))
+
+    def lens(self):
+        self.camera = self.camera or Camera()
+        return self.camera
+
     def shoot(self, xid):
         card = next((card for card in self.cards if card.action == xid), None)
-        window = next((w for w in self.apps.live(self.anchor) if w.get_xid() == xid), None)
-        if not card or not window or window.get_pid() == os.getpid():
+        window = self.find(xid)
+        if not card or not window:
             return
-        workspace, active = window.get_workspace(), window.get_screen().get_active_workspace()
-        note = absence(window.is_minimized(),
-                       bool(workspace and active and workspace != active))
+        note = self.missing(window)
         shot = None
         if note is None:
-            if self.camera is None:
-                self.camera = Camera()
             scale = self.get_scale_factor()
-            shot = self.camera.capture(xid, THUMBNAIL[0] * scale, THUMBNAIL[1] * scale)
+            shot = self.lens().capture(xid, THUMBNAIL[0] * scale, THUMBNAIL[1] * scale)
             if shot:
                 shot.set_device_scale(scale, scale)
             else:
@@ -311,7 +447,12 @@ class Overview(Panel):
         self.shots[xid] = shot, note
         card.show_shot(shot, note)
 
-    def filter_rows(self, *_, preferred=None):
+    def searched(self, *_):
+        self.guide = None  # Neither a still pointer nor the arrows chose what a search finds.
+        self.peek.end()
+        self.filter_rows()
+
+    def filter_rows(self, preferred=()):
         term = self.search.get_text().casefold().strip()
         shown = []
         for item in self.listing:
@@ -328,11 +469,14 @@ class Overview(Panel):
         count = f'{sum(counts(row.action) for row in shown)} de {total}' if term else str(total)
         self.count.set_text(f'{count} {kind}')
         if shown:
-            target = next((row for row in shown if row.action == preferred), shown[0])
+            rows = {row.action: row for row in shown}
+            target = next((rows[action] for action in preferred if action in rows), shown[0])
             self.listing.select_row(target)
+            self.peek.keep(target.action)
             self.scroll_to_selected()
         else:
             self.listing.unselect_all()
+            self.peek.end()
         self.scroll.set_min_content_height(self.content_height(shown))
 
     def content_height(self, shown):
@@ -356,11 +500,19 @@ class Overview(Panel):
             self.scroll.get_vadjustment().clamp_page(rect.y, rect.y + rect.height)
         return False
 
+    def editing(self):
+        return self.search.is_focus() and bool(self.search.get_text())
+
+    def release(self, _, event):
+        if event.keyval in DELETE:
+            self.deleting = False
+        return False
+
     def key(self, widget, event):
         grid = self.listing is self.cards
         steps = {Gdk.KEY_Down: 1, Gdk.KEY_Up: -1}
         # Sideways arrows belong to the cursor while a search term is being edited.
-        if grid and not (self.search.is_focus() and self.search.get_text()):
+        if grid and not self.editing():
             steps.update({Gdk.KEY_Right: 1, Gdk.KEY_Left: -1})
         if event.keyval in steps:
             items = [item for item in self.listing if item.get_visible()]
@@ -378,7 +530,18 @@ class Overview(Panel):
                 if grid and not self.search.is_focus():
                     items[j].grab_focus()
                 self.scroll_to_selected()
+                if grid:
+                    self.guide = 'keys'
+                    self.peek.aim(items[j].action, SETTLE)
             return True
+        if event.keyval in DELETE:
+            # Held down, the key repeats: it closes one window, and none if it was erasing text.
+            repeated, self.deleting = self.deleting, True
+            if grid and not self.editing():
+                item = self.listing.get_selected_row()
+                if item and not repeated:
+                    self.close_window(item.action)
+                return True
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             if isinstance(self.get_focus(), Gtk.Button):  # The close button of a card.
                 return super().key(widget, event)
