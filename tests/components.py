@@ -1,4 +1,5 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
+import json
 import os
 import tempfile
 import unittest
@@ -25,6 +26,8 @@ from araradock.apps import desktop
 from araradock.preview import Camera
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
+from araradock.appearance import Appearance
+from araradock.themes import indicator
 from .render import capture, glass_preview
 
 
@@ -513,7 +516,7 @@ class Components(unittest.TestCase):
         # Bottom: icon at (6, 8) and dash on rows 58-60. Top mirrors it.
         for edge, top, dash, empty in (('bottom', 8, 59, 3), ('top', 13, 3, 59)):
             canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 55, 63)
-            paint_icon(area, cairo.Context(canvas), btn, False, edge)
+            paint_icon(area, cairo.Context(canvas), btn, (255, 255, 255), edge)
             canvas.flush()
             data, stride = bytes(canvas.get_data()), canvas.get_stride()
             pixel = lambda x, y: data[y*stride + x*4:y*stride + x*4 + 4]
@@ -1515,6 +1518,103 @@ class Components(unittest.TestCase):
                 taken += [(x, y) for x in range(left, left + width) for y in range(top, top + height)]
             self.assertEqual(len(taken), len(set(taken)))
         self.dock.panel.destroy()
+
+    def follow_themes(self):
+        """A dock of its own themes folder, so tests never share files."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dock.themes.close()
+        self.dock.themes = Appearance(Path(folder.name), self.dock.appearance_changed)
+        return Path(folder.name)
+
+    def bar(self):
+        settle(600)  # Past the debounce of the folder monitor.
+        context = self.dock.shelf.get_style_context()
+        return self.dock.prefs['look'].theme, context.has_class('light'), context
+
+    def test_theme_files_are_reloaded_while_running(self):
+        folder = self.follow_themes()
+        data = dict(name='Teste', body='#101010', rim='#000000', reflection='#ffffff')
+        (folder / 'meu.json').write_text(json.dumps(data))
+        self.dock.saved = dict(self.prefs, theme='user:meu')
+        self.dock.settings()  # The list in an open window follows the folder too.
+        theme, light, _ = self.bar()
+        self.assertEqual((theme.id, theme.body, light), ('user:meu', (16, 16, 16), False))
+        panel = self.dock.panel
+        (folder / 'novo.tmp').write_text(json.dumps(dict(
+            data, mode='light', body='#f0f0f0', rim='#e0e0e0', text='#220000')))
+        (folder / 'novo.tmp').rename(folder / 'meu.json')  # How editors save.
+        theme, light, context = self.bar()
+        self.assertEqual((theme.body, light), ((240, 240, 240), True))
+        colour = context.get_color(Gtk.StateFlags.NORMAL)
+        self.assertEqual((round(colour.red * 255), colour.green, colour.blue), (34, 0, 0))
+        self.assertEqual(panel.fields['theme'].get_active_text(), 'Teste · seu')
+        (folder / 'meu.json').write_text('{')  # Half written: keep what worked.
+        with patch('sys.stderr'):
+            self.assertEqual(self.bar()[0].body, (240, 240, 240))
+        (folder / 'meu.json').unlink()
+        self.assertEqual(self.bar()[0].id, 'noite')
+        self.assertEqual(self.dock.saved['theme'], 'user:meu')
+        self.assertEqual(panel.read('theme'), 'user:meu')
+        self.assertFalse(panel.apply_btn.get_sensitive())
+        panel.destroy()
+
+    def test_follows_the_system(self):
+        desktop_settings = Gio.Settings.new('org.gnome.desktop.interface')
+        self.addCleanup(desktop_settings.reset, 'gtk-theme')
+        desktop_settings.set_string('gtk-theme', 'Adwaita')
+        self.assertIsNone(self.dock.themes.desktop)  # Off: nothing is connected.
+        self.dock.saved = dict(self.prefs, follow_system=True, theme_light='areia',
+                               theme_dark='mata')
+        self.dock.build()
+        self.assertEqual(self.bar()[0].id, 'areia')
+        desktop_settings.set_string('gtk-theme', 'Adwaita-dark')
+        self.assertEqual(self.bar()[0].id, 'mata')
+        desktop_settings.set_string('gtk-theme', 'Yaru')
+        theme, light, _ = self.bar()
+        self.assertEqual((theme.id, light), ('areia', True))
+        self.dock.saved = dict(self.dock.saved, follow_system=False)
+        self.dock.update_layout()
+        self.assertIsNone(self.dock.themes.desktop)
+        self.assertEqual(self.bar()[0].id, 'noite')
+
+    def test_accent(self):
+        def accent():
+            found, colour = self.dock.shelf.get_style_context().lookup_color('arara_accent')
+            self.assertTrue(found)
+            return tuple(round(n * 255) for n in (colour.red, colour.green, colour.blue))
+
+        def mark():
+            """The indicator colour the launchers are really painted with."""
+            with patch('araradock.apps.paint_icon', return_value=False) as paint:
+                self.dock.build()
+                settle()
+            return paint.call_args[0][3]
+
+        self.assertEqual((accent(), mark()), ((167, 207, 255), (255, 255, 255)))
+        self.dock.settings()
+        panel = self.dock.panel
+        panel.fields['accent'].set_active_id('orange')
+        with patch('araradock.settings.save'), patch('araradock.settings.shortcut'):
+            panel.apply()
+        settle()
+        self.assertEqual((accent(), mark()), ((255, 164, 82), (255, 164, 82)))
+        self.dock.saved = dict(self.prefs, theme='mata')  # The theme's own accent.
+        self.dock.update_layout()
+        settle()
+        self.assertEqual(accent(), (138, 226, 159))
+
+    def test_follow_system_controls(self):
+        self.dock.settings()
+        panel = self.dock.panel
+        fields = panel.fields
+        states = lambda: [fields[k].get_sensitive() for k in ('theme', 'theme_light', 'theme_dark')]
+        self.assertEqual(states(), [True, False, False])
+        fields['follow_system'].set_active(True)
+        self.assertEqual(states(), [False, True, True])
+        self.assertIn(panel.look().theme.id, ('neve', 'noite'))
+        self.assertIsNone(self.dock.themes.desktop)  # A draft connects nothing.
+        panel.destroy()
 
     def test_monitor_drafts(self):
         _, key = monitor_id(self.dock.get_display(), 0)
