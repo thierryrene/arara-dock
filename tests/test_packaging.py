@@ -1,11 +1,14 @@
 """Version and the two layouts: a checkout, and the .deb installed under a prefix."""
 import os
 import re
+import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from zipfile import ZipFile
 from araradock import __version__, integrate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +81,38 @@ class Layouts(unittest.TestCase):
         self.assertEqual(re.findall(r'^(Exec|Icon)=(.*)$', text, re.M),
                          [('Exec', 'arara-dock'), ('Icon', integrate.APP_ID)])
         self.assertEqual(integrate.MENU.name, integrate.APP_ID + '.desktop')
+
+
+class Archives(unittest.TestCase):
+    """A theme file left out would not fail: the dock would quietly draw the default instead."""
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        self.palettes = {path.name for path in (ROOT / 'araradock/palettes').glob('*.json')}
+        self.assertTrue(self.palettes)
+
+    @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
+                         'no sources or no dpkg-deb')
+    def test_deb_ships_the_themes(self):
+        build = subprocess.run([str(ROOT / 'tools/build-deb.sh'), str(self.tmp)], check=True,
+                               stdout=subprocess.PIPE, universal_newlines=True)
+        listing = subprocess.run(['dpkg-deb', '--contents', build.stdout.strip()], check=True,
+                                 stdout=subprocess.PIPE, universal_newlines=True).stdout
+        found = re.findall(r' \./usr/lib/arara-dock/araradock/palettes/(\S+\.json)$', listing, re.M)
+        self.assertEqual(set(found), self.palettes)
+
+    @unittest.skipUnless((ROOT / 'tools/package.py').exists(), 'installed tree')
+    def test_portable_archive_ships_the_themes(self):
+        (self.tmp / 'tools').mkdir()  # It packs the folder it is in, so work on a copy.
+        shutil.copy(str(ROOT / 'tools/package.py'), str(self.tmp / 'tools'))
+        shutil.copytree(str(ROOT / 'araradock'), str(self.tmp / 'araradock'))
+        subprocess.run([sys.executable, str(self.tmp / 'tools/package.py')], check=True,
+                       stdout=subprocess.DEVNULL)
+        with ZipFile(self.tmp / 'dist/arara-dock-x11.zip') as archive:
+            found = {Path(name).name for name in archive.namelist()
+                     if name.startswith('arara-dock/araradock/palettes/')}
+        self.assertEqual(found, self.palettes)
 
 
 if __name__ == '__main__':
