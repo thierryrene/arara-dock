@@ -127,11 +127,19 @@ class Settings(Gtk.Window):
         row('alerts', 'Alertas de uso elevado')
         row('network', 'Rede: velocidade e consumo',
             tip='Totais por dia, guardados só neste computador')
+        row('netunit', 'Rede: unidades', {'bytes': 'Bytes (MiB)', 'bits': 'Bits (mb)'},
+            tip='Bits em base 1000, como nos monitores da barra superior: divida por 8 para bytes')
+        row('netscope', 'Rede: interfaces contadas',
+            {'physical': 'Somente físicas', 'all': 'Todas (inclui Docker)'},
+            tip='Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
+                'e o tráfego entre contêineres passa a contar')
         grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
                          'As capas externas ficam só em memória. A rede do provedor\n'
                          'recebe seu IP e o identificador da imagem solicitada.\n'
                          'Letra: com o painel do player aberto, o título, o artista, o álbum\n'
-                         'e a duração da faixa são enviados para lrclib.net.', 'minor'),
+                         'e a duração da faixa são enviados para lrclib.net.\n'
+                         'Todas as interfaces: inclui as virtuais, como as do Docker,\n'
+                         'e o tráfego entre contêineres passa a contar.', 'minor'),
                     0, len(grid.get_children()) // 2, 2, 1)
         for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
                                ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom')]:
