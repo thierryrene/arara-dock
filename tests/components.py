@@ -1788,7 +1788,8 @@ class Components(unittest.TestCase):
         watch, tiles = dock.clipboard, widgets['stacks'].get_children()
         copied, watch_handler = watch.clipboard, watch.handler
         watch.history.add('texto')
-        sources = [widgets[key].timer for key in ('metrics', 'network', 'clock', 'battery')]
+        sources = [widgets[key].timer for key in ('metrics', 'network', 'battery')]
+        sources.append(widgets['clock'].alarm.source)
         screen, handlers = widgets['workspaces'].screen, list(widgets['workspaces'].handlers)
         monitor = widgets['trash'].monitor
         widgets['trash'].changed()
@@ -1968,17 +1969,21 @@ class Components(unittest.TestCase):
         now = [datetime(2026, 3, 7, 9, 5, 42, 500000)]
         self.assertEqual(until_next_minute(now[0]), 17520)
         self.assertEqual(until_next_minute(now[0].replace(second=0, microsecond=0)), 60020)
-        with patch('araradock.clocktile.GLib.timeout_add', return_value=7) as timeout:
+        with patch('araradock.clocktile.Alarm') as alarm, \
+                patch('araradock.clocktile.time.time', return_value=1000), \
+                patch('araradock.clocktile.time.tzset') as zone:
             clock = Clock(lambda: now[0])
+            alarm.assert_called_once_with(clock.tick)
             self.assertEqual((clock.time.get_text(), clock.date.get_text()), ('09:05', 'sáb 07/03'))
             self.assertEqual(clock.get_tooltip_text(), '07/03/2026')
-            timeout.assert_called_once_with(17520, clock.tick)
+            alarm.return_value.set.assert_called_once_with(1017.52)
             now[0] = datetime(2026, 3, 7, 9, 6, 0, 20000)
-            self.assertFalse(clock.tick())  # One shot, scheduled again for the next turn.
+            clock.tick()  # Set again for the next turn.
             self.assertEqual(clock.time.get_text(), '09:06')
-            self.assertEqual(timeout.call_args[0][0], 60000)
-        clock.timer = None
-        clock.destroy()
+            self.assertEqual(alarm.return_value.set.call_args[0][0], 1060)
+            self.assertEqual(zone.call_count, 2)  # The time zone may have changed since.
+            clock.destroy()
+            alarm.return_value.close.assert_called_once_with()
 
     def test_battery_tile(self):
         with tempfile.TemporaryDirectory() as folder:
