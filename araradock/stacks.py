@@ -48,7 +48,9 @@ class StackPanel(Panel):
         self.back = button('go-previous', 'Voltar', self.leave_folder)
         self.back.set_no_show_all(True)
         head.add(self.back)
-        self.title = line('', 'heading', 22)
+        # It takes whatever the width of the panel leaves: a small natural width keeps the panel
+        # from growing when the back button appears beside a long name.
+        self.title = line('', 'heading', 12)
         head.pack_start(self.title, True, True, 0)
         box.add(head)
         self.listing = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
@@ -143,14 +145,20 @@ class StackPanel(Panel):
 
 class FolderTile(Gtk.Button):
     def __init__(self, path, size, error):
-        name = folder_name(path)
         # A themed icon, so showing the tile does not touch the folder.
-        super().__init__(image=picture(Gio.ThemedIcon.new('folder'), size), tooltip_text=name)
+        super().__init__(image=picture(Gio.ThemedIcon.new('folder'), size),
+                         tooltip_text=readable(path))
         styled(self, 'tile')
         self.set_valign(Gtk.Align.CENTER)
-        self.get_accessible().set_name('Pasta ' + name)
         self.path, self.error, self.pop = path, error, None
         self.connect('clicked', self.expand)
+
+    def introduce(self, shared):
+        """Its name for a screen reader, with the place when another tile has the same one."""
+        name = 'Pasta ' + folder_name(self.path)
+        if shared:
+            name += ' em ' + readable(os.path.dirname(self.path.rstrip('/')))
+        self.get_accessible().set_name(name)
 
     def expand(self, *_):
         if self.pop:
@@ -181,6 +189,9 @@ class Stacks(Gtk.Box):
             self.reorder_child(tile, index)
         for tile in tiles.values():
             tile.destroy()
+        names = [folder_name(path) for path in self.paths]
+        for tile in self.get_children():
+            tile.introduce(names.count(folder_name(tile.path)) > 1)
         self.set_visible(bool(self.paths))
 
     def tile(self, path):

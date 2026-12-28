@@ -1107,6 +1107,39 @@ class Components(unittest.TestCase):
             settle(300)
         self.assertEqual(dock.saved['folders'], ['/usr', '/etc'])
 
+    def test_folders_with_the_same_name_can_be_told_apart(self):
+        with tempfile.TemporaryDirectory() as root:
+            paths = [os.path.join(root, *parts) for parts in (('a', 'docs'), ('b', 'docs'), ('c',))]
+            for path in paths:
+                os.makedirs(path)
+            stacks = self.dock.widgets['stacks']
+            stacks.render(paths)
+
+            def names():
+                return [tile.get_accessible().get_name() for tile in stacks.get_children()]
+
+            self.assertEqual([tile.get_tooltip_text() for tile in stacks.get_children()], paths)
+            self.assertEqual(names(), ['Pasta docs em ' + os.path.dirname(paths[0]),
+                                       'Pasta docs em ' + os.path.dirname(paths[1]), 'Pasta c'])
+            stacks.render(paths[1:])
+            self.assertEqual(names(), ['Pasta docs', 'Pasta c'])
+
+    def test_folder_panel_keeps_its_width(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, 'subpasta com nome comprido demais para o cabeçalho'))
+            stacks = self.dock.widgets['stacks']
+            stacks.render([root])
+            settle()
+            tile, = stacks.get_children()
+            tile.clicked()
+            settle(200)
+            width = tile.pop.get_allocated_width()
+            tile.pop.listing.get_row_at_index(0).activate()
+            settle(200)
+            self.assertTrue(tile.pop.back.get_visible())
+            self.assertEqual(tile.pop.get_allocated_width(), width)
+            tile.pop.destroy()
+
     def test_folders_are_pinned_in_the_preferences(self):
         dock = self.dock
         dock.settings()
