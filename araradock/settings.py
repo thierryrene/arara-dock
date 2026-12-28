@@ -2,6 +2,7 @@ from .widgets import Gtk, Gdk, Gio, button, column, line, styled
 from .apps import desktop
 from .glass import miniature
 from .core import save, validate, resolve, search, THEMES, PROFILE, CORNERS
+from .pins import is_separator, new_separator
 from .integrate import LOGIN, shortcut
 
 
@@ -110,6 +111,8 @@ class Settings(Gtk.Window):
         row('workspace', 'Só janelas do espaço atual')
         row('badges', 'Contadores e progresso nos ícones',
             tip='Mostra o que os aplicativos publicam pelo barramento de sessão')
+        row('locked', 'Travar ícones',
+            tip='Impede reordenar e fixar arrastando; arquivos ainda podem ser soltos sobre um aplicativo')
         row('hover', 'Mostrar painel ao passar o mouse')
         row('delay', 'Tempo até mostrar o painel', {n: f'{n} ms' for n in (150, 350, 600, 1000)})
         row('previews', 'Prévia das janelas no painel',
@@ -160,6 +163,10 @@ class Settings(Gtk.Window):
         self.listing = column()
         scroll.add(self.listing)
         apps.pack_start(scroll, True, True, 0)
+        self.separator_btn = styled(Gtk.Button(label='Adicionar separador'), 'secondary')
+        self.separator_btn.set_tooltip_text('Cria uma linha divisória no fim dos fixados')
+        self.separator_btn.connect('clicked', self.add_separator)
+        apps.pack_start(self.separator_btn, False, False, 0)
         self.pinned_rows()
         stack.add_titled(apps, 'apps', 'Aplicativos')
         footer = Gtk.Box(spacing=8)
@@ -231,6 +238,10 @@ class Settings(Gtk.Window):
         self.search.set_text('')
         self.pinned_rows()
 
+    def add_separator(self, *_):
+        self.pins.append(new_separator(self.pins))
+        self.pinned_rows()
+
     def pinned_rows(self, *_):
         for child in self.listing.get_children():
             child.destroy()
@@ -240,20 +251,22 @@ class Settings(Gtk.Window):
             heading = 'Resultados' if len(keys) <= 30 else 'Primeiros 30 resultados · refine a busca'
             keys = keys[:30]
         else:
-            heading = f'Fixados no dock · {len(keys)}'
+            heading = f'Fixados no dock · {sum(not is_separator(key) for key in keys)}'
         self.list_title.set_text(heading)
+        self.separator_btn.set_sensitive(not term)
         if not keys:
             self.listing.add(line('Nenhum resultado.' if term else 'Use a busca para fixar o primeiro aplicativo.'))
         for i, key in enumerate(keys):
             row = styled(Gtk.Box(spacing=8), 'app-row')
-            app = desktop(key)
-            icon = (app.get_icon() if app else None) or Gio.ThemedIcon.new('application-x-executable')
+            app = None if is_separator(key) else desktop(key)
+            icon = (app.get_icon() if app else None) or Gio.ThemedIcon.new(
+                'list-remove-symbolic' if is_separator(key) else 'application-x-executable')
             image = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.LARGE_TOOLBAR)
             image.set_pixel_size(26)
             row.add(image)
-            name = app.get_display_name() if app else key
+            name = app.get_display_name() if app else 'Separador' if is_separator(key) else key
             label = line(name, width=30)
-            label.set_tooltip_text(key)
+            label.set_tooltip_text(None if is_separator(key) else key)
             row.pack_start(label, True, True, 0)
             if term:
                 if key in self.pins:
@@ -262,7 +275,8 @@ class Settings(Gtk.Window):
                     row.add(button('list-add', 'Fixar ' + name, lambda _, k=key: self.pin(k)))
             else:
                 for symbol, tip, step in [('go-up', 'Subir', -1), ('go-down', 'Descer', 1),
-                                          ('list-remove', 'Desafixar', 0)]:
+                                          ('list-remove', 'Remover' if is_separator(key)
+                                           else 'Desafixar', 0)]:
                     btn = button(symbol, tip + ' ' + name, lambda _, ix=i, offset=step: self.move_pin(ix, offset))
                     btn.set_sensitive(0 <= i + step < len(self.pins))
                     row.add(btn)
