@@ -4004,6 +4004,57 @@ class Components(unittest.TestCase):
         slide.set_value(slide.get_upper())
         self.until(lambda: (self.agreed(view) or 0) > view.columns)
 
+    def test_highlight_keeps_a_bouncing_icon_in_sight(self):
+        def margin():
+            """What the veil's window holds past the bar, beside the panel or short of it."""
+            settle(150)
+            veil, (x, y, width, height) = view.peek.veil, dock.bounds
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, 8)
+            top = y + height if dock.prefs['edge'] == 'top' else y - 8
+            cr = cairo.Context(canvas)
+            Gdk.cairo_set_source_window(cr, veil.get_window(), veil.area[0] - x, veil.area[1] - top)
+            cr.paint()
+            canvas.flush()
+            return bytes(canvas.get_data())
+
+        dock = self.dock
+        for edge in ('top', 'bottom'):
+            with self.subTest(edge=edge):
+                dock.saved = dict(self.prefs, edge=edge)
+                dock.build()
+                settle(200)
+                bouncer, tile = dock.apps.bouncer, dock.apps.launchers()[1]
+                view, _ = self.peeking(self.watched_windows(2))
+                self.assertIsNone(bouncer.echo)
+                self.aim(view, 0)
+                self.until(lambda: view.peek.veil and view.peek.veil.get_mapped())
+                still = margin()
+                with self.held():
+                    bouncer.open(tile.group_key)
+                self.frame(0)
+                self.frame(.5)
+                flying = margin()
+                self.assertNotEqual(flying, still)
+                self.frame(.7)
+                moved = margin()
+                self.assertNotEqual(moved, flying)
+                view.peek.veil.queue_draw()
+                self.assertEqual(moved, margin())  # Nothing left where it was before.
+                bouncer.opened(tile.group_key)
+                self.frame(1.01)
+                self.at_rest()
+                self.assertEqual(margin(), still)
+                with self.held():
+                    bouncer.open(tile.group_key)
+                self.frame(0)
+                self.frame(.5)
+                view.destroy()  # The bounce goes on without the highlight.
+                self.assertQuiet(view)
+                self.assertIsNone(bouncer.echo)
+                self.frame(.7)
+                self.assertGreater(tile.rise, 5)
+                bouncer.clear()
+
     def test_highlight_off(self):
         self.dock.apps.prefs['highlight'] = False
         view, portrait = self.peeking(self.watched_windows(2))

@@ -405,6 +405,18 @@ class Overview(Panel):
         panel = x, y, self.get_allocated_width(), self.get_allocated_height()
         return [(dock.bounds, min(corners, dock.bounds[3] / 2)), (panel, min(corners, 16))]
 
+    def dock_corner(self):
+        """Of the dock's window, which is larger than its bar, on the screen."""
+        dock = self.get_transient_for()
+        return dock.bounds[0] - dock.margin, dock.bounds[1] - dock.margin
+
+    def flying(self, cr):
+        """The icons that bounce, in screen coordinates, for what is drawn over the dock."""
+        cr.save()
+        cr.translate(*self.dock_corner())
+        self.apps.bouncer.draw(self.get_transient_for(), cr)
+        cr.restore()
+
     def find(self, xid):
         window = next((w for w in self.apps.live(self.anchor) if w.get_xid() == xid), None)
         return None if window is None or window.get_pid() == os.getpid() else window

@@ -3,6 +3,7 @@
 A veil dims the monitors the window is on, except for the bar and the panel, and holds a picture
 of the window where the window is. The veil takes no input and no focus. It exists only while
 a card is pointed at or chosen with the arrow keys, and the picture goes away with it.
+An icon that bounces meanwhile leaves the bar, so the veil draws it again where it covers it.
 """
 import cairo
 from .widgets import Gdk, GLib, Gtk, styled
@@ -23,11 +24,12 @@ def monitors(display):
 
 
 class Veil(Gtk.Window):
-    def __init__(self, screens):
+    def __init__(self, screens, flying):
+        """flying paints the icons in the air, in screen coordinates."""
         # A popup is out of the window manager's hands: never focused, listed or restacked.
         super().__init__(type=Gtk.WindowType.POPUP, accept_focus=False, focus_on_map=False,
                          can_focus=False, title='Arara • Destaque')
-        self.screens, self.area = screens, bounds(screens)
+        self.screens, self.area, self.flying = screens, bounds(screens), flying
         self.shot = self.place = self.shape = None
         styled(self, 'arara', 'peek')
         self.set_visual(self.get_screen().get_rgba_visual() or self.get_visual())
@@ -62,8 +64,9 @@ class Veil(Gtk.Window):
         style = self.get_style_context()
         x, y, width, height = self.area
         Gtk.render_background(style, cr, 0, 0, width, height)
+        cr.translate(-x, -y)
         if self.shot:
-            cr.translate(-x, -y)
+            cr.save()
             left, top, w, h = self.place
             rounded(cr, left, top, w, h, CORNER)
             cr.set_source_surface(self.shot, left, top)
@@ -72,6 +75,8 @@ class Veil(Gtk.Window):
             cr.set_line_width(LINE)
             Gdk.cairo_set_source_rgba(cr, style.get_color(Gtk.StateFlags.NORMAL))
             cr.stroke()
+            cr.restore()
+        self.flying(cr)
         return True
 
 
@@ -116,6 +121,7 @@ class Peek:
         """Take the veil off the screen, together with all that runs because of it."""
         self.unwatch()
         if self.veil:
+            self.panel.apps.bouncer.echo = None
             self.veil.drop()
             self.veil.destroy()
             self.veil = None
@@ -154,7 +160,8 @@ class Peek:
         shot.set_device_scale(scale, scale)
         old = self.veil if self.veil and self.veil.screens != screens else None
         if old or not self.veil:
-            self.veil = Veil(screens)
+            self.veil = Veil(screens, self.panel.flying)
+            self.panel.apps.bouncer.echo = self.retouch
         self.veil.show_shot(shot, place)
         self.veil.cover(self.panel.spared())
         self.veil.show()
@@ -162,6 +169,12 @@ class Peek:
             old.drop()
             old.destroy()
         return True
+
+    def retouch(self, x, y, width, height):
+        """An icon moved in this part of the dock window."""
+        left, top = self.panel.dock_corner()
+        self.veil.queue_draw_area(left + x - self.veil.area[0], top + y - self.veil.area[1],
+                                  width, height)
 
     def watch(self, window):
         screen = self.panel.get_screen()
