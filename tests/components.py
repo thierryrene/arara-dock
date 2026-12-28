@@ -2,7 +2,7 @@
 import os
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
@@ -12,7 +12,11 @@ if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'me
     raise RuntimeError('Use ARARA_COMPONENTS=yes ./tests/check-ui.sh')
 
 from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
-from gi.repository import GObject, Wnck  # Versions were pinned by araradock.
+from gi.repository import Gio, GObject, Wnck  # Versions were pinned by araradock.
+from araradock.batterytile import Battery
+from araradock.clocktile import Clock, until_next_minute
+from araradock.showdesktop import ShowDesktop
+from araradock.workspaces import Workspaces
 from araradock.core import Process, Traffic, bit_rate, dock_width, validate
 from araradock.widgets import system_lines
 from araradock.settings import monitor_id
@@ -1053,6 +1057,207 @@ class Components(unittest.TestCase):
         dock.panel.fields['network'].set_active(True)
         self.assertTrue(dock.panel.apply_btn.get_sensitive())
         dock.panel.destroy()
+
+    def switch(self, on, **changes):
+        keys = ('media', 'metrics', 'network', 'clock', 'battery', 'workspaces', 'desktop', 'trash')
+        self.dock.saved = dict(self.prefs, **{key: on for key in keys}, **changes)
+        self.dock.build()
+        settle()
+
+    def test_widgets_off_release_everything(self):
+        dock = self.dock
+        self.switch(True)
+        widgets = dict(dock.widgets)
+        self.assertEqual(len(widgets), 8)
+        sources = [widgets[key].timer for key in ('metrics', 'network', 'clock', 'battery')]
+        screen, handlers = widgets['workspaces'].screen, list(widgets['workspaces'].handlers)
+        monitor = widgets['trash'].monitor
+        widgets['trash'].changed()
+        sources.append(widgets['trash'].pending)
+        gone = set()
+        for key, widget in widgets.items():
+            widget.connect('destroy', lambda _, k=key: gone.add(k))
+        context = GLib.main_context_default()
+        with patch.object(widgets['media'].registry, 'close') as close:
+            self.switch(False)
+        close.assert_called_once_with()
+        self.assertEqual((gone, dock.widgets), (set(widgets), {}))
+        self.assertEqual((dock.music, dock.metrics, dock.network), (None, None, None))
+        for source in sources:
+            self.assertIsNone(context.find_source_by_id(source))
+        self.assertFalse(any(screen.handler_is_connected(h) for h in handlers))
+        self.assertTrue(monitor.is_cancelled())
+        # Off from the start: not even constructed.
+        with patch('araradock.trashtile.TrashTile') as trash, \
+                patch('araradock.clocktile.Clock') as clock:
+            self.switch(False)
+        trash.assert_not_called()
+        clock.assert_not_called()
+
+    def test_widget_order_and_separators(self):
+        dock = self.dock
+
+        def bar():
+            names = {widget: key for key, widget in dock.widgets.items()}
+            return [names.get(child, '|') for child in dock.shelf.get_children()[1:-1]
+                    if child.get_visible()]
+
+        dock.music.registry.players = {'demo': self.fake_player()}
+        dock.music.refresh()
+        self.assertEqual(bar(), ['media', '|', 'metrics', 'network', 'trash', '|'])
+        dock.saved = dict(self.prefs, widget_order=['trash', 'media', 'network', 'metrics'])
+        dock.update_layout()
+        dock.music.registry.players = {'demo': self.fake_player()}
+        dock.music.refresh()
+        self.assertEqual(bar(), ['|', 'trash', '|', 'media', '|', 'network', 'metrics', '|'])
+        dock.music.registry.players = {}
+        dock.music.refresh()  # No player: no doubled separator where it was.
+        self.assertEqual(bar(), ['|', 'trash', 'network', 'metrics', '|'])
+
+    def test_widget_preferences(self):
+        dock = self.dock
+        dock.settings()
+        panel = dock.panel
+        self.assertEqual(panel.order_list.shown(), ['media', 'metrics', 'network', 'trash'])
+        panel.fields['clock'].set_active(True)
+        self.assertEqual(panel.order_list.shown()[-2:], ['clock', 'trash'])
+        panel.order_list.move('trash', -1)
+        self.assertEqual(panel.order_list.shown()[-2:], ['trash', 'clock'])
+        panel.discard()
+        self.assertFalse(panel.apply_btn.get_sensitive())
+        panel.order_list.move('trash', -1)
+        self.assertTrue(panel.apply_btn.get_sensitive())
+        with patch('araradock.settings.save') as save, patch('araradock.settings.shortcut'):
+            panel.apply()
+        order = save.call_args[0][1]['widget_order']
+        self.assertLess(order.index('trash'), order.index('network'))
+        self.assertEqual(list(dock.widgets), ['media', 'metrics', 'trash', 'network'])
+
+    def test_trash_states_and_drop(self):
+        folder = tempfile.TemporaryDirectory(dir=os.environ['HOME'])
+        self.addCleanup(folder.cleanup)
+        tile, error = self.dock.widgets['trash'], Mock()
+        tile.error = error
+
+        def state():
+            settle(700)
+            return tile.count, tile.image.get_icon_name()[0], tile.get_tooltip_text()
+
+        self.assertEqual(state(), (0, 'user-trash-symbolic', 'Lixeira vazia'))
+        files = [Path(folder.name) / name for name in ('um', 'dois')]
+        for path in files:
+            path.write_text('x')
+        tile.drop([files[0].as_uri()])
+        self.assertEqual(state(), (1, 'user-trash-full-symbolic', 'Lixeira: 1 item'))
+        self.assertFalse(files[0].exists())
+        # A change made by someone else reaches the tile through the monitor.
+        Gio.File.new_for_path(str(files[1])).trash(None)
+        self.assertEqual(state()[::2], (2, 'Lixeira: 2 itens'))
+        error.assert_not_called()
+        tile.drop(['https://example.org/a'])
+        settle(300)
+        error.assert_called_once()
+        with patch.object(tile.trash, 'add') as add, \
+                patch('araradock.trashtile.Gtk.drag_get_source_widget', return_value=tile):
+            tile.received(tile, None, 0, 0, Mock(), 0, 0)  # Dragged from the dock itself.
+            add.assert_not_called()
+        self.assertEqual(tile.trash.empty(), [])  # The sandbox trash.
+        self.assertEqual(state()[0], 0)
+
+    def test_emptying_asks_first(self):
+        tile = self.dock.widgets['trash']
+        with patch.object(tile.trash, 'empty', return_value=[]) as empty:
+            for answer in (Gtk.ResponseType.CANCEL, Gtk.ResponseType.DELETE_EVENT, None):
+                tile.confirm_empty()
+                dialog = tile.dialog
+                tile.confirm_empty()
+                self.assertIs(tile.dialog, dialog)
+                settle()
+                empty.assert_not_called()
+                if answer is not None:
+                    dialog.response(answer)
+                    settle()
+                    self.assertIsNone(tile.dialog)
+            empty.assert_not_called()
+            tile.dialog.response(Gtk.ResponseType.ACCEPT)
+            settle(300)
+            empty.assert_called_once_with()
+            tile.menu()
+            self.assertFalse(tile.pop.get_child().get_children()[1].get_sensitive())
+            tile.menu()
+            tile.confirm_empty()
+            dialog, gone = tile.dialog, []
+            dialog.connect('destroy', lambda *_: gone.append(True))
+            self.switch(False)  # A rebuild takes the question with it.
+            self.assertEqual(gone, [True])
+            empty.assert_called_once_with()
+
+    def test_clock_text_and_alignment(self):
+        now = [datetime(2026, 3, 7, 9, 5, 42, 500000)]
+        self.assertEqual(until_next_minute(now[0]), 17520)
+        self.assertEqual(until_next_minute(now[0].replace(second=0, microsecond=0)), 60020)
+        with patch('araradock.clocktile.GLib.timeout_add', return_value=7) as timeout:
+            clock = Clock(lambda: now[0])
+            self.assertEqual((clock.time.get_text(), clock.date.get_text()), ('09:05', 'sáb 07/03'))
+            self.assertEqual(clock.get_tooltip_text(), '07/03/2026')
+            timeout.assert_called_once_with(17520, clock.tick)
+            now[0] = datetime(2026, 3, 7, 9, 6, 0, 20000)
+            self.assertFalse(clock.tick())  # One shot, scheduled again for the next turn.
+            self.assertEqual(clock.time.get_text(), '09:06')
+            self.assertEqual(timeout.call_args[0][0], 60000)
+        clock.timer = None
+        clock.destroy()
+
+    def test_battery_tile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tile = Battery(Path(folder))
+            self.addCleanup(tile.destroy)
+            settle(200)
+            tile.show_all()
+            self.assertFalse(tile.get_visible())  # No battery.
+            supply = Path(folder) / 'class/power_supply/BAT0'
+            supply.mkdir(parents=True)
+            for name, value in (('type', 'Battery'), ('capacity', '8'), ('status', 'Charging')):
+                (supply / name).write_text(value)
+            tile.tick()
+            settle(200)
+            self.assertTrue(tile.get_visible())
+            self.assertEqual(tile.label.get_text(), '8%')
+            self.assertEqual(tile.image.get_icon_name()[0],
+                             'battery-caution-charging-symbolic')
+            self.assertEqual(tile.get_tooltip_text(), 'Bateria: 8% · carregando')
+
+    def test_show_desktop_and_workspaces(self):
+        screen = Mock()
+        screen.get_showing_desktop.return_value = False
+        button = ShowDesktop(screen)
+        button.clicked()
+        screen.toggle_showing_desktop.assert_called_once_with(True)
+        button.destroy()
+
+        spaces = [Mock(**{'get_name.return_value': 'Espaço %d' % n, 'get_number.return_value': n})
+                  for n in range(3)]
+        screen = Mock()
+        screen.get_workspaces.return_value = spaces
+        screen.get_active_workspace.return_value = spaces[1]
+        tile = Workspaces(screen)
+        self.addCleanup(tile.destroy)
+
+        def current():
+            return [c.get_style_context().has_class('current') for c in tile.cells]
+
+        self.assertEqual(current(), [False, True, False])
+        screen.get_active_workspace.return_value = spaces[2]
+        tile.mark()
+        self.assertEqual(current(), [False, False, True])
+        tile.cells[0].clicked()
+        spaces[0].activate.assert_called_once()
+        tile.scrolled(tile, SimpleNamespace(direction=Gdk.ScrollDirection.UP))
+        spaces[1].activate.assert_called_once()
+        self.assertFalse(tile.scrolled(tile, SimpleNamespace(direction=Gdk.ScrollDirection.DOWN)))
+        screen.get_workspaces.return_value = spaces[:2]
+        tile.reload()
+        self.assertEqual(len(tile.cells), 2)
 
     def test_every_widget_fits_the_width_budget(self):
         dock = self.dock
