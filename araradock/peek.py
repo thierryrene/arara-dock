@@ -102,9 +102,9 @@ class Peek:
             GLib.source_remove(self.timer)
             self.timer = None
 
-    def keep(self, xids):
-        """Called when the cards change: what no longer has one is not shown."""
-        if self.target is not None and self.target not in xids:
+    def keep(self, xid):
+        """Called when the cards change: only the window of the selected one stays shown."""
+        if self.target != xid:
             self.end()
 
     def end(self):

@@ -547,6 +547,7 @@ def check():
             over(found[0], dock.apps.overview)
             yield from until(lambda: any(type(w).__name__ == 'GtkTooltipWindow' and w.get_mapped()
                                          for w in Gtk.Window.list_toplevels()), 'dica do botão')
+            assert dock.apps.overview.close_hint(remaining[0]) == 'Fechar janela (Delete)'
             fake.button(1)
             yield 800
             assert dock.apps.overview is None

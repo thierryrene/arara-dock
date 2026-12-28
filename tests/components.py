@@ -3657,12 +3657,16 @@ class Components(unittest.TestCase):
             settle(300)
             card = view.cards.get_children()[1]
             self.assertEqual(shut(card).get_accessible().get_name(), 'Fechar janela')
-            self.assertIn('Fechar janela', shut(card).get_tooltip_text())
+            self.assertTrue(shut(card).get_has_tooltip())
+            view.listing.select_row(card)
+            self.assertEqual(view.close_hint(card), 'Fechar janela')  # Another app has the keys.
             self.assertTrue(all(shut(c).get_mapped() for c in view.cards.get_children()))
             with patch.object(apps, 'close_window') as close, \
                     patch.object(apps, 'activate') as activate:
                 shut(card).clicked()
                 close.assert_called_once_with(2)
+                self.assertEqual([view.close_hint(c) for c in view.cards],
+                                 ['Fechar janela', 'Fechar janela (Delete)', 'Fechar janela'])
                 # Enter goes to the button that has the keyboard, not to the selected window.
                 shut(card).grab_focus()
                 for key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
@@ -3745,6 +3749,23 @@ class Components(unittest.TestCase):
         view.point(view.cards, SimpleNamespace(
             x_root=left + x + card.get_allocated_width() * dx,
             y_root=top + y + card.get_allocated_height() * dy))
+
+    def put(self, view, number, dx):
+        """The real pointer over a card."""
+        card = view.cards.get_children()[number]
+        _, left, top = view.get_window().get_origin()
+        x, y = card.translate_coordinates(view, 0, 0)
+        self.dock.get_display().get_default_seat().get_pointer().warp(
+            self.dock.get_screen(), left + x + int(card.get_allocated_width() * dx),
+            top + y + card.get_allocated_height() // 2)
+
+    def agreed(self, view):
+        """The window whose card is really under the pointer, marked, selected and shown."""
+        pointer = self.dock.get_display().get_default_seat().get_pointer()
+        card = view.card_under(*pointer.get_position()[1:])
+        marked = [c for c in view.cards if c.get_state_flags() & Gtk.StateFlags.PRELIGHT]
+        return (card and marked == [card] and card.is_selected() and view.peek.veil
+                and card.action == view.peek.target and card.action)
 
     def assertQuiet(self, view):
         peek = view.peek
@@ -3890,6 +3911,98 @@ class Components(unittest.TestCase):
         self.aim(view, 2)  # The keyboard follows the pointer: Enter opens what is shown.
         self.assertIs(view.get_focus(), view.cards.get_children()[2])
         self.assertIs(view.listing.get_selected_row(), view.cards.get_children()[2])
+
+    def test_delete_closes_one_window_per_press(self):
+        windows = self.watched_windows(4)
+        view, _ = self.peeking(windows, passive=False)
+
+        def press(key=Gdk.KEY_Delete):
+            return view.key(view, SimpleNamespace(keyval=key))
+        view.listing.select_row(view.cards.get_children()[0])
+        press(Gdk.KEY_Right)
+        press(Gdk.KEY_Right)
+        self.until(lambda: view.peek.veil)
+        with patch.object(self.dock.apps, 'close_window') as close:
+            for _ in range(3):  # Held down, the key repeats.
+                self.assertTrue(press())
+            close.assert_called_once_with(3)
+            del windows[2]
+            view.render(view.groups)
+            # The one that took its place, not the first, and shown before the next press.
+            self.assertEqual(view.listing.get_selected_row().action, 4)
+            self.until(lambda: view.peek.veil)
+            self.assertEqual(view.peek.target, 4)
+            self.assertTrue(press())
+            close.assert_called_once_with(3)
+            view.release(view, SimpleNamespace(keyval=Gdk.KEY_Right))
+            press()
+            close.assert_called_once_with(3)
+            view.release(view, SimpleNamespace(keyval=Gdk.KEY_Delete))
+            press()
+            self.assertEqual([call[0] for call in close.call_args_list], [(3,), (4,)])
+        del windows[2]
+        view.render(view.groups)
+        self.assertEqual(view.listing.get_selected_row().action, 2)  # It was the last one.
+
+    def test_delete_that_erases_the_search_closes_nothing(self):
+        view, _ = self.peeking(self.watched_windows(6), passive=False)
+
+        def press():
+            return view.key(view, SimpleNamespace(keyval=Gdk.KEY_Delete))
+        with patch.object(self.dock.apps, 'close_window') as close:
+            view.search.set_text('d')
+            view.search.grab_focus()
+            self.assertFalse(press())  # Left to the entry.
+            view.search.set_text('')
+            self.assertTrue(press())
+            close.assert_not_called()
+            view.release(view, SimpleNamespace(keyval=Gdk.KEY_Delete))
+            press()
+            close.assert_called_once_with(1)
+
+    def test_highlight_ends_with_a_search(self):
+        view, _ = self.peeking(self.watched_windows(6), passive=False)
+        self.aim(view, 3)
+        self.until(lambda: view.peek.veil)
+        view.search.set_text('documento')  # Finds them all, so Enter opens the first one.
+        self.until(lambda: not view.peek.veil)
+        self.assertEqual(view.listing.get_selected_row().action, 1)
+        self.assertQuiet(view)
+
+    def test_highlight_follows_the_cards_under_a_still_pointer(self):
+        windows = self.watched_windows(5)
+        added = windows.pop()
+        view, _ = self.peeking(windows)
+        self.put(view, 2, .3)
+        self.until(lambda: self.agreed(view) == 3)
+        with patch.object(self.dock.apps, 'close_window'):
+            view.close_window(3)
+        settle(400)
+        self.assertQuiet(view)  # It may be asking a question, and the pointer has not moved.
+        del windows[2]
+        view.render(view.groups)
+        self.assertEqual(view.listing.get_selected_row().action, 4)
+        self.until(lambda: self.agreed(view) == 2)  # The panel shrank towards its middle.
+        self.put(view, 1, .8)
+        self.until(lambda: self.agreed(view))
+        windows.append(added)
+        view.render(view.groups)
+        self.until(lambda: self.agreed(view) == 4)
+        view.key(view, SimpleNamespace(keyval=Gdk.KEY_Left))
+        self.assertEqual(view.peek.target, 2)
+        del windows[-1]
+        view.render(view.groups)
+        settle(400)
+        # Chosen with the keyboard, it stays.
+        self.assertEqual((view.peek.target, view.listing.get_selected_row().action), (2, 2))
+
+    def test_highlight_follows_the_cards_the_wheel_moves(self):
+        view, _ = self.peeking(self.watched_windows(24))
+        self.put(view, 0, .5)
+        self.until(lambda: self.agreed(view) == 1)
+        slide = view.scroll.get_vadjustment()
+        slide.set_value(slide.get_upper())
+        self.until(lambda: (self.agreed(view) or 0) > view.columns)
 
     def test_highlight_off(self):
         self.dock.apps.prefs['highlight'] = False
