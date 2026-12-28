@@ -10,8 +10,8 @@ from .entries import place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
-from .folders import dropped_folders
 from .glass import paint_icon, texture
+from .stacks import pin_dropped
 from .themes import indicator, look_of, progress
 from . import launcher
 
@@ -842,8 +842,7 @@ class Apps(Gtk.Box):
             self.get_toplevel().reorder(pins)
             return True
         if widget is self or is_separator(widget.group_key):  # No launcher there to open them.
-            return not self.prefs['locked'] and self.get_toplevel().pin_folders(
-                dropped_folders(uris))
+            return not self.prefs['locked'] and pin_dropped(uris, self.get_toplevel().pin_folders)
         return self.open_with(widget, uris, timestamp)
 
     def open_with(self, btn, uris, timestamp):

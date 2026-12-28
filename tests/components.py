@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from collections import Counter
 from datetime import date, datetime
@@ -25,6 +27,7 @@ from araradock.core import MAX_FOLDERS, Process, Traffic, bit_rate, dock_width, 
 from araradock.widgets import column, line, popup, system_lines
 from araradock.registry import KEYS
 from araradock.settings import monitor_id
+from araradock.folders import dropped_folders, list_folder
 from araradock.history import SECRET
 from araradock.stacks import FolderTile
 from araradock.overview import Overview
@@ -1062,6 +1065,47 @@ class Components(unittest.TestCase):
         self.assertIn('não existe', tile.pop.note.get_text())
         self.assertTrue(tile.pop.open_folder.get_visible())
         tile.pop.destroy()
+
+    def test_a_folder_that_does_not_answer_never_holds_the_dock(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, folders=['/usr'])
+        dock.build()
+        settle()
+        tile, = dock.widgets['stacks'].get_children()
+        gate = threading.Event()
+        self.addCleanup(gate.set)
+
+        def hang(path):  # As a mount whose server is gone.
+            gate.wait(20)
+            return list_folder(path)
+
+        with patch('araradock.stacks.list_folder', hang):
+            start = time.monotonic()
+            tile.clicked()
+            self.assertLess(time.monotonic() - start, 2)
+            panel = tile.pop
+            self.assertEqual(panel.note.get_text(), 'Lendo a pasta…')
+            tile.clicked()  # Given up: the late answer finds nobody.
+            tile.clicked()
+            second = tile.pop
+            gate.set()
+            settle(300)
+        self.assertEqual(panel.listing.get_children(), [])
+        self.assertIn('bin', [row.item.name for row in second.listing.get_children()])
+        self.assertFalse(second.note.get_visible())
+        second.destroy()
+
+        gate.clear()
+        with patch('araradock.stacks.dropped_folders',
+                   lambda uris: gate.wait(20) and dropped_folders(uris)), \
+                patch('araradock.dock.save'):
+            start = time.monotonic()
+            self.assertTrue(dock.apps.receive_uris(dock.apps, 0, ['file:///etc'], 0))
+            self.assertLess(time.monotonic() - start, 2)
+            self.assertEqual(dock.saved['folders'], ['/usr'])
+            gate.set()
+            settle(300)
+        self.assertEqual(dock.saved['folders'], ['/usr', '/etc'])
 
     def test_folders_are_pinned_in_the_preferences(self):
         dock = self.dock
