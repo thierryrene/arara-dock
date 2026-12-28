@@ -109,7 +109,8 @@ window.arara { background: transparent; }
     background-color: alpha(#09172b,.66);
 }
 .arara .panel .cards button.shut:hover { background-color: #c2403b; }
-.arara .accent { color: @arara_mark; }
+/* As specific as the inherited colour of the panel labels, or the dot would stay white. */
+.arara .panel label.accent, .arara .panel label.accent:backdrop { color: @arara_mark; }
 .arara .panel .search {
     border: 1px solid alpha(white,.14); background: alpha(#09172b,.23); color: white;
     box-shadow: inset 0 1px 3px alpha(#071424,.28); border-radius: 7px; padding: 3px 12px;

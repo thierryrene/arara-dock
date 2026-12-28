@@ -20,7 +20,7 @@ from araradock.clocktile import Clock, until_next_minute
 from araradock.showdesktop import ShowDesktop
 from araradock.workspaces import Workspaces
 from araradock.core import Process, Traffic, bit_rate, dock_width, validate
-from araradock.widgets import system_lines
+from araradock.widgets import column, line, popup, system_lines
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
@@ -1611,6 +1611,14 @@ class Components(unittest.TestCase):
         look = self.dock.prefs['look']
         self.assertEqual((accent('arara_bar'), accent()), (indicator(look), highlights(look)[0]))
         self.assertNotEqual(accent('arara_bar'), accent())
+        box, dot = column(), line('●', 'accent')  # What marks the active window in the panels.
+        box.add(dot)
+        panel = popup(self.dock.shelf, box)
+        self.addCleanup(panel.destroy)
+        settle()
+        colour = dot.get_style_context().get_color(dot.get_state_flags())
+        self.assertEqual(tuple(round(n * 255) for n in (colour.red, colour.green, colour.blue)),
+                         accent('arara_mark'))
 
     def test_every_tile_shows_on_every_theme(self):
         """The real bar over the worst backdrop, for the tiles that bring no colour of their own."""
