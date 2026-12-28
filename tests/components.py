@@ -3655,6 +3655,8 @@ class Components(unittest.TestCase):
             settle(300)
             card = view.cards.get_children()[1]
             self.assertEqual(shut(card).get_accessible().get_name(), 'Fechar janela')
+            self.assertIn('Fechar janela', shut(card).get_tooltip_text())
+            self.assertTrue(all(shut(c).get_mapped() for c in view.cards.get_children()))
             with patch.object(apps, 'close_window') as close, \
                     patch.object(apps, 'activate') as activate:
                 shut(card).clicked()

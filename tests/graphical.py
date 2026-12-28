@@ -489,7 +489,8 @@ def check():
                 widget = found.pop(0)
                 found += widget.get_children() if isinstance(widget, Gtk.Container) else []
             over(found[0], dock.apps.overview)
-            yield 200
+            yield from until(lambda: any(type(w).__name__ == 'GtkTooltipWindow' and w.get_mapped()
+                                         for w in Gtk.Window.list_toplevels()), 'dica do botão')
             fake.button(1)
             yield 800
             assert dock.apps.overview is None

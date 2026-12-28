@@ -36,10 +36,12 @@ class Card(Gtk.FlowBoxChild):
         self.area.connect('draw', self.paint)
         picture = Gtk.Overlay()
         picture.add(self.area)
-        shut = styled(Gtk.Button(tooltip_text='Fechar janela'), 'action', 'shut')
+        shut = styled(Gtk.Button(tooltip_text='Fechar janela (Delete)'), 'action', 'shut')
         shut.add(glyph(cross, 14))
         shut.get_accessible().set_name('Fechar janela')
         shut.connect('clicked', lambda _: close(self.action))
+        # Reported by the overlay instead, GTK looks up the picture and finds no tooltip there.
+        shut.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
         shut.set_halign(Gtk.Align.END)
         shut.set_valign(Gtk.Align.START)
         picture.add_overlay(shut)
@@ -378,6 +380,12 @@ class Overview(Panel):
                 if grid and not self.search.is_focus():
                     items[j].grab_focus()
                 self.scroll_to_selected()
+            return True
+        if event.keyval in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete) and grid and not (
+                self.search.is_focus() and self.search.get_text()):
+            item = self.listing.get_selected_row()
+            if item:
+                self.close_window(item.action)
             return True
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             if isinstance(self.get_focus(), Gtk.Button):  # The close button of a card.
