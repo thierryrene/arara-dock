@@ -4,6 +4,8 @@ from .glass import miniature
 from .core import save, validate, resolve, search, THEMES, PROFILE, CORNERS
 from .pins import is_separator, new_separator
 from .integrate import LOGIN, shortcut
+from .registry import WIDGETS
+from .orderlist import OrderList
 
 
 def selector(options, value):
@@ -124,20 +126,23 @@ class Settings(Gtk.Window):
                     'Prévias são lidas localmente, só com o painel aberto.', 'minor')
         grid.attach(note, 0, len(grid.get_children()) // 2, 2, 1)
         grid = page('widgets', 'Widgets')
-        row('media', 'Mídia em reprodução')
-        row('remote', 'Carregar capas HTTPS do Spotify', tip='Acessa apenas i.scdn.co e i.spotifycdn.com')
-        row('lyrics', 'Mostrar letra da música (LRCLIB)',
-            tip='Envia título, artista, álbum e duração para lrclib.net com o painel do player aberto')
-        row('metrics', 'CPU e memória em tempo real')
-        row('alerts', 'Alertas de uso elevado')
-        row('network', 'Rede: velocidade e consumo',
-            tip='Totais por dia, guardados só neste computador')
-        row('netunit', 'Rede: unidades', {'bytes': 'Bytes (MiB)', 'bits': 'Bits (mb)'},
-            tip='Bits em base 1000, como nos monitores da barra superior: divida por 8 para bytes')
-        row('netscope', 'Rede: interfaces contadas',
-            {'physical': 'Somente físicas', 'all': 'Todas (inclui Docker)'},
-            tip='Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
-                'e o tráfego entre contêineres passa a contar')
+        for spec in WIDGETS:
+            row(spec.key, spec.title, tip=spec.tip)
+            if spec.key == 'media':
+                row('remote', 'Carregar capas HTTPS do Spotify',
+                    tip='Acessa apenas i.scdn.co e i.spotifycdn.com')
+                row('lyrics', 'Mostrar letra da música (LRCLIB)',
+                    tip='Envia título, artista, álbum e duração para lrclib.net com o painel do player aberto')
+            elif spec.key == 'metrics':
+                row('alerts', 'Alertas de uso elevado')
+            elif spec.key == 'network':
+                row('netunit', 'Rede: unidades', {'bytes': 'Bytes (MiB)', 'bits': 'Bits (mb)'},
+                    tip='Bits em base 1000, como nos monitores da barra superior: divida por 8 para bytes')
+                row('netscope', 'Rede: interfaces contadas',
+                    {'physical': 'Somente físicas', 'all': 'Todas (inclui Docker)'},
+                    tip='Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
+                        'e o tráfego entre contêineres passa a contar')
+        widgets_page = grid.get_parent()
         grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
                          'As capas externas ficam só em memória. A rede do provedor\n'
                          'recebe seu IP e o identificador da imagem solicitada.\n'
@@ -146,6 +151,11 @@ class Settings(Gtk.Window):
                          'Todas as interfaces: inclui as virtuais, como as do Docker,\n'
                          'e o tráfego entre contêineres passa a contar.', 'minor'),
                     0, len(grid.get_children()) // 2, 2, 1)
+        self.order_list = OrderList(saved['widget_order'],
+                                    lambda key: self.fields[key].get_active(), self.update_dirty)
+        widgets_page.pack_start(self.order_list, False, False, 0)
+        for spec in WIDGETS:
+            self.fields[spec.key].connect('notify::active', self.order_list.refresh)
         for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
                                ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
@@ -200,6 +210,7 @@ class Settings(Gtk.Window):
 
     def update_dirty(self, *_):
         changed = (self.pins != self.dock.saved['pins'] or
+                   self.order_list.order != self.dock.saved['widget_order'] or
                    bool(self.pending_monitors) or
                    any(self.read(k) != v for k, v in self.initial.items()))
         self.reset.set_sensitive(changed)
@@ -215,6 +226,7 @@ class Settings(Gtk.Window):
                 field.set_active(value)
             else:
                 field.set_active_id(str(value))
+        self.order_list.reset(self.dock.saved['widget_order'])
         self.pins = self.dock.saved['pins'].copy()
         self.search.set_text('')
         self.pinned_rows()
@@ -342,7 +354,7 @@ class Settings(Gtk.Window):
         profiles = dict(self.profiles)
         if device:
             profiles[device] = values
-        new.update(pins=self.pins, profiles=profiles)
+        new.update(pins=self.pins, profiles=profiles, widget_order=self.order_list.order)
         try:
             new = validate(new)
             save(self.dock.path, new)

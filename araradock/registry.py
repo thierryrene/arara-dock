@@ -1,0 +1,86 @@
+"""The bar widgets, each declared once for the dock and for the preferences.
+
+Internal only: nothing is discovered or loaded from outside the package. The factories import
+what they build when called, so core can read the declarations without GTK.
+"""
+import sys
+from collections import namedtuple
+from pathlib import Path
+
+# key is also the preference that turns the widget on; widgets of one group share separators.
+Spec = namedtuple('Spec', 'key title default factory tip group', defaults=(None, 'tiles'))
+
+
+def media(dock):
+    from .widgets import GLib, Music
+    try:
+        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'])
+    except GLib.Error:
+        print('MPRIS indisponível nesta sessão.', file=sys.stderr)
+
+
+def metrics(dock):
+    from .widgets import Metrics
+    return Metrics(dock.usage_history, dock.alerts if dock.prefs['alerts'] else (),
+                   dock.prefs['netunit'] == 'bits')
+
+
+def network(dock):
+    from .widgets import GLib, Network
+    from .core import Traffic
+    dock.traffic = dock.traffic or Traffic(
+        Path(GLib.get_user_data_dir()) / 'arara-dock' / 'traffic.json')
+    dock.traffic.count(dock.prefs['netscope'] == 'all')
+    return Network(dock.traffic, dock.prefs['netunit'] == 'bits')
+
+
+def clock(dock):
+    from .clocktile import Clock
+    return Clock()
+
+
+def battery(dock):
+    from .batterytile import Battery
+    return Battery()
+
+
+def workspaces(dock):
+    from .workspaces import Workspaces
+    return Workspaces()
+
+
+def desktop(dock):
+    from .showdesktop import ShowDesktop
+    return ShowDesktop()
+
+
+def trash(dock):
+    from .trashtile import TrashTile
+    return TrashTile(dock.error)
+
+
+# In the default order on the bar.
+WIDGETS = (
+    Spec('media', 'Mídia em reprodução', True, media, group='media'),
+    Spec('metrics', 'CPU e memória em tempo real', True, metrics),
+    Spec('network', 'Rede: velocidade e consumo', True, network,
+         'Totais por dia, guardados só neste computador'),
+    Spec('clock', 'Relógio', False, clock),
+    Spec('battery', 'Bateria', False, battery, 'Fica oculta em computadores sem bateria'),
+    Spec('workspaces', 'Espaços de trabalho', False, workspaces),
+    Spec('desktop', 'Mostrar a área de trabalho', False, desktop),
+    Spec('trash', 'Lixeira', True, trash, 'Arraste arquivos até ela para movê-los para a lixeira'),
+)
+BY_KEY = {spec.key: spec for spec in WIDGETS}
+KEYS = tuple(BY_KEY)
+SWITCHES = {spec.key: spec.default for spec in WIDGETS}
+
+
+def arrange(saved):
+    """Every known widget once: the saved order, with missing ones near their default place."""
+    order = list(dict.fromkeys(key for key in saved if key in BY_KEY))
+    for index, key in enumerate(KEYS):
+        if key not in order:
+            before = [other for other in KEYS[:index] if other in order]
+            order.insert(order.index(before[-1]) + 1 if before else 0, key)
+    return order

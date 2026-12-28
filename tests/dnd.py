@@ -1,5 +1,6 @@
 """Real drags with XTEST on the nested server: GTK's drag protocol, not direct handler calls."""
 from pathlib import Path
+from unittest.mock import patch
 
 from gi.repository import Gio
 
@@ -55,10 +56,9 @@ def check(dock, fake):
     source.drag_source_set(Gdk.ModifierType.BUTTON1_MASK,
                            [Gtk.TargetEntry.new('text/uri-list', 0, 1)],
                            Gdk.DragAction.MOVE | Gdk.DragAction.COPY)
-    deleted = []
+    deleted, offered = [], [Path(new.get_filename()).as_uri()]
     source.connect('drag-data-delete', lambda *_: deleted.append(True))
-    source.connect('drag-data-get', lambda w, c, selection, *_: selection.set_uris(
-        [Path(new.get_filename()).as_uri()]))
+    source.connect('drag-data-get', lambda w, c, selection, *_: selection.set_uris(offered))
     window.move(200, 350)
     window.show_all()
     yield 700
@@ -67,5 +67,31 @@ def check(dock, fake):
     yield from drag(fake, centre(source), (x - target.get_allocated_width() // 4, y))
     assert dock.prefs['pins'][0] == new.get_id(), (new.get_id(), dock.prefs['pins'])
     assert not deleted
+
+    # Launchers and the Trash tile both take files: each drop must reach the one under it.
+    offered[0] = Path(__file__).resolve().as_uri()
+    pins, tile = dock.prefs['pins'].copy(), dock.widgets['trash']
+    launcher = dock.apps.launchers()[0]
+    # The source lives in this process, which the tile would take for one of our launchers.
+    with patch.object(dock.apps, 'open_with', return_value=True) as opened, \
+            patch.object(tile.trash, 'add', return_value=[]) as trashed, \
+            patch('araradock.trashtile.Gtk.drag_get_source_widget', return_value=None):
+        yield from drag(fake, centre(source), centre(tile))
+        # The data arrives asynchronously and the trash works off the interface thread.
+        for _ in range(30):
+            if trashed.called:
+                break
+            yield 100
+        trashed.assert_called_once_with(offered)
+        opened.assert_not_called()
+        yield from drag(fake, centre(source), centre(launcher))
+        for _ in range(30):
+            if opened.called:
+                break
+            yield 100
+        assert opened.call_args[0][:2] == (launcher, offered), opened.call_args
+        trashed.assert_called_once_with(offered)
+    assert dock.prefs['pins'] == pins and not deleted
     window.destroy()
     print('Arraste real: reordenar e fixar um aplicativo vindo de outra janela', flush=True)
+    print('Arraste real: arquivo na lixeira e no lançador, cada um no seu alvo', flush=True)
