@@ -211,7 +211,7 @@ class Apps(Gtk.Box):
 
     def mark_urgency(self):
         fresh, published = False, set()
-        # Tiles hold only the windows of the current workspace when that filter is on.
+        # Tiles hold only the windows the workspace and monitor filters let through.
         for button in self.launchers():
             urgent, new = self.attention.check(button.xids)
             # The window manager and LauncherEntry are independent sources: either one marks.

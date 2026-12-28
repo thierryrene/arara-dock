@@ -249,11 +249,20 @@ class Dock(Gtk.ApplicationWindow):
 
     def signal_attention(self):
         """Show a hidden dock for a moment, unless it hides for a full screen window."""
-        active = self.apps.screen.get_active_window()
-        if not self.hidden or (self.prefs['fullscreen'] and active and active.is_fullscreen()):
+        if not self.hidden or self.under_full_screen():
             return
         self.reveal()
         self.grace = time.monotonic() + ATTENTION_SECONDS
+
+    def under_full_screen(self):
+        """A film on another monitor must not keep this dock from announcing a request."""
+        def covers(window):
+            return window.is_fullscreen() and self.covered_by(window)
+
+        if self.prefs['hide'] == 'dodge':  # Dodges any of them, focused or not.
+            return self.any_window_over_dock(covers)
+        active = self.apps.screen.get_active_window()
+        return bool(self.prefs['fullscreen'] and active and covers(active))
 
     def visibility(self):
         mode = self.prefs['hide']
