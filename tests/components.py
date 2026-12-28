@@ -3695,13 +3695,6 @@ class Components(unittest.TestCase):
             settle(1200)
             self.assertEqual(camera.call_count, 4)
 
-    def until(self, condition, limit=5000):
-        for _ in range(limit // 20):
-            if condition():
-                return
-            settle(20)
-        self.fail('Tempo esgotado')
-
     def watched_windows(self, count, **states):
         """Windows that can be watched for changes, as the ones of Wnck are."""
         owner = Mock()
@@ -4054,6 +4047,26 @@ class Components(unittest.TestCase):
                 self.frame(.7)
                 self.assertGreater(tile.rise, 5)
                 bouncer.clear()
+
+    def test_highlight_and_bounce_preferences(self):
+        self.dock.settings()
+        panel = self.dock.panel
+        fields = panel.fields
+        for source, target, other in (('previews', 'highlight', 'bounce'),
+                                      ('animations', 'bounce', 'highlight')):
+            self.assertTrue(fields[target].get_sensitive() and fields[target].get_active())
+            fields[source].set_active(False)
+            self.assertFalse(fields[target].get_sensitive())
+            self.assertTrue(fields[other].get_sensitive())
+            self.assertTrue(panel.read(target))  # Kept for when it is available again.
+            fields[source].set_active(True)
+        fields['highlight'].set_active(False)
+        fields['bounce'].set_active(False)
+        self.assertEqual((panel.read('highlight'), panel.read('bounce')), (False, False))
+        self.assertTrue(panel.apply_btn.get_sensitive())
+        panel.discard()
+        self.assertTrue(panel.read('highlight') and panel.read('bounce'))
+        panel.destroy()
 
     def test_highlight_off(self):
         self.dock.apps.prefs['highlight'] = False
