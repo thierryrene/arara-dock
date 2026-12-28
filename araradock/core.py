@@ -749,7 +749,8 @@ def recover(data):
                      for name, values in value.items() if isinstance(values, dict)}
             value = {name: values for name, values in value.items() if values}
         elif key == 'pins' and isinstance(value, list):
-            value = list(filter(is_pin, value))
+            # A list with nothing usable is damage, not a wish for an empty dock.
+            value = list(filter(is_pin, value)) or (None if value else [])
         try:
             validate({key: value})
         except ValueError:

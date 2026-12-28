@@ -519,6 +519,11 @@ class Recovery(unittest.TestCase):
         raw = b'{"pins":' + b'[' * 5000 + b']' * 5000 + b'}'
         self.assertEqual(self.read(raw), (DEFAULTS, True))
 
+    def test_a_pin_list_with_nothing_usable_is_damage(self):
+        prefs, warned = self.read(b'{"pins": [3, "../b.desktop", []]}')
+        self.assertEqual((prefs['pins'], warned), (None, True))
+        self.assertEqual(self.read(b'{"pins": []}'), (dict(DEFAULTS, pins=[]), False))
+
     def test_only_the_bad_parts_are_lost(self):
         prefs, warned = self.read(b'{"theme": "aurora", "size": 52, "zoom": 130.0, "monitor": 999,'
                                   b' "pins": ["a.desktop", 3, "../b.desktop"],'
