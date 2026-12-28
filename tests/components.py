@@ -1828,8 +1828,9 @@ class Components(unittest.TestCase):
 
         def bar():
             names = {widget: key for key, widget in dock.widgets.items()}
-            return [names.get(child, '|') for child in dock.shelf.get_children()[1:-1]
-                    if child.get_visible()]
+            _, strip, *rest = dock.shelf.get_children()
+            return [names.get(child, '|') for child in dock.tray.get_children() + rest[:-1]
+                    if child.get_visible() and (strip.get_visible() or child in rest)]
 
         dock.music.registry.players = {'demo': self.fake_player()}
         dock.music.refresh()
@@ -2084,7 +2085,7 @@ class Components(unittest.TestCase):
                                      dock.metrics.get_allocated_height())
                     for label in network.compact + network.period_totals:
                         self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
-        # Optional tiles included, with separators and a long list of pins: only the list shrinks.
+        # Optional tiles included, with separators and a long list of pins: the list shrinks.
         self.switch(True)
         dock.saved = dict(dock.saved, size=52, netunit='bits',  # The wider style.
                           pins=self.icons + ['separator_1', 'separator_2'])
@@ -2097,6 +2098,65 @@ class Components(unittest.TestCase):
         budget = dock_width(dock.workarea().width)
         self.assertLessEqual(dock.shelf.get_preferred_width()[0], budget)
         self.assertLessEqual(dock.shelf.get_preferred_width()[1], budget)
+
+    def test_everything_at_once_stays_on_a_narrow_screen(self):
+        dock = self.dock
+        screen = Mock()
+        screen.get_workspaces.return_value = [
+            Mock(**{'get_name.return_value': str(n), 'get_number.return_value': n})
+            for n in range(12)]
+        screen.get_active_workspace.return_value = screen.get_workspaces()[0]
+        real = dock.workarea()
+
+        def workarea():
+            area = Gdk.Rectangle()
+            area.x, area.y, area.height, area.width = 0, real.y, real.height, width
+            return area
+
+        def right(widget):
+            return widget.translate_coordinates(dock.shelf, 0, 0)[0] + widget.get_allocated_width()
+
+        with patch('araradock.workspaces.Workspaces', lambda: Workspaces(screen)), \
+                patch.object(dock, 'workarea', workarea):
+            for width in (1366, 1280, 1080):
+                for size, unit in ((42, 'bytes'), (52, 'bits')):
+                    with self.subTest(width=width, size=size):
+                        self.switch(True, size=size, netunit=unit)
+                        dock.music.registry.players = {'demo': self.fake_player()}
+                        dock.music.refresh()
+                        settle(200)
+                        capture(dock, 'crowded-%d-%d' % (width, size))
+                        self.assertLessEqual(dock.bounds[2], dock_width(width))
+                        self.assertGreaterEqual(dock.bounds[0], 0)
+                        launchers, strip, _, config = dock.shelf.get_children()
+                        self.assertLessEqual(right(config), dock.shelf.get_allocated_width())
+                        self.assertGreaterEqual(launchers.get_allocated_width(), dock.apps.room(3))
+                        # What does not fit is reached with the wheel, the trash at the end.
+                        place, trash = strip.get_hadjustment(), dock.widgets['trash']
+                        self.assertGreater(place.get_upper(), place.get_page_size())
+                        for _ in range(40):
+                            self.assertTrue(strip.turn(strip, SimpleNamespace(
+                                direction=Gdk.ScrollDirection.DOWN)))
+                        settle(50)
+                        self.assertLessEqual(right(trash), right(strip))
+            width = 1600
+            dock.saved = dict(self.prefs)
+            dock.build()
+            settle()
+            strip = dock.shelf.get_children()[1]
+            self.assertFalse(strip.turn(strip, SimpleNamespace(
+                direction=Gdk.ScrollDirection.DOWN)))  # Everything is in sight already.
+            self.assertEqual(strip.get_allocated_width(), dock.tray.get_preferred_width()[1])
+            dock.saved = dict(self.prefs, **{key: False for key in KEYS})
+            dock.build()
+            self.assertFalse(dock.shelf.get_children()[1].get_visible())  # Nor a gap.
+
+    def test_closing_the_dock_releases_the_widgets(self):
+        dock, gone = self.dock, set()
+        for key, widget in dock.widgets.items():
+            widget.connect('destroy', lambda _, k=key: gone.add(k))
+        dock.destroy()
+        self.assertEqual(gone, set(dock.widgets))
 
     def test_tracks_and_values_do_not_resize_the_shelf(self):
         dock = self.dock

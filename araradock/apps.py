@@ -435,14 +435,24 @@ class Apps(Gtk.Box):
         elif redraw:
             btn.image.queue_draw()
 
+    def largest(self):
+        """Size of an icon under the lens."""
+        size = self.prefs['size']
+        return round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
+
+    def room(self, count):
+        """Width of that many launchers side by side."""
+        return count * (max(self.prefs['size']+8, self.largest()) + self.get_spacing()) \
+            - self.get_spacing()
+
     def tile(self, app, windows, info=None):
         btn = styled(Gtk.Button(), 'launcher')
         size = self.prefs['size']
         btn.desktop_id = app.get_id() if app else None
         btn.icon_size = btn.rest = size
-        btn.limit = round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
+        btn.limit = self.largest()
         btn.image = Gtk.DrawingArea()
-        btn.image.set_size_request(max(size+8, btn.limit), max(size+14, btn.limit+8))
+        btn.image.set_size_request(self.room(1), max(size+14, btn.limit+8))
         look = look_of(self.prefs)
         btn.image.connect('draw', paint_icon, btn, indicator(look), self.prefs['edge'],
                           progress(look))

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 import cairo
 from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel
-from .bar import populate
+from .bar import Strip, populate
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
 from .appearance import Appearance, dress
@@ -18,6 +18,7 @@ from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, 
     strut_values
 
 GAP = 10  # between the bar and the edge of the work area
+FEWEST = 3  # launchers in sight however many widgets there are
 CLEARANCE = 6  # kept free between the bar and maximised windows, so they never touch it
 ATTENTION_SECONDS = 3  # how long a window asking for attention brings a hidden dock back
 MAX_MESSAGE = 600  # characters of an error; its button must stay on the screen
@@ -28,7 +29,7 @@ def rect_tuple(rect):
 
 
 class Shelf(Gtk.Box):
-    """Constrain the whole bar; only its launcher scroller can shrink."""
+    """Constrain the whole bar: the launchers shrink first, and then the widgets."""
     def __init__(self, available):
         super().__init__(spacing=6)
         self.available = available
@@ -36,6 +37,18 @@ class Shelf(Gtk.Box):
     def do_get_preferred_width(self):
         minimum, natural = Gtk.Box.do_get_preferred_width(self)
         return minimum, max(minimum, min(natural, dock_width(self.available)))
+
+    def share(self, launchers, tray, kept):
+        """Widgets keep their whole width unless the launchers are then left with less than kept.
+
+        The button of the preferences is in neither, so it is always on the screen.
+        """
+        launchers.keep(kept)
+        tray.keep(0)
+        fixed = Gtk.Box.do_get_preferred_width(self)[0] - launchers.get_preferred_width()[0]
+        if not tray.get_visible():  # No widget yet: a player may still come.
+            fixed += self.get_spacing()
+        tray.keep(dock_width(self.available) - fixed - kept)
 
 
 class Dock(Gtk.ApplicationWindow):
@@ -168,6 +181,7 @@ class Dock(Gtk.ApplicationWindow):
         self.get_screen().disconnect(self.monitor_change)
         if self.panel:
             self.panel.destroy()
+        self.tray.destroy()  # As in build().
 
     def error(self, message):
         # What other programs and file names put in it need not be short or even valid text.
@@ -449,6 +463,7 @@ class Dock(Gtk.ApplicationWindow):
             # Seen with GTK 3.24: the scrolled window lets go of the list without destroying it,
             # and a list left alive keeps answering every window and icon signal.
             self.apps.destroy()
+            self.tray.destroy()
             self.get_child().destroy()
         self.prefs, self.built = self.layout()
         shelf = dress(styled(Shelf(self.workarea().width), 'shelf'), self.prefs['look'])
@@ -467,16 +482,16 @@ class Dock(Gtk.ApplicationWindow):
             self.entries.close()
             self.entries = None
         self.apps = Apps(self.prefs, self.error, self.entries, self.on_this_monitor)
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        scroll.set_propagate_natural_width(True)
-        scroll.set_overlay_scrolling(True)
-        scroll.add(self.apps)
-        shelf.add(scroll)
+        launchers = Strip(self.apps)
+        shelf.add(launchers)
+        self.tray = Gtk.Box(spacing=shelf.get_spacing())
+        strip = Strip(self.tray)
+        strip.connect('scroll-event', strip.turn)
+        shelf.add(strip)
         # Set before the widgets are built, and even with all of them off: the panels read it.
         every = self.prefs['netscope'] == 'all'
         self.usage_history.every = every
-        self.widgets = populate(self, shelf)
+        self.widgets = populate(self, self.tray, strip)
         self.music, self.metrics, self.network = map(self.widgets.get,
                                                      ('media', 'metrics', 'network'))
         if not self.prefs['network']:
@@ -494,6 +509,8 @@ class Dock(Gtk.ApplicationWindow):
         shelf.add(config)
         self.hidden = False
         self.grace = time.monotonic() + 1
+        shelf.show_all()
+        shelf.share(launchers, strip, self.apps.room(FEWEST))
         self.show_all()
         self.watch_visibility()
         self.place(self, self.get_allocation())
