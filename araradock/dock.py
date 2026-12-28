@@ -8,6 +8,7 @@ from .widgets import Gtk, Gdk, GLib, Music, Metrics, Network, styled, Panel
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
 from .apps import Apps, Wnck, initial_pins
+from .entries import LauncherEntries
 from .settings import Settings, monitor_id
 from .core import Monitor, Traffic, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
     strut_values
@@ -42,6 +43,7 @@ class Dock(Gtk.ApplicationWindow):
             self.saved['pins'] = initial_pins()
         self.usage_history, self.alerts = Monitor(), (Alert(95), Alert(90))
         self.traffic = None  # Created only while the network tile is enabled.
+        self.entries = None  # The LauncherEntry subscription, while badges are enabled.
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -122,6 +124,8 @@ class Dock(Gtk.ApplicationWindow):
         if self.get_realized():
             self.release_strut()
         self.strut.close()
+        if self.entries:
+            self.entries.close()
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
         self.get_screen().disconnect(self.monitor_change)
@@ -349,7 +353,12 @@ class Dock(Gtk.ApplicationWindow):
             getattr(shelf, 'set_margin_' + side)(self.margin)
         self.bounds = None
         self.add(shelf)
-        self.apps = Apps(self.prefs, self.error)
+        if self.prefs['badges']:
+            self.entries = self.entries or LauncherEntries()
+        elif self.entries:
+            self.entries.close()
+            self.entries = None
+        self.apps = Apps(self.prefs, self.error, self.entries)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
         scroll.set_propagate_natural_width(True)

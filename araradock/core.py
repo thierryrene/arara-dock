@@ -724,7 +724,7 @@ DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, ne
                 netunit='bytes', netscope='physical', media=True, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
-                previews=True)
+                badges=True, previews=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
 # Body, lower rim and reflected light, RGB.

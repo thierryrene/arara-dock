@@ -147,6 +147,51 @@ def emblem(cr, source, x, y, size):
     cr.restore()
 
 
+def progress_bar(cr, x, y, size, fraction):
+    """Across the foot of the icon. Its own dark track keeps it legible on any theme or art."""
+    width, height = size * .84, max(5, size * .12)
+    left, top = x + (size-width)/2, y + size - height
+    cr.save()
+    rounded(cr, left, top, width, height, height/2)
+    cr.set_source_rgba(.03, .07, .14, .86)
+    cr.fill_preserve()
+    cr.set_line_width(1)
+    cr.set_source_rgba(1, 1, 1, .8)
+    cr.stroke()
+    if fraction > 0:
+        inner = height - 2
+        rounded(cr, left+1, top+1, max(inner, (width-2)*fraction), inner, inner/2)
+        cr.set_source_rgb(.35, .9, .8)
+        cr.fill()
+    cr.restore()
+
+
+def count_badge(cr, limit, x, y, size, text):
+    """A pill on the upper right corner, kept inside the tile at rest and under the lens."""
+    height = max(12, size * .38)
+    cr.save()
+    cr.select_font_face('Ubuntu', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    cr.set_font_size(height * .7)
+    ink = cr.text_extents(text)
+    width = max(height, ink.x_advance + height*.5)
+    left = min(limit - width - 1, x + size + 3 - width)
+    top = max(1, y - 3)
+    rounded(cr, left-1, top-.2, width+2, height+2, height/2+1)  # soft drop on light themes
+    cr.set_source_rgba(.03, .07, .14, .35)
+    cr.fill()
+    rounded(cr, left, top, width, height, height/2)
+    cr.set_source(gradient(0, top+height, [(0, (232, 62, 84), 1), (1, (196, 28, 58), 1)]))
+    cr.fill_preserve()
+    cr.set_line_width(1.2)
+    cr.set_source_rgba(1, 1, 1, .95)
+    cr.stroke()
+    cr.move_to(left + (width-ink.width)/2 - ink.x_bearing,
+               top + (height-ink.height)/2 - ink.y_bearing)
+    cr.set_source_rgb(1, 1, 1)
+    cr.show_text(text)
+    cr.restore()
+
+
 def paint_icon(area, cr, btn, light, edge):
     w, h = area.get_allocated_width(), area.get_allocated_height()
     size = min(btn.icon_size, w, h-8)
@@ -169,6 +214,12 @@ def paint_icon(area, cr, btn, light, edge):
         cr.set_source(g)
         cr.paint()
     emblem(cr, source, x, y, size)
+    mark = getattr(btn, 'mark', None)
+    if mark:
+        if mark.progress is not None:
+            progress_bar(cr, x, y, size, mark.progress / 100)
+        if mark.count:
+            count_badge(cr, w, x, y, size, mark.count)
     if btn.xids:
         active = btn.get_style_context().has_class('focused')
         if active:

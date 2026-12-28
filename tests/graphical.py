@@ -141,6 +141,25 @@ def check():
     assert music.player.status == 'Paused'
     change('Playing')
     yield 600
+    tile = dock.apps.get_children()[0]
+    publisher = Gio.DBusConnection.new_for_address_sync(
+        os.environ['DBUS_SESSION_BUS_ADDRESS'],
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+        | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+    publisher.emit_signal(None, '/com/canonical/unity/launcherentry/1',
+                          'com.canonical.Unity.LauncherEntry', 'Update',
+                          GLib.Variant('(sa{sv})', ('application://' + tile.desktop_id, {
+                              'count': GLib.Variant('x', 3),
+                              'count-visible': GLib.Variant('b', True),
+                              'progress': GLib.Variant('d', .6),
+                              'progress-visible': GLib.Variant('b', True)})))
+    yield 400
+    assert tile.mark == ('3', 60, False), tile.mark
+    capture(dock, 'badges')
+    publisher.close_sync(None)  # The publisher leaves the bus: nothing of it stays.
+    yield 400
+    assert tile.mark is None and not dock.entries.watches, tile.mark
+    print('LauncherEntry: contador e progresso publicados e esquecidos', flush=True)
     capture(dock, 'dock')
     glass_preview(dock)
     music.anchor.clicked()

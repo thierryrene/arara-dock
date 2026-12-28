@@ -250,6 +250,62 @@ class Components(unittest.TestCase):
             self.assertEqual(pixel(27, dash)[3], 255)
             self.assertEqual(pixel(27, empty)[3], 0)
 
+    def test_launcher_badges_and_progress(self):
+        dock = self.dock
+        tile = dock.apps.get_children()[0]
+        uri = 'application://' + tile.desktop_id
+
+        def pixels(widget):
+            width, height = widget.get_allocated_width(), widget.get_allocated_height()
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+            widget.draw(cairo.Context(canvas))
+            canvas.flush()
+            data = bytes(canvas.get_data())
+            found = [tuple(data[i:i+3][::-1]) for i in range(0, len(data), 4) if data[i+3] > 250]
+            red = sum(r > 180 and g < 80 and b < 100 for r, g, b in found)
+            teal = sum(abs(r-89) < 8 and abs(g-229) < 8 and abs(b-204) < 8 for r, g, b in found)
+            return red, teal
+
+        for theme in ('noite', 'neve'):
+            for size in (42, 52):
+                with self.subTest(theme=theme, size=size):
+                    dock.saved = dict(self.prefs, theme=theme, size=size)
+                    dock.build()
+                    settle(250)
+                    tile = dock.apps.get_children()[0]
+                    plain = pixels(tile.image)
+                    dock.entries.update(':1.99', uri, {'count': 12, 'count-visible': True,
+                                                       'progress': .75, 'progress-visible': True})
+                    settle(250)
+                    self.assertEqual(tile.mark, ('12', 75, False))
+                    self.assertEqual(tile.get_accessible().get_description(),
+                                     'Contador: 12, Progresso: 75%')
+                    red, teal = pixels(tile.image)
+                    self.assertGreater(red, plain[0] + 60)
+                    self.assertGreater(teal, plain[1] + 40)
+                    dock.apps.enter(tile, SimpleNamespace(detail=Gdk.NotifyType.ANCESTOR))
+                    settle(250)
+                    self.assertGreater(pixels(tile.image)[0], red)  # The badge grows with the lens.
+                    dock.apps.zoom(None)
+                    dock.entries.forget(':1.99')
+                    settle(250)
+                    self.assertIsNone(tile.mark)
+                    self.assertEqual(dock.apps.get_children()[1].mark, None)
+
+        # The state survives a rebuild of the list; turning the preference off drops it all.
+        dock.entries.update(':1.99', uri, {'urgent': True})
+        dock.build()
+        self.assertTrue(dock.apps.get_children()[0].mark.urgent)
+        entries = dock.entries
+        dock.saved = dict(self.prefs, badges=False)
+        dock.build()
+        self.assertIsNone(dock.entries)
+        self.assertEqual((entries.subscription, entries.listener), (None, None))
+        self.assertIsNone(dock.apps.get_children()[0].mark)
+        dock.settings()
+        self.assertFalse(dock.panel.fields['badges'].get_active())
+        dock.panel.destroy()
+
     def test_profile_is_applied_and_never_becomes_the_default(self):
         dock = self.dock
         _, key = monitor_id(dock.get_display(), -1)
