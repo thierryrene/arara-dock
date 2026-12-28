@@ -1,8 +1,8 @@
 """LauncherEntry state, redraw rate and matching. No display and no bus."""
 import unittest
 from araradock.core import Entry, Matcher, validate
-from araradock.entries import (INTERVAL, MAX_APPS, Mark, Model, Throttle, app_id, mark,
-                               place)
+from araradock.entries import (INTERVAL, MAX_APPS, MAX_PER_SENDER, Mark, Model, Throttle,
+                               app_id, mark, place)
 
 MAIL = 'application://mail.desktop'
 
@@ -56,10 +56,32 @@ class Values(unittest.TestCase):
     def test_tracked_applications_are_bounded(self):
         model = Model()
         for n in range(MAX_APPS + 5):
-            model.update(':1.1', 'application://app%d.desktop' % n, {'urgent': True})
+            model.update(':1.%d' % n, 'application://app%d.desktop' % n, {'urgent': True})
         self.assertEqual(len(model.states), MAX_APPS)
-        self.assertEqual(model.update(':1.1', 'application://app0.desktop', {'urgent': False}),
+        self.assertEqual(model.update(':1.0', 'application://app0.desktop', {'urgent': False}),
                          'app0.desktop')
+
+    def test_one_sender_cannot_keep_the_others_out(self):
+        model = Model()
+        for n in range(MAX_APPS * 2):
+            model.update(':1.5', 'application://x%d.desktop' % n, {'urgent': True})
+        self.assertEqual(len(model.states), MAX_PER_SENDER)
+        self.assertEqual(model.update(':1.9', MAIL, {'count': 3, 'count-visible': True}),
+                         'mail.desktop')
+        self.assertIsNone(model.update(':1.5', MAIL, {'urgent': True}))  # Not by taking over.
+        self.assertEqual(model.mark('mail.desktop'), Mark('3'))
+        self.assertEqual(model.update(':1.5', 'application://x0.desktop', {'progress': .5}),
+                         'x0.desktop')  # Its own are still updated.
+
+    def test_nothing_to_show_takes_no_place(self):
+        model = Model()
+        self.assertIsNone(model.update(':1.5', MAIL, {'count': 0}))
+        self.assertEqual(model.states, {})
+        model.update(':1.5', MAIL, {'count': 2, 'count-visible': True})
+        model.update(':1.5', MAIL, {'count-visible': False})
+        self.assertEqual(model.senders(), {':1.5'})  # The number is kept for later.
+        self.assertEqual(model.update(':1.5', MAIL, {'count': 0}), 'mail.desktop')
+        self.assertEqual((model.states, model.senders()), ({}, set()))
 
     def test_preference(self):
         self.assertTrue(validate({})['badges'])
