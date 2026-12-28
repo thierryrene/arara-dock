@@ -1,5 +1,12 @@
 #!/usr/bin/python3
 import sys
+
+# Answered before GTK is loaded, so it needs no display.
+if '--version' in sys.argv[1:]:
+    from araradock import __version__
+    print('Arara Dock', __version__)
+    sys.exit(0)
+
 from araradock.dock import Application
 
 sys.exit(Application().run(sys.argv))
