@@ -30,4 +30,18 @@ send({op:"activate",id:1,window:1});
 assert.equal(result,true);
 assert.equal(selected,1);
 assert.equal(focused,1);
+const titles = [
+  ["https://a.test/x?token=1", "a.test/x?token=1", ""],
+  ["https://www.a.test/", "a.test", ""],
+  ["http://a.test/caf%C3%A9/notas.txt", "a.test/café/notas.txt", ""],
+  ["https://a.test/%E0%A4%A?token=1", "a.test/%E0%A4%A?token=1", ""],
+  ["https://a.test/x?token=1", "https://a.test/x?token=1", ""],
+  ["https://a.test/x", "Relatório v1.2 / final", "Relatório v1.2 / final"],
+  ["https://a.test/x", "a", "a"],
+  ["https://u:p@a.test/x?token=1", "a.test/x?token=1", ""],
+  ["https://xn--caf-dma.test/x?token=1", "café.test/x?token=1", ""],
+];
+tabs.splice(0, tabs.length, ...titles.map(([url,title],id) => ({id, windowId:0, incognito:false, url, title})));
+send({op:"list"});
+assert.deepEqual(result.map(t=>t.title), titles.map(t=>t[2]));
 console.log("Protocolo: 100 guias, privacidade, seleção e falhas OK");

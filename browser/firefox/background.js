@@ -1,5 +1,18 @@
 /* No URL, history, screenshot or disk storage. Only answer the local dock. */
 let port;
+// Browsers title a page without <title> after its URL, and URLs must not leave.
+const bare = u => String(u || "").replace(/^[a-z]+:\/\/([^\/?#]*@)?(www\.)?/i, "").replace(/\/$/, "");
+const rest = s => s.slice(s.search(/[\/?#]|$/));
+function pageTitle({title, url}) {
+  if (!title || !url || !/[\/?.]/.test(title)) return title || "";
+  const urls = [url];
+  try { urls.push(decodeURI(url)); } catch (e) { /* malformed escape: raw form only */ }
+  // Punycode hosts are shown in Unicode: only what follows the host can be compared.
+  const idn = u => /^[^\/?#]*xn--/i.test(bare(u)) &&
+    /^[^\s\/?#]*[^\x00-\x7f][^\s\/?#]*\./.test(bare(title) + ".") &&
+    rest(bare(u)).startsWith(rest(bare(title)));
+  return urls.some(u => bare(u).startsWith(bare(title)) || idn(u)) ? "" : title;
+}
 function handle(request, send, api) {
   const {op, serial, id, window: windowId} = request;
   const reply = result => send({serial, result});
@@ -9,7 +22,7 @@ function handle(request, send, api) {
       reply(tabs.filter(t => t.incognito === false && t.id >= 0 && t.windowId >= 0)
         .slice(0, 1000).map(t => ({
           window: t.windowId, id: t.id, private: false, active: !!t.active, audible: !!t.audible,
-          title: Array.from(t.title || "").slice(0, 160).join("")
+          title: Array.from(pageTitle(t)).slice(0, 160).join("")
         })));
     });
   } else if (op === "activate" && Number.isInteger(id) && Number.isInteger(windowId)) {

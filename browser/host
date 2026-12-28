@@ -41,7 +41,7 @@ def request(bus, sender, path, interface, method, args, invocation):
                 all(type(body.get(k)) is int for k in ('id', 'window'))):
             raise ValueError()
     except (ValueError, TypeError):
-        invocation.return_dbus_error('io.araradock.Denied', 'Invalid request')
+        invocation.return_dbus_error('io.github.thierryrene.AraraDock.Denied', 'Invalid request')
         return
     serial += 1
     pending[serial] = invocation, GLib.timeout_add(950, reply, serial)
