@@ -28,7 +28,8 @@ Run it from a terminal to see diagnostics. Settings live in
 
 These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs on every pull request and every push to `main`, plus a byte-compile
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
-code also has to keep working on Python 3.8. The unit suite had 76 tests on 28 December 2026.
+code also has to keep working on Python 3.8. A second job builds the `.deb` twice and
+compares the copies. The unit suite had 208 tests on 28 December 2026.
 
 ### Component and graphical suites (nested X server only)
 
@@ -56,13 +57,18 @@ graphical suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
 `ARARA_TIMEOUT` changes the time limit in seconds (200 for the
-component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. The
-performance panel is drawn with made up process names, but the network panel shows the real
-interface names of your machine: check it before publishing it.
+component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
+each one before publishing it: the graphical suite shows the real interface names of your machine in
+the network panel, and the component suite the real process names in the performance panel. For the
+documents, take the network panel from the component suite and the performance panel from the
+graphical one.
 
 ### Package
 
-    /usr/bin/python3 tools/package.py
+    /usr/bin/python3 tools/package.py   # portable archive in dist/
+    tools/build-deb.sh                  # .deb in dist/, with dpkg-deb and no root
+
+The version number is written only in `araradock/__init__.py`.
 
 ## Documentation
 
@@ -75,7 +81,11 @@ write only one of the languages, say so and ask for help with the other.
 Follow what is already there:
 
 - Four-space indentation, single quotes, lines of about 100 columns.
-- Pure logic goes in `araradock/core.py`, which does not import GTK, and gets a unit test.
+- Pure logic goes in `araradock/core.py` or another module that does not import GTK, such as
+  `pins.py`, `launcher.py` or `themes.py`, and gets a unit test.
+- A tile of the bar is declared once, in `araradock/registry.py`. While it is off it must not be
+  created, so it cannot read anything or hold a timer.
+- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better.
 - Comments are in English and explain why, not what.
 - The interface copy is currently in Brazilian Portuguese. Keep new strings consistent
   until translation support exists.
@@ -87,7 +97,10 @@ Follow what is already there:
 - Keep features that read personal data opt-in. Window previews, the process list and the network
   history are the exceptions: they are on by default, stay local and have a switch. Do not widen
   what they read, how long it is kept or where it goes without updating [SECURITY.md](SECURITY.md).
-- Think about the cost when idle. Work that only a panel needs runs only while it is open.
+- Treat what comes from other programs, such as dropped items, bus signals and theme files, as
+  untrusted: check it, limit it and never execute it.
+- Think about the cost when idle. Work that only a panel needs runs only while it is open, and a
+  signal is better than a timer.
 - Never read process command lines.
 
 ## Finding something to work on

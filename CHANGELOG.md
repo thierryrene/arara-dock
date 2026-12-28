@@ -30,7 +30,38 @@ project notes; their dates are the days the work was recorded, not release dates
   title, artist, album and duration of the track are sent to `lrclib.net`, once per track.
   Synced lyrics follow the playback position. Answers are kept in memory only.
 - Continuous integration on GitHub Actions: unit tests, browser protocol test and byte compile on
-  every pull request and every push to `main`.
+  every pull request and every push to `main`, and a `.deb` built twice, compared and kept as an
+  artifact.
+- Right click menu on the icons: the actions of the application, its windows, new window, pin or
+  unpin and close. It follows the GTK theme of the system.
+- The wheel over an icon goes through the windows of the application, most recent first; a middle
+  click opens one more window; every preview card has a button that closes its window.
+- An amber mark on applications with a window asking for attention, dialogs included. A hidden dock
+  appears for a few seconds, unless a full screen window covers it.
+- Counters and progress on the icons, published by the applications through
+  `com.canonical.Unity.LauncherEntry` (`badges`, on by default).
+- Drag and drop from other programs: an application is pinned where it falls, a file opens with the
+  application it falls on and a folder is pinned as a folder.
+- Separators between pinned applications, and `locked` to prevent changes on the dock.
+- One registry for the tiles of the bar: each can be turned off, and then is not created, and
+  reordered (`widget_order`).
+- Trash tile (`trash`, on by default): empty or not, accepts dropped files, opens, and empties only
+  after confirmation.
+- Optional tiles, off by default: `clock`, `battery`, `workspaces` and `desktop` (show desktop).
+- Up to five pinned folders (`stacks`, `folders`) that list their contents on a click. A folder is
+  read only when it opens and never holds the dock while it is slow to answer.
+- Optional clipboard history (`clipboard`, off by default): the 15 most recent texts, in memory
+  only. Content marked by a password manager is not kept.
+- Themes are data files. Nine are bundled, four of them new (Mata, Brasa, Areia, Lavanda), and a
+  `.json` file in `~/.config/arara-dock/themes/` adds one, reloaded when saved.
+- `follow_system` with `theme_light` and `theme_dark`, and a choice of accent color (`accent`).
+- Hiding mode "Com janela maximizada" (`hide`: `dodge`): the dock leaves only while a maximized or
+  full screen window would cover it.
+- `monitor_windows`: indicators, lists and previews consider only the monitor of the dock.
+- Network tile and panel in bits (`netunit`) and a count of every interface except loopback
+  (`netscope`). The defaults did not change.
+- Version number 0.1.0, `arara-dock --version` and `tools/build-deb.sh`, which builds a
+  reproducible `.deb` without root.
 
 ### Changed
 
@@ -38,10 +69,18 @@ project notes; their dates are the days the work was recorded, not release dates
 - Maximised windows keep 6 px clear of the bar instead of touching it.
 - Panels open 10 px away from the bar, on either edge.
 - The main README is in Brazilian Portuguese; the English version is `README.en.md`.
-- The component suite has a time limit of 90 seconds instead of 45.
+- The component suite has a time limit of 200 seconds and the graphical one of 120, both up from 45.
+- On a narrow screen the launchers shrink first, down to three in sight, and then the tiles scroll.
+  The preferences button is always visible.
+- Entries created by the `integrar` of the package point to the installed command instead of its
+  private folder.
 
 ### Fixed
 
+- With every widget on, the bar could be wider than the screen and lose its ends.
+- The closed preferences window stayed in memory.
+- The value of a disabled choice in the preferences was hard to read.
+- A lyrics server could ask the dock to stay away for any length of time; one hour is now the most.
 - A saved list of pinned apps with nothing usable in it left the dock without launchers on
   newer Python versions; it now falls back to the default pins. Found by the first CI run.
 

@@ -78,7 +78,7 @@ Janela detectada em mediana de 226 ms nas duas versões. CPU nova variou de 0,1 
 - **Médio · apps.py, zoom/animate:** redimensionar Gtk.Image ou criar pixbuf por quadro causava novo cálculo de layout e movimentação do dock. Textura por ícone no maior tamanho necessário, área estável e callback de quadro apenas durante os 170 ms de transição. Teste: zoom altera o ícone e termina sem mudar a posição da janela. Custo: reservar espaço para a lente pode reduzir o número de ícones visíveis; há rolagem.
 - **Médio · dock.py, visibility:** o ciclo de 180 ms rodava até com ocultação desligada. Agora só o modo automático/inteligente precisa dessa frequência. Para tela cheia isolada, o relógio de segundos compartilha ciclos com as métricas, com possível atraso até o próximo ciclo. Com ambos desligados não há timer de visibilidade.
 - **Médio · core.py, Monitor.sample:** os núcleos, swap e PSI eram calculados o tempo todo. O resumo calcula apenas totais, e a abertura inicia a série por núcleo sem duplicar o histórico. O primeiro percentual por núcleo aguarda dois pontos. A leitura de CPU/RAM e os avisos continuam com o dock escondido, mas a visualização só é redesenhada quando visível.
-- **Baixo · widgets.py, Music:** módulos de rede e executor de capas são carregados sob demanda. Desde 2026-12-28, o módulo da letra é carregado junto com os widgets e traz o cliente HTTP mesmo com a letra desligada; nenhuma conexão é feita por isso. O player expandido avança uma vez por segundo e a resposta inicial de posição atualiza a barra sem esperar o próximo ciclo. O modo compacto não consulta posição.
+- **Baixo · widgets.py, Music:** módulos de rede e executor de capas são carregados sob demanda. O módulo da letra é carregado junto com os widgets, mas o cliente HTTP só entra no primeiro pedido, com a letra ligada. O player expandido avança uma vez por segundo e a resposta inicial de posição atualiza a barra sem esperar o próximo ciclo. O modo compacto não consulta posição.
 - **Baixo · apps.py, reload:** preservar grupos que continuam com os mesmos XIDs evita refazer ícones e botões ao abrir outra janela. A suíte valida a identidade do primeiro lançador e o encerramento dos testes sem segurar Wnck.Window.
 - **Visual · glass.py:** borda, reflexos e transparência reais via canal alfa do compositor. O material não lê pixels de outros apps; quem lê, desde 2026-12-28, são só as [prévias de janelas](#prévias-de-janelas-e-processos--2026-12-28). Não há desfoque de fundo do sistema nem dependência de extensões do GNOME. A prévia do dock nas preferências é uma ilustração, não uma captura da mesa.
 
@@ -161,12 +161,12 @@ Falta medir na sessão real: janelas em alta resolução, janelas aceleradas por
 
 - **Rede (`core.py`, `Traffic`; `widgets.py`, `Network`).** Uma leitura de `/proc/net/dev` por segundo, com o painel aberto ou fechado. A velocidade é a diferença entre duas leituras. Havendo interfaces físicas, só elas contam, porque contêineres, pontes e túneis repetem o mesmo tráfego; o `/sys` só é consultado para uma interface nova. O bloco do dock mostra também os totais de hoje, da semana e do mês, somando download e upload. Eles vêm dos dias já em memória, sem reler o arquivo, e começam em MiB para o texto não mudar a cada pacote. O bloco manteve a largura e a altura que tinha só com as taxas.
 - **Histórico.** Os contadores do kernel recomeçam a cada inicialização da máquina, então o dock soma as diferenças por dia em `~/.local/share/arara-dock/traffic.json`. O arquivo guarda também o identificador da inicialização e os últimos contadores: se o dock reabre na mesma inicialização, o que passou com ele fechado entra no dia atual. Depois de reiniciar, o que passa antes de o dock abrir não é contado. A gravação ocorre no máximo uma vez por minuto, só se algo mudou, ao desligar o widget e ao encerrar o dock. Ficam os 400 dias mais recentes com registro.
-- **Letra (`lyrics.py`; `widgets.py`, `Music`).** Só com a opção ligada e o painel do player aberto. Um pedido HTTPS por faixa a `lrclib.net`, em outra thread, com limite de 8 s e 1 MiB, sem seguir redirecionamentos. As últimas 32 respostas ficam em memória, inclusive "não encontrada"; falhas não ficam, e a faixa é pedida de novo quando o painel reabre. Se o servidor pedir uma pausa (código 429), o dock espera o tempo indicado. A linha atual muda no mesmo relógio de um segundo da barra de progresso.
+- **Letra (`lyrics.py`; `widgets.py`, `Music`).** Só com a opção ligada e o painel do player aberto. Um pedido HTTPS por faixa a `lrclib.net`, em outra thread, com limite de 8 s e 1 MiB, sem seguir redirecionamentos. As últimas 32 respostas ficam em memória, inclusive "não encontrada"; falhas não ficam, e a faixa é pedida de novo quando o painel reabre. Se o servidor pedir uma pausa (código 429), o dock espera o tempo indicado, até uma hora. A linha atual muda no mesmo relógio de um segundo da barra de progresso.
 - **Espaçamento (`dock.py`, `widgets.py`).** Com a ocultação em "Nunca", a reserva é a altura da barra mais 10 px até a borda da tela e mais 6 px de folga para as janelas. As reservas citadas em medições anteriores não têm essa folga. Os painéis abrem a 10 px da barra.
 
 ### Custo
 
-O widget de rede é o único destes acréscimos que trabalha com os painéis fechados. Ele segue o mesmo ritmo de um segundo dos outros widgets e só redesenha quando o texto exibido muda.
+Entre os recursos desta seção, o widget de rede é o único que trabalha com os painéis fechados. Ele segue o mesmo ritmo de um segundo dos outros widgets e só redesenha quando o texto exibido muda.
 
 | Situação | CPU (%) | Trocas voluntárias/s | Memória |
 |---|---:|---:|---:|
@@ -178,3 +178,47 @@ O widget de rede é o único destes acréscimos que trabalha com os painéis fec
 A diferença entre as duas primeiras linhas está dentro da variação entre rodadas; não dá para atribuí-la ao widget. As leituras da sessão real são amostras únicas e curtas, em momentos diferentes: não medem o custo do widget e não são comparáveis às do servidor aninhado.
 
 Falta verificar na sessão real: letra com um player de verdade, um mês de histórico de tráfego e o custo com painéis abertos ou por horas de uso.
+
+## Blocos, temas e ocultação · 2026-12-28
+
+### O que roda, e quando
+
+| Recurso | Em repouso | O que o faz trabalhar |
+|---|---|---|
+| Menu, rolagem, clique do meio, arrastes | nada | o gesto; o menu é montado ao abrir e destruído ao fechar |
+| Pedidos de atenção | nada | sinais de estado das janelas, já acompanhados antes |
+| Contadores e progresso (`entries.py`) | uma assinatura no barramento de sessão | cada `LauncherEntry.Update`; um redesenho por ícone a cada 200 ms, no máximo |
+| Lixeira (`trashtile.py`) | um monitor de arquivos | mudanças na lixeira, agrupadas em 200 ms; contagem fora da thread da interface |
+| Pastas fixadas (`stacks.py`) | nada; o bloco usa um ícone do tema e não toca na pasta | abrir o painel: leitura em outra thread, esperada por até 50 ms e entregue depois se demorar |
+| Temas (`appearance.py`) | um monitor na pasta de temas | salvar um arquivo; o modo do sistema só é acompanhado com a opção ligada |
+| Relógio, bateria (desligados por padrão) | um despertar por minuto cada | a virada do minuto; o relógio usa um `timerfd`, que também percebe a suspensão e a mudança de hora |
+| Espaços e área de trabalho (desligados por padrão) | nada | sinais do Wnck e cliques |
+| Histórico da área de transferência (desligado por padrão) | nada | troca do dono da área de transferência |
+| Ocultação com janela maximizada (`placement.py`) | sinais das janelas, sem timer | mudança de estado, de espaço ou de tamanho de uma janela maximizada. Enquanto ela cobre o dock, o ponteiro é lido a cada 180 ms, porque não há sinal para ele |
+
+Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como a lixeira e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais.
+
+### Medição
+
+Três rodadas de 20 s por estado, intercaladas entre a versão anterior (`main`, commit `b82d8c8`) e a nova, 0,7 s de estabilização, Xephyr aninhado (1600x1200), Mutter, D-Bus privado, perfil temporário, painéis fechados e sem interação. Medianas; memória em MiB. As configurações foram trocadas numa cópia temporária de `tests/bench.py`, chamada com:
+
+    ARARA_ONLY=yes ARARA_BENCH=yes ARARA_SECONDS=20 ARARA_TIMEOUT=400 ARARA_DISPLAY=:91 ./tests/check-ui.sh
+
+| Versão e configuração | Estado | CPU % | Trocas voluntárias/s | RSS | PSS |
+|---|---|---:|---:|---:|---:|
+| Anterior, padrão | repouso | 0,30 | 6,0 | 50,6 | 23,2 |
+| Anterior, padrão | MPRIS | 0,25 | 6,0 | 59,6 | 26,0 |
+| Nova, padrão | repouso | 0,30 | 6,0 | 53,6 | 24,7 |
+| Nova, padrão | MPRIS | 0,25 | 6,0 | 62,5 | 27,5 |
+| Nova, sem lixeira, contadores e pastas | repouso | 0,30 | 6,0 | 53,1 | 24,3 |
+| Nova, sem lixeira, contadores e pastas | MPRIS | 0,20 | 6,0 | 62,3 | 27,2 |
+| Nova, todos os blocos ligados | repouso | 0,35 | 6,3 | 62,7 | 27,7 |
+| Nova, todos os blocos ligados | MPRIS | 0,25 | 6,0 | 62,9 | 27,8 |
+| Nova, `hide=dodge` | repouso | 0,25 | 8,0 | 53,4 | 24,7 |
+| Nova, `hide=dodge` | MPRIS | 0,30 | 8,0 | 62,3 | 27,5 |
+
+- **CPU:** as diferenças estão dentro da variação entre rodadas, que foi de até 0,2 ponto na mesma configuração.
+- **Memória:** a versão nova usa cerca de 1,5 MiB a mais de PSS na configuração padrão. A maior parte não some ao desligar lixeira, contadores e pastas. Com todos os blocos, o repouso já parte da memória que a configuração padrão atinge quando o player aparece.
+- **`hide=dodge`:** 8 trocas por segundo em vez de 6, em todas as rodadas. Um ensaio à parte contou as chamadas da verificação de visibilidade: uma por abertura e nenhuma depois, sem timer. A origem das duas trocas a mais não foi isolada. O estado com uma janela maximizada cobrindo o dock não foi medido aqui.
+
+Nada disso foi medido na sessão real, nem com pastas na barra, contadores chegando ou textos sendo copiados.

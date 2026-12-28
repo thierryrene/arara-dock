@@ -13,9 +13,11 @@ a minimal reproduction with made-up values is enough.
 
 ## Privacy sensitive parts
 
-Arara Dock has no telemetry and does not capture the screen for its glass effect. Six parts
-deserve attention: the first three are on by default, the last three are off by default. Only the
-last two, cover art and lyrics, make outbound connections.
+Arara Dock has no telemetry and does not capture the screen for its glass effect. The parts below
+deserve attention. Active by default: window previews, the process list, the traffic history,
+counters from applications, dropped items, the trash, and pinned folders and theme files when you
+add them. Off by default: the clipboard history, the browser tab bridge, cover art and lyrics. Only
+the last two make outbound connections.
 
 ### Window previews
 
@@ -55,8 +57,70 @@ offer it, or the thumbnails, to other programs.
   so they also appear in screenshots and shared screens.
 - A history of daily volumes can show when the computer was in use. The panel also shows interface
   names, so check a screenshot before sharing it.
+- With **Todas (inclui Docker)** (`netscope`), virtual interfaces are counted too, and their names
+  appear in the panel and in the file.
 - To stop recording: preferences, **Widgets**, **Rede: velocidade e consumo** (`network`). The
   file stays until you delete it, and so does uninstalling.
+
+### Counters and progress from applications
+
+- The dock listens to the `com.canonical.Unity.LauncherEntry` signal on the session bus. **Any
+  program in your session can send it**, for any application, so a counter on an icon is not proof
+  of who published it.
+- Every value is checked. The dock keeps at most 128 applications, at most 16 per sender, and redraws
+  an icon at most once every 200 ms. What a program published goes away when it leaves the bus.
+- Kept in memory only, never executed and never logged. The dock does not read notifications.
+- To turn it off: preferences, **Interação**, **Contadores e progresso nos ícones** (`badges`).
+
+### Dropped items
+
+- What is dropped on the dock is untrusted text: any program can start a drag with any address. At
+  most 64 items are read, and addresses that are too long or have control characters are ignored.
+- Only an application that is **already installed** can be pinned. Its identifier is taken from the
+  name of the dropped item; what the file says inside is never read or run.
+- The dock never executes a dropped file. It hands over only local files and `http`, `https`, `ftp`,
+  `ftps`, `sftp`, `smb`, `dav` and `davs` addresses, and only to the application they were dropped on.
+- Terminals, shells, interpreters and similar runners receive nothing. An application that declares
+  that it opens programs receives only files that do not look like one. This is a filter by name,
+  permission and first bytes, not a sandbox: what an application does with a document is up to it.
+- **Travar ícones** (`locked`) prevents pinning and reordering; files can still be opened.
+
+### Trash
+
+- The tile moves to the trash what you drop on it. Your home folder, the folders above it and
+  addresses that are not local files are refused.
+- Emptying deletes for good, and only after you confirm in a dialog whose default answer is to
+  cancel. Links are deleted, not followed, and a trash folder that is itself a link is not emptied.
+- It reads how many items the trash has. Nothing is sent, and names appear only in error messages.
+- To turn it off: preferences, **Widgets**, **Lixeira** (`trash`).
+
+### Pinned folders
+
+- A pinned folder is read when you open its panel, and its names stay in memory only while the panel
+  is open. The files are not read; their icons are guessed from the names.
+- Opening a file hands it to your default application for it.
+- The paths of the pinned folders are written to `settings.json`, which only your user can read.
+
+### Theme files
+
+- Files ending in `.json` in `~/.config/arara-dock/themes/` are read when the dock starts and when the
+  folder changes: at most 64 files of up to 64 KiB. They hold colors, numbers and a name. Nothing in
+  them is executed, and only valid colors reach the style sheet.
+- Problems are printed to the terminal with the name of the file.
+
+### Clipboard history
+
+- Off by default. To turn it on: preferences, **Widgets**, **Histórico da área de transferência**
+  (`clipboard`). While it is off, the dock does not watch the clipboard.
+- While it is on, the 15 most recent texts are kept **in memory only**, never on disk. They are
+  dropped by **Limpar histórico**, by turning the tile off and by quitting the dock.
+- Images, copied files and texts above 64 KiB are not kept. The size is asked for first when the
+  program that copied offers it; otherwise a large text passes through the memory of the dock once.
+- Content marked with `x-kde-passwordManagerHint` is not kept. The dock reads it once to store a
+  salted digest, in memory, so that it is recognized if a clipboard manager offers it again unmarked.
+- **A program that does not set that mark has its passwords kept like any other text.** Anyone who
+  can see your screen can open the panel. Leave the tile off if that is a concern.
+- The selection made with the mouse (the X11 primary selection) is not watched.
 
 ### Browser tab bridge (native messaging)
 
