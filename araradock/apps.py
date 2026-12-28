@@ -363,6 +363,7 @@ class Apps(Gtk.Box):
                 changed = True
                 if asks_again(btn.mark, value):
                     self.flagged.discard(btn.group_key)
+                    self.answered.discard(btn.group_key)
                 btn.mark = value
                 btn.get_accessible().set_description(describe(value))
                 btn.image.queue_draw()

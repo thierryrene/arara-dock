@@ -589,6 +589,37 @@ class Components(unittest.TestCase):
             self.assertFalse(publish(count=5))
             self.assertEqual(announce.call_count, 2)
 
+    def test_a_higher_counter_after_a_visit_is_a_new_request(self):
+        apps, entries = self.dock.apps, self.dock.entries
+        tile = apps.launchers()[0]
+        tile.xids = (7,)
+        window = self.urgent_window(7)
+
+        def publish(count):
+            entries.update(':1.99', 'application://' + tile.desktop_id,
+                           {'urgent': True, 'count': count, 'count-visible': True})
+            self.until(lambda: tile.mark and tile.mark.count == str(count))
+            return tile.group_key in apps.bouncer.bounces, tile.get_style_context().has_class('urgent')
+
+        with patch.object(self.dock, 'signal_attention') as announce, self.held(), \
+                patch.object(apps, 'screen') as screen:
+            screen.get_active_window.return_value = None
+            self.assertEqual(publish(1), (True, True))
+            self.frame(0)
+            self.frame(.5)
+            screen.get_active_window.return_value = window
+            apps.focus_changed()  # The user goes there: the icon lands and stays down.
+            self.frame(1.01)
+            self.at_rest()
+            self.assertEqual(publish(2), (False, False))  # Read as it arrives.
+            screen.get_active_window.return_value = None
+            apps.focus_changed()
+            self.at_rest()
+            announce.assert_called_once_with()
+            self.assertEqual(publish(3), (True, True))
+            self.assertEqual(announce.call_count, 2)
+            apps.bouncer.clear()
+
     def test_attention_bounces_three_times(self):
         apps = self.dock.apps
         tile = apps.launchers()[0]
