@@ -1265,6 +1265,7 @@ class Components(unittest.TestCase):
         dock.music.refresh()
         settle()
         self.assertIsNotNone(dock.network)
+        self.assertIn('trash', dock.widgets)  # On by default, so part of the budget.
         for size in (36, 42, 52):  # 36 is not offered, but crowded docks shrink icons.
             for edge in ('top', 'bottom'):
                 with self.subTest(size=size, edge=edge):
@@ -1306,6 +1307,16 @@ class Components(unittest.TestCase):
                                      dock.metrics.get_allocated_height())
                     for label in network.compact + network.period_totals:
                         self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
+        # Optional tiles included, with separators and a long list of pins: only the list shrinks.
+        self.switch(True)
+        dock.saved = dict(dock.saved, size=52, netunit='bits',  # The wider style.
+                          pins=self.icons + ['separator_1', 'separator_2'])
+        dock.build()
+        settle(200)
+        self.assertEqual(len(dock.widgets), 8)
+        budget = dock_width(dock.workarea().width)
+        self.assertLessEqual(dock.shelf.get_preferred_width()[0], budget)
+        self.assertLessEqual(dock.shelf.get_preferred_width()[1], budget)
 
     def test_tracks_and_values_do_not_resize_the_shelf(self):
         dock = self.dock
