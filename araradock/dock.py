@@ -15,6 +15,7 @@ from .core import Monitor, Traffic, Alert, load, save, resolve, reveal_hit, shou
 
 GAP = 10  # between the bar and the edge of the work area
 CLEARANCE = 6  # kept free between the bar and maximised windows, so they never touch it
+ATTENTION_SECONDS = 3  # how long a window asking for attention brings a hidden dock back
 
 
 def rect_tuple(rect):
@@ -203,7 +204,7 @@ class Dock(Gtk.ApplicationWindow):
 
     def reorder(self, pins):
         if self.panel:
-            self.error('Feche as preferências antes de arrastar.')
+            self.error('Feche as preferências antes de mudar os atalhos.')
             return
         try:
             save(self.path, dict(self.saved, pins=pins))
@@ -220,6 +221,14 @@ class Dock(Gtk.ApplicationWindow):
             self.show()
             self.place(self, self.get_allocation())
 
+    def signal_attention(self):
+        """Show a hidden dock for a moment, unless it hides for a full screen window."""
+        active = self.apps.screen.get_active_window()
+        if not self.hidden or (self.prefs['fullscreen'] and active and active.is_fullscreen()):
+            return
+        self.reveal()
+        self.grace = time.monotonic() + ATTENTION_SECONDS
+
     def visibility(self):
         mode = self.prefs['hide']
         if self.get_display().get_n_monitors() == 0:
@@ -229,8 +238,8 @@ class Dock(Gtk.ApplicationWindow):
             if self.hidden:
                 self.reveal()
             return True
-        busy = self.panel or self.apps.dragging or any(isinstance(w, Panel)
-                    and w.get_visible() for w in self.get_application().get_windows())
+        busy = self.panel or self.apps.dragging or self.apps.menu is not None or any(
+            isinstance(w, Panel) and w.get_visible() for w in self.get_application().get_windows())
         x, y, w, h = self.bounds
         full = overlap = False
         if active and not active.is_minimized():

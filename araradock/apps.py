@@ -11,6 +11,9 @@ from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
 from .glass import paint_icon, texture
+from . import launcher
+
+ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
 
 
 def desktop(key):
@@ -86,6 +89,11 @@ class Apps(Gtk.Box):
         self.handlers.append(self.screen.connect('active-window-changed', self.focus_changed))
         self.pending = self.hover_timer = self.overview = None
         self.zoom_timer = self.unzoom_timer = self.hovered = self.drag_source = None
+        self.menu = None  # the right click menu, only while it is open
+        self.wheel, self.attention = launcher.Wheel(), launcher.Attention()
+        # Window ids, most recently focused first; the stacking order is the best first guess.
+        self.history = [w.get_xid() for w in self.screen.get_windows_stacked()][::-1]
+        self.flagged = set()  # tiles whose application published its own urgent flag
         self.moving = []
         self.dragging = False
         if not prefs['animations'] or prefs['zoom'] == 100:
@@ -102,6 +110,9 @@ class Apps(Gtk.Box):
         self.connect('destroy', self.closed)
         for win in self.screen.get_windows():
             self.watch(win)
+            # Already asking when the dock started: marked, but nothing new to announce.
+            self.attention.update(win.get_xid(), win.needs_attention() and not win.is_active(),
+                                  signal=False)
         self.reload()
 
     def stop_zoom(self):
@@ -116,6 +127,7 @@ class Apps(Gtk.Box):
     def closed(self, *_):
         if self.entries:
             self.entries.listener = None
+        self.close_menu()
         self.stop_zoom()
         self.icons.disconnect(self.icon_handler)
         self.cancel_hover()
@@ -150,10 +162,14 @@ class Apps(Gtk.Box):
 
     def window_opened(self, screen, win):
         self.watch(win)
+        if win.get_pid() != os.getpid():
+            self.attention.update(win.get_xid(), win.needs_attention() and not win.is_active())
         self.schedule(screen, win)
 
     def window_closed(self, screen, win):
         self.unwatch(win.get_xid())
+        self.attention.update(win.get_xid(), False)
+        launcher.forget(self.history, win.get_xid())
         self.schedule(screen, win)
 
     def window_changed(self, win):
@@ -167,6 +183,29 @@ class Apps(Gtk.Box):
     def state_changed(self, win, changed, state):
         if changed & Wnck.WindowState.SKIP_TASKLIST:
             self.schedule(self.screen, win)
+        if changed & ATTENTION:
+            # Wnck counts a dialog's request as its parent's, which gets no signal of its own.
+            for asking in filter(None, (win, win.get_transient())):
+                self.attention.update(asking.get_xid(),
+                                      asking.needs_attention() and not asking.is_active())
+            self.mark_urgency()
+
+    def mark_urgency(self):
+        fresh, published = False, set()
+        # Tiles hold only the windows of the current workspace when that filter is on.
+        for button in self.launchers():
+            urgent, new = self.attention.check(button.xids)
+            # The window manager and LauncherEntry are independent sources: either one marks.
+            if button.mark and button.mark.urgent:
+                published.add(button.group_key)
+                new = new or button.group_key not in self.flagged
+                urgent = True
+            toggle(button, 'urgent', urgent)
+            fresh = fresh or new
+        self.flagged = published
+        announce = getattr(self.get_toplevel(), 'signal_attention', None)
+        if fresh and announce:
+            announce()
 
     def apps_changed(self, *_):
         self.index = None
@@ -185,6 +224,9 @@ class Apps(Gtk.Box):
     def focus_changed(self, *_):
         active = self.screen.get_active_window()
         xid = active.get_xid() if active else None
+        launcher.touch(self.history, xid)
+        self.attention.update(xid, False)
+        self.mark_urgency()
         for button in self.launchers():
             focused = xid in button.xids
             if focused != button.get_style_context().has_class('focused'):
@@ -245,6 +287,7 @@ class Apps(Gtk.Box):
             self.discard(obsolete)
         self.show_marks()
         self.show_all()
+        self.mark_urgency()
         if self.hovered and self.get_mapped() and self.get_children() != before:
             self.zoom(self.hovered)
 
@@ -259,15 +302,21 @@ class Apps(Gtk.Box):
             tiles = {b.group_key: entry(installed[b.group_key])
                      if b.group_key in installed else None for b in buttons}
             marks = place(self.entries.marks, tiles, installed, catalog, ambiguous)
+        changed = False
         for btn in buttons:
             value = marks.get(btn.group_key)
             if value != btn.mark:
+                changed = True
                 btn.mark = value
                 btn.get_accessible().set_description(describe(value))
                 btn.image.queue_draw()
+        if changed:
+            self.mark_urgency()
 
     def discard(self, btn):
         # A destroyed tile sends no leave or drag-end: drop every reference to it.
+        if self.menu and self.menu.get_attach_widget() is btn:
+            self.close_menu()
         btn.destroy()
         self.moving = [move for move in self.moving if move[0] is not btn]
         if btn is self.drag_source:
@@ -361,6 +410,11 @@ class Apps(Gtk.Box):
             styled(btn, 'launching')
         btn.connect('enter-notify-event', self.enter)
         btn.connect('leave-notify-event', self.leave)
+        # Without the smooth mask GDK reports whole notches, touchpads included.
+        btn.add_events(Gdk.EventMask.SCROLL_MASK)
+        btn.connect('scroll-event', self.scroll)
+        btn.connect('button-press-event', self.press)
+        btn.connect('button-release-event', self.release)
         if app and not self.prefs['locked']:
             self.make_draggable(btn)
         self.accept_drops(btn)
@@ -392,8 +446,7 @@ class Apps(Gtk.Box):
             if not app or btn.desktop_id in self.launching:
                 return
             key = btn.desktop_id
-            self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
-            styled(btn, 'launching')
+            self.expect_window(btn)
             try:
                 app.launch([], Gdk.Display.get_default().get_app_launch_context())
             except GLib.Error as exc:
@@ -407,6 +460,143 @@ class Apps(Gtk.Box):
                 self.activate(win.get_xid())
         else:
             self.open_list(btn, False)
+
+    def expect_window(self, btn):
+        """Mark the tile as launching, which also holds back a second click."""
+        key = btn.desktop_id
+        if key in self.launching:
+            GLib.source_remove(self.launching[key])
+        self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
+        styled(btn, 'launching')
+
+    def dismiss_popups(self):
+        self.cancel_hover()
+        if self.overview:
+            self.overview.destroy()
+        self.close_menu()
+
+    def scroll(self, btn, event):
+        # Sideways is left alone: it still scrolls a bar too long for the screen.
+        step = {Gdk.ScrollDirection.UP: -1, Gdk.ScrollDirection.DOWN: 1}.get(event.direction)
+        if not step or not btn.xids:
+            return False
+        self.dismiss_popups()
+        active = self.screen.get_active_window()
+        xid = self.wheel.turn(btn.group_key, btn.xids, self.history,
+                              active.get_xid() if active else None, step, event.time)
+        if xid is not None:
+            self.activate(xid)
+        return True
+
+    def press(self, btn, event):
+        if event.triggers_context_menu() and event.type == Gdk.EventType.BUTTON_PRESS:
+            self.open_menu(btn, event)
+            return True
+        return False
+
+    def release(self, btn, event):
+        # GtkButton only reports the first button; releasing outside cancels, as it does there.
+        if (event.button == 2 and 0 <= event.x < btn.get_allocated_width()
+                and 0 <= event.y < btn.get_allocated_height()):
+            self.dismiss_popups()
+            if btn.info:
+                self.open_new(btn, btn.info)
+            return True
+        return False
+
+    def open_new(self, btn, info):
+        """An explicit request for one more window, so the launch guard does not apply."""
+        action = launcher.new_window_action(info.list_actions())
+        if not btn.xids and btn.desktop_id:
+            self.expect_window(btn)
+        if not self.launch(info, action):
+            self.end_launch(btn.desktop_id)
+
+    def launch(self, info, action=None):
+        context = Gdk.Display.get_default().get_app_launch_context()
+        try:
+            if action:
+                info.launch_action(action, context)
+            else:
+                info.launch([], context)
+        except GLib.Error as exc:
+            self.error(exc.message)
+            return False
+        return True
+
+    def menu_items(self, btn):
+        info, windows = btn.info, self.live(btn)
+        # The same rule as the tooltip: a browser's titles stay out of sight with tabs on.
+        private = not self.prefs['titles'] or (btn.family and self.prefs['tabs'])
+        listed = [(w.get_xid(), 'Janela %d' % n if private else w.get_name(), w.is_active())
+                  for n, w in enumerate(windows, 1)]
+        actions = [(key, info.get_action_name(key)) for key in info.list_actions()] if info else []
+        pin = None
+        if info:
+            pin = 'unpin' if btn.desktop_id in self.prefs['pins'] else 'pin'
+        return launcher.menu_model(actions, listed, pin, info is not None)
+
+    def open_menu(self, btn, event):
+        self.dismiss_popups()
+        items = self.menu_items(btn)
+        if not items:
+            return
+        menu = Gtk.Menu()
+        for item in items:
+            if item.kind == 'separator':
+                menu.append(Gtk.SeparatorMenuItem())
+                continue
+            row = Gtk.MenuItem(label=('● ' if item.active else '') + item.label)
+            # btn may be rebuilt while the menu is open: the handler keeps only its identity.
+            row.connect('activate', self.run_item, item, btn.group_key)
+            row.set_sensitive(not (self.prefs['locked'] and item.kind in ('pin', 'unpin')))
+            menu.append(row)
+        menu.attach_to_widget(btn, None)
+        menu.connect('hide', self.menu_done)
+        menu.connect('destroy', self.menu_gone)
+        self.menu = menu
+        for row in menu.get_children():
+            row.show()
+        ends = Gdk.Gravity.SOUTH, Gdk.Gravity.NORTH
+        here, there = ends if self.prefs['edge'] == 'top' else ends[::-1]
+        menu.popup_at_widget(btn, here, there, event)
+        if not menu.get_visible():  # Another grab got there first: nothing to keep alive.
+            menu.destroy()
+
+    def menu_done(self, menu):
+        # A chosen item is activated after the menu hides: destroy on the next turn.
+        GLib.idle_add(lambda: menu.destroy())
+
+    def menu_gone(self, menu):
+        if menu is self.menu:
+            self.menu = None
+
+    def close_menu(self):
+        if self.menu:
+            self.menu.destroy()
+
+    def run_item(self, row, item, group_key):
+        btn = next((b for b in self.launchers() if b.group_key == group_key), None)
+        if item.kind == 'window':
+            self.activate(item.arg)
+        elif item.kind == 'close':
+            for xid in item.arg:
+                self.close_window(xid)
+        elif btn is None or btn.info is None:
+            return
+        elif item.kind == 'action':
+            self.launch(btn.info, item.arg)
+        elif item.kind == 'open':
+            self.open_new(btn, btn.info)
+        elif not self.prefs['locked']:
+            key = btn.info.get_id()
+            pins = [pin for pin in self.prefs['pins'] if pin != key]
+            self.get_toplevel().reorder(pins + [key] if item.kind == 'pin' else pins)
+
+    def close_window(self, xid):
+        win = next((w for w in self.screen.get_windows() if w.get_xid() == xid), None)
+        if win:
+            win.close(Gtk.get_current_event_time())
 
     def launch_expired(self, key):
         del self.launching[key]
@@ -428,7 +618,7 @@ class Apps(Gtk.Box):
         self.cancel_hover()
         if self.overview:
             self.overview.destroy()
-        if not self.dragging and btn.get_parent() and self.live(btn):
+        if not self.dragging and not self.menu and btn.get_parent() and self.live(btn):
             self.overview = Overview(self, btn, passive)
         return False
 
@@ -636,8 +826,7 @@ class Apps(Gtk.Box):
             return False
         key = btn.desktop_id
         if key and not btn.xids and key not in self.launching:
-            self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
-            styled(btn, 'launching')
+            self.expect_window(btn)
         context = Gdk.Display.get_default().get_app_launch_context()
         context.set_timestamp(timestamp)
         try:

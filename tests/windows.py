@@ -26,5 +26,9 @@ if os.environ.get('ARARA_ISOLATED') == 'yes':
         windows['Mar'].destroy()
         return False
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, close_one)
+    def ask_attention():  # Mar, which the test leaves without focus, asks to be looked at.
+        windows['Mar'].set_urgency_hint(True)
+        return True
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, ask_attention)
     GLib.timeout_add_seconds(30, Gtk.main_quit)
     Gtk.main()

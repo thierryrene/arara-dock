@@ -74,6 +74,268 @@ class Components(unittest.TestCase):
         self.assertEqual((app.launch.call_count, apps.error.call_count), (3, 2))
         self.assertFalse(apps.launching)
 
+    def wheel(self, button, direction, time):
+        return self.dock.apps.scroll(button, SimpleNamespace(direction=direction, time=time))
+
+    def test_wheel_walks_the_windows(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        down, up = Gdk.ScrollDirection.DOWN, Gdk.ScrollDirection.UP
+        self.assertTrue(button.get_events() & Gdk.EventMask.SCROLL_MASK)
+        with patch.object(apps, 'screen') as screen, patch.object(apps, 'activate') as activate:
+            screen.get_active_window.return_value = None
+            self.assertFalse(self.wheel(button, down, 0))  # No windows: nothing happens.
+            button.xids, apps.history = (1, 2, 3), [2, 3, 1]
+            for time, direction in ((1000, down), (1020, down), (1400, down), (1800, up)):
+                self.assertTrue(self.wheel(button, direction, time))
+                if activate.called:
+                    active = activate.call_args[0][0]
+                    screen.get_active_window.return_value = SimpleNamespace(
+                        get_xid=lambda xid=active: xid)
+            # The second notch came too fast.
+            self.assertEqual([call[0][0] for call in activate.call_args_list], [2, 3, 2])
+            self.assertFalse(self.wheel(button, Gdk.ScrollDirection.LEFT, 3000))
+        button.xids = ()
+
+    def test_middle_click_opens_another(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        app = button.info = Mock()
+        app.list_actions.return_value = []
+        inside = SimpleNamespace(button=2, x=5, y=5)
+        apps.clicked(button, app, 'Teste')
+        self.assertTrue(apps.release(button, inside))  # Not held back by the launch guard.
+        self.assertTrue(apps.release(button, inside))
+        self.assertEqual(app.launch.call_count, 3)
+        self.assertIn(button.desktop_id, apps.launching)
+        self.assertFalse(apps.release(button, SimpleNamespace(button=2, x=-3, y=5)))
+        self.assertFalse(apps.release(button, SimpleNamespace(button=1, x=5, y=5)))
+        app.list_actions.return_value = ['new-window']
+        apps.release(button, inside)
+        self.assertEqual((app.launch.call_count, app.launch_action.call_args[0][0]),
+                         (3, 'new-window'))
+        apps.end_launch(button.desktop_id)
+        app.list_actions.return_value = []
+        app.launch.side_effect = GLib.Error('falhou')
+        apps.error = Mock()
+        apps.release(button, inside)
+        apps.error.assert_called_once()
+        self.assertFalse(apps.launching)
+
+    def menu_window(self, xid, instance='firefox', active=False):
+        return SimpleNamespace(
+            get_xid=lambda: xid, get_name=lambda: 'Página %d' % xid, is_active=lambda: active,
+            get_class_group_name=lambda: 'Google-chrome', get_class_instance_name=lambda: instance,
+            get_icon=lambda: None, get_icon_is_fallback=lambda: True)
+
+    def menu_labels(self, menu):
+        return ['-' if isinstance(row, Gtk.SeparatorMenuItem) else row.get_label()
+                for row in menu.get_children()]
+
+    def fake_entry(self, *actions):
+        info = Mock()
+        info.list_actions.return_value = list(actions)
+        info.get_action_name.side_effect = {'new-window': 'New Window', 'private': 'Anônima'}.get
+        return info
+
+    def test_menu_of_a_pinned_application(self):
+        apps = self.dock.apps
+        apps.prefs['tabs'] = False
+        button = apps.get_children()[0]
+        info = button.info = self.fake_entry('new-window', 'private')
+        apps.open_menu(button, None)
+        self.assertEqual(self.menu_labels(apps.menu), ['Anônima', '-', 'Abrir', 'Desafixar'])
+        windows = [self.menu_window(1), self.menu_window(2, active=True)]
+        with patch.object(apps, 'live', return_value=windows):
+            apps.open_menu(button, None)
+        self.assertEqual(self.menu_labels(apps.menu), [
+            'Anônima', '-', 'Página 1', '● Página 2', '-', 'Nova janela', 'Desafixar', '-',
+            'Fechar todas'])
+        rows = {row.get_label(): row for row in apps.menu.get_children()}
+        with patch.object(apps, 'activate') as activate, \
+                patch.object(apps, 'close_window') as close, \
+                patch.object(self.dock, 'reorder') as reorder:
+            rows['Anônima'].activate()
+            rows['Página 1'].activate()
+            rows['Fechar todas'].activate()
+            rows['Desafixar'].activate()
+            rows['Nova janela'].activate()
+        self.assertEqual(info.launch_action.call_args_list[0][0][0], 'private')
+        self.assertEqual(info.launch_action.call_args_list[1][0][0], 'new-window')
+        activate.assert_called_once_with(1)
+        self.assertEqual([call[0][0] for call in close.call_args_list], [1, 2])
+        reorder.assert_called_once_with(
+            [key for key in self.prefs['pins'] if key != info.get_id()])
+        apps.prefs['titles'] = False
+        with patch.object(apps, 'live', return_value=windows[:1]):
+            apps.open_menu(button, None)
+        self.assertEqual(self.menu_labels(apps.menu)[2], 'Janela 1')
+        apps.close_menu()
+        self.assertIsNone(apps.menu)
+
+    def test_menu_of_web_and_unpinned_applications(self):
+        apps = self.dock.apps
+
+        def kinds(window, info=None):
+            tile = apps.tile(None, [window], info)
+            with patch.object(apps, 'live', return_value=[window]):
+                found = [item.kind for item in apps.menu_items(tile)]
+            tile.destroy()
+            return found
+
+        web = self.menu_window(1, 'crx_' + 'a'*32)
+        # Neither has an entry to launch or pin: only the window itself can be handled.
+        for window in (web, self.menu_window(1, 'arara-other')):
+            self.assertEqual(kinds(window), ['window', 'separator', 'close'])
+        installed = self.fake_entry()
+        installed.get_display_name.return_value = 'Conversa'
+        installed.get_icon.return_value = None
+        installed.get_id.return_value = 'chrome-%s-Default.desktop' % ('a'*32)
+        self.assertEqual(kinds(web, installed),
+                         ['window', 'separator', 'open', 'pin', 'separator', 'close'])
+
+    def test_menu_pins_and_unpins(self):
+        apps = self.dock.apps
+        key = apps.get_children()[0].desktop_id
+        with patch('araradock.dock.save'):
+            apps.open_menu(apps.get_children()[0], None)
+            next(r for r in apps.menu.get_children() if r.get_label() == 'Desafixar').activate()
+        settle(200)
+        self.assertNotIn(key, self.dock.saved['pins'])
+        self.assertNotIn(key, [b.desktop_id for b in apps.get_children()])
+
+    def test_menu_keeps_the_dock_and_is_released(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        dock.prefs['hide'] = 'auto'
+        gone = []
+        with patch.object(dock, 'get_application') as application:
+            application.return_value.get_windows.return_value = []
+            for _ in range(20):
+                apps.open_menu(button, None)
+                apps.menu.weak_ref(lambda: gone.append(True))
+                apps.menu.popdown()  # As Escape or a click outside does.
+                settle(20)
+                self.assertIsNone(apps.menu)
+            apps.open_menu(button, None)
+            dock.grace = 0
+            dock.visibility()
+            self.assertFalse(dock.hidden)
+            self.assertFalse(apps.open_list(button, True) or apps.overview)
+            apps.close_menu()
+            dock.grace = 0
+            with patch.object(Gdk.Device, 'get_position', return_value=(None, 700, 700)):
+                dock.visibility()
+            self.assertTrue(dock.hidden)
+        self.assertEqual(Gtk.Menu.get_for_attach_widget(button), [])
+        self.assertEqual(len(gone), 20)
+
+    def urgent_window(self, xid):
+        window = SimpleNamespace(asking=False, active=False)
+        window.get_xid, window.get_transient = lambda: xid, lambda: None
+        window.needs_attention = lambda: window.asking
+        window.is_active = lambda: window.active
+        return window
+
+    def test_urgent_window_marks_its_launcher(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        window = self.urgent_window(7)
+
+        def change(asking):
+            window.asking = asking
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+            return button.get_style_context().has_class('urgent')
+
+        self.assertTrue(change(True))
+        self.assertFalse(change(False))
+        change(True)
+        with patch.object(apps, 'screen') as screen:  # Focused: seen, even if it keeps asking.
+            screen.get_active_window.return_value = window
+            apps.focus_changed()
+        self.assertFalse(button.get_style_context().has_class('urgent'))
+        window.active = True
+        self.assertFalse(change(True))
+        window.active = False
+
+        # A hidden dock comes back once for each request, unless a full screen window is on top.
+        with patch.object(apps, 'screen') as screen, patch.object(dock, 'reveal') as reveal:
+            screen.get_active_window.return_value = None
+            dock.hidden = True
+            self.assertTrue(change(True))
+            apps.mark_urgency()
+            reveal.assert_called_once_with()
+            change(False)
+            screen.get_active_window.return_value = SimpleNamespace(is_fullscreen=lambda: True)
+            change(True)
+            reveal.assert_called_once_with()
+            change(False)
+            # A window left out by the workspace filter has no tile to mark or announce.
+            screen.get_active_window.return_value = None
+            button.xids = ()
+            self.assertFalse(change(True))
+            reveal.assert_called_once_with()
+        dock.hidden = False
+
+    def test_urgency_has_two_sources(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        window = self.urgent_window(7)
+        uri = 'application://' + button.desktop_id
+
+        def marked():
+            return button.get_style_context().has_class('urgent')
+
+        def ask(asking):
+            window.asking = asking
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+
+        with patch.object(dock, 'signal_attention') as announce:
+            dock.entries.update(':1.99', uri, {'urgent': True})
+            settle(250)
+            self.assertTrue(marked())
+            apps.mark_urgency()
+            announce.assert_called_once_with()
+            ask(True)
+            ask(False)  # The application still says so.
+            self.assertTrue(marked())
+            ask(True)
+            dock.entries.update(':1.99', uri, {'urgent': False})
+            settle(250)
+            self.assertTrue(marked())  # So does the window manager.
+            ask(False)
+            self.assertFalse(marked())
+
+    def test_separators_have_no_menu_or_urgency(self):
+        a, b = self.icons[:2]
+        self.dock.saved = dict(self.dock.saved, pins=[a, 'separator_1', b])
+        self.dock.prefs['pins'] = self.dock.saved['pins']
+        apps = self.dock.apps
+        apps.reload()
+        line = apps.get_children()[1]
+        apps.mark_urgency()
+        apps.focus_changed()
+        self.assertFalse(line.get_style_context().has_class('urgent'))
+        self.assertFalse(line.get_events() & Gdk.EventMask.SCROLL_MASK)
+        self.assertEqual(Gtk.Menu.get_for_attach_widget(line), [])
+        apps.run_item(None, SimpleNamespace(kind='pin', arg=None), 'separator_1')
+        self.assertEqual(self.dock.saved['pins'], [a, 'separator_1', b])
+
+    def test_locked_icons_disable_pinning_in_the_menu(self):
+        apps = self.dock.apps
+        apps.prefs['locked'] = True
+        button = apps.get_children()[0]
+        apps.open_menu(button, None)
+        rows = {row.get_label(): row for row in apps.menu.get_children()}
+        self.assertFalse(rows['Desafixar'].get_sensitive())
+        self.assertTrue(rows['Abrir'].get_sensitive())
+        with patch.object(self.dock, 'reorder') as reorder:
+            apps.run_item(None, SimpleNamespace(kind='unpin', arg=None), button.group_key)
+        reorder.assert_not_called()
+        apps.close_menu()
+
     def test_window_signals(self):
         class Window(GObject.Object):
             __gsignals__ = {
@@ -89,6 +351,12 @@ class Components(unittest.TestCase):
                 return 0
 
             instance = group = 'firefox'
+
+            def needs_attention(self):
+                return False
+
+            def is_active(self):
+                return False
 
             def get_class_instance_name(self):
                 return self.instance
@@ -1420,6 +1688,38 @@ class Components(unittest.TestCase):
                 view.key(view, press_enter)
             activate.assert_called_once_with(5)
             self.assertEqual((view.capture_timer, view.capture_idle, view.shots), (None, None, {}))
+
+    def test_preview_card_close_button(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        windows = self.fake_windows(3)
+        button.xids = (1, 2, 3)
+
+        def shut(card):
+            found = []
+
+            def walk(widget):
+                if widget.get_style_context().has_class('shut'):
+                    found.append(widget)
+                elif isinstance(widget, Gtk.Container):
+                    widget.foreach(walk)
+            walk(card)
+            return found[0]
+
+        with patch.object(apps, 'live', return_value=windows), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail):
+            apps.overview = view = Overview(apps, button, True)
+            self.addCleanup(view.destroy)
+            settle(300)
+            card = view.cards.get_children()[1]
+            self.assertEqual(shut(card).get_accessible().get_name(), 'Fechar janela')
+            with patch.object(apps, 'close_window') as close:
+                shut(card).clicked()
+            close.assert_called_once_with(2)
+            self.assertFalse(view.passive)  # It stays open although it is about to shrink.
+            del windows[1]  # What the window-closed signal leads to.
+            view.render(view.groups)
+            self.assertEqual([c.action for c in view.cards.get_children()], [1, 3])
 
     def test_preview_refresh_stops_with_the_panel(self):
         apps = self.dock.apps
