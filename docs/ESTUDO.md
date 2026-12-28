@@ -1,0 +1,179 @@
+# Estudo técnico — do Plank ao Arara
+
+## Evidência e delimitação
+
+Ambiente consultado: Ubuntu 20.04.6 x86-64, GNOME/X11, GTK 3.24, Wnck 3.36, Python do sistema 3.8. Pacote Plank do PPA ricotz 0.11.89+git20231220.7d76a21a. O catálogo APT local não ofereceu atualização; isso não descreve todos os repositórios existentes. A comparação estática partiu de duas árvores públicas obtidas em pasta temporária para consulta, não vinculadas ao Arara:
+
+- [ricotz/plank, 7d76a21a](https://github.com/ricotz/plank/tree/7d76a21a4d5fe9771316fe2279fa414e29636586), correspondente ao identificador da versão instalada, não uma reprodução binária do pacote. [Correção seguinte](https://github.com/ricotz/plank/commit/396b87108a798912baa06db3e7bfe9862189c39b).
+- [Plank Reloaded 0.11.179, 051f98b](https://github.com/zquestz/plank-reloaded/tree/051f98b465c306ebe98abfcf99af453b2d8398c6), [projeto](https://plankreloaded.org/). Referência para modularidade, integração X11 e evolução de docklets, não base copiada para o novo app.
+
+Revisão dirigida aos fluxos do produto; não é auditoria de toda a árvore, infraestrutura ou segurança. Os fontes consultados não foram compilados nem modificados. O binário já instalado foi executado posteriormente na medição isolada abaixo.
+
+## Mapa da arquitetura original
+
+| Componente | Responsabilidade observada | Decisão para Arara |
+|---|---|---|
+| lib/DockController.vala, initialize, providers | coordena preferências por instância, itens, janelas, gerentes de posição, arraste, ocultação e renderização | separar janela, lógica de apps, mídia, monitor e persistência |
+| lib/Services/WindowControl.vala, smart_focus | combina BAMF e Wnck; seleciona janelas, considera workspace e filtra skip_tasklist | Wnck + arquivos desktop; heurística de classe é limitada, validar antes de prometer paridade |
+| lib/HideManager.vala, PositionManager, Widgets/DockWindow | geometria e interação com bordas | posição pela área útil e tamanho alocado, ocultação adiada até testes |
+| lib/DockRenderer.vala, Drawing/DockTheme, Widgets/PreferencesWindow | desenho, animações, temas e ajustes | CSS GTK e Cairo; JSON próprio; não importar preferências ou código dos temas |
+| docklets/CPUMonitor e Docklets/ | extensão especializada | amostrador Linux sem GTK, widget descartável; mídia por eventos independentes |
+
+## Achados que mudam o desenvolvimento
+
+| Local / prioridade | Causa e efeito | Tratamento e teste |
+|---|---|---|
+| CPUMonitorDockItem.vala:update, média | usa média suavizada com piso de 0,01, primeira medida desde boot e omite steal. Pode mostrar atividade artificial e mascarar oscilações. | Delta após duas leituras, incluir steal sem somar guest duas vezes; 0%, 100%, reinício e regressão de contadores testados. |
+| Mesmo método, média | interpreta as três primeiras linhas de meminfo por posição, sem validar o resultado das leituras. O formato do host hoje funciona, mas a dependência é frágil. | Usar MemTotal e MemAvailable por chave e verificar unidade e denominador. Testes de ordem, ausência, recuperação e valores inválidos. |
+| HideManager:handle_leave_notify_event, média | versão instalada envia (-1,-1) em vez do ponto real. O commit seguinte reverte isso e cita o bug 1786509. Sintoma local não reproduzido. | O Arara já tem ocultação automática e inteligente. Falta testar na sessão real saída por bordas, passagem para painel filho e múltiplos monitores. |
+| preferences.ui, baixa | ajuste de atrasos vai até 2500 ms, mas o esquema permite mais. Efeitos do tema não são expostos. | Não tomar limite visual como contrato. O gerenciador complementar anterior trata esse caso; o Arara oferece ocultação automática e inteligente, sem ajuste de atraso para ela. |
+
+[Contadores do kernel](https://docs.kernel.org/filesystems/proc.html) · [MPRIS](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). No Arara, idle inclui iowait; a série é uma média entre leituras de todos os núcleos. Memória usada = total − disponível, não total − livre. O histórico de CPU e RAM não vai ao disco; o de tráfego de rede, desde 2026-12-28, vai ([Rede](#rede-letra-e-espaçamento--2026-12-28)).
+
+## Linguagem
+
+| Opção | Ganho | Custo neste sistema |
+|---|---|---|
+| Python 3.8 + [PyGObject](https://pygobject.gnome.org/) / GTK 3 | UI nativa, GI para Wnck, Gio, Cairo disponíveis; testes rápidos | interpretador e memória residente a medir; não é binário compilado |
+| Vala + GTK 3 | compila via C, natural para manter um fork e reaproveitar APIs GNOME | valac ausente; APT oferece 0.48.6, Reloaded requer >=0.48.18 em meson.build. A restrição é do fork, não de todo projeto Vala |
+| Rust + gtk-rs | garantias de tipos e opção para serviços de longa duração | Cargo/rustc não localizados no PATH; validar bindings GTK 3/Wnck e versões do Focal |
+| C/C++ + GTK | controle de recursos e ABI direta | cabeçalhos GTK não detectados via pkg-config, gestão manual de ciclo de vida e maior custo inicial |
+
+**Decisão reversível:** prototipar com GTK nativo via Python já disponível. Trocar apenas com medições e necessidade demonstrada. X11 é o limite do backend de janelas atual, não da linguagem. Sem WebView, servidor web ou atualização do sistema.
+
+## Medição exploratória local da edição X11
+
+Uma rodada com Xvfb, Mutter, barramento privado, perfis temporários; 5 segundos por condição depois de 0,7 s de estabilização. Detecção da janela DOCK por libwnck em intervalos de ~20 ms. CPU em porcentagem de um núcleo, memória no fim de cada amostra em MiB via smaps_rollup. Apenas processo principal, sem Mutter, BAMF ou host opcional. A segunda condição tem serviço MPRIS com metadados simulados em Playing, não decodificação de áudio. Os recursos dos dois apps são diferentes.
+
+| App | Janela detectada | Condição | CPU | RSS | PSS | Trocas voluntárias/s (thread principal) |
+|---|---:|---|---:|---:|---:|---:|
+| Arara | 227 ms | ocioso | 0,2% | 60,4 | 28,8 | 15,8 |
+| Arara | — | MPRIS | 0,2% | 60,5 | 28,7 | 16,2 |
+| Plank | 185 ms | ocioso | 0,0% | 42,6 | 17,2 | 0,2 |
+| Plank | — | MPRIS | 0,0% | 42,6 | 17,2 | 0,0 |
+
+0,0% significa abaixo da resolução da amostra; trocas voluntárias não são contagem de wakeups. O Plank registrou aviso de Matcher/BAMF e tema somente leitura nesse ambiente. A diferença de 11,6 MiB de PSS em repouso merece acompanhamento; não justifica por si só reescrita. Repetir com perfis representativos antes de extrapolar. A falha Cairo em capturas foi localizada no caminho de teste Gdk.pixbuf_get_from_window, substituído pela renderização do próprio widget em ImageSurface.
+
+[PSI do Linux](https://docs.kernel.org/accounting/psi.html) · [Controle de posição MPRIS](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html).
+
+## Revisão de design e processamento · Arara Vidro
+
+### Antes e depois, no mesmo protocolo
+
+O ponto de comparação aqui é a edição anterior do **Arara**, não o Plank. Três processos por versão, 10 s por estado por processo, 0,7 s de estabilização, primeiro repouso e depois serviço MPRIS em Playing com título fictício. Perfil limpo em Xvfb/Mutter; D-Bus privado, painel fechado, monitor compacto habilitado e sem interação. O teste mede apenas o processo do dock, não GPU/compositor, navegador, host opcional ou áudio. Reproduzir com:
+
+    ARARA_ONLY=yes ARARA_RUNS=3 ARARA_SECONDS=10 ARARA_TIMEOUT=120 ARARA_BENCH=yes ./tests/check-ui.sh
+
+| Mediana | Repouso anterior | Repouso novo | MPRIS anterior | MPRIS novo |
+|---|---:|---:|---:|---:|
+| CPU (% de 1 núcleo) | 0,2 | 0,1 | 0,2 | 0,1 |
+| RSS (MiB) | 60,5 | 49,0 | 60,6 | 57,2 |
+| PSS (MiB) | 28,2 | 23,3 | 28,4 | 25,9 |
+| Trocas voluntárias da thread principal/s | 15,9 | 7,4 | 15,7 | 7,3 |
+
+Janela detectada em mediana de 226 ms nas duas versões. CPU nova variou de 0,1 a 0,2% em ambas as condições. Uma diferença de 0,1 ponto percentual coincide com a resolução do contador nesta janela; não concluir ganho percentual de CPU, autonomia ou FPS. A PSS divide memória compartilhada proporcionalmente; o resultado varia conforme os outros processos. Trocas de contexto não são uma contagem de wakeups. A rodada nova ocorreu após mudanças de temporização e do material, antes dos retoques finais nas bordas e reúso incremental de lançadores. Não se atribuem ganhos individuais a nenhuma mudança.
+
+### Achados no código e decisões
+
+- **Médio · apps.py, zoom/animate:** redimensionar Gtk.Image ou criar pixbuf por quadro causava novo cálculo de layout e movimentação do dock. Textura por ícone no maior tamanho necessário, área estável e callback de quadro apenas durante os 170 ms de transição. Teste: zoom altera o ícone e termina sem mudar a posição da janela. Custo: reservar espaço para a lente pode reduzir o número de ícones visíveis; há rolagem.
+- **Médio · dock.py, visibility:** o ciclo de 180 ms rodava até com ocultação desligada. Agora só o modo automático/inteligente precisa dessa frequência. Para tela cheia isolada, o relógio de segundos compartilha ciclos com as métricas, com possível atraso até o próximo ciclo. Com ambos desligados não há timer de visibilidade.
+- **Médio · core.py, Monitor.sample:** os núcleos, swap e PSI eram calculados o tempo todo. O resumo calcula apenas totais, e a abertura inicia a série por núcleo sem duplicar o histórico. O primeiro percentual por núcleo aguarda dois pontos. A leitura de CPU/RAM e os avisos continuam com o dock escondido, mas a visualização só é redesenhada quando visível.
+- **Baixo · widgets.py, Music:** módulos de rede e executor de capas são carregados sob demanda. Desde 2026-12-28, o módulo da letra é carregado junto com os widgets e traz o cliente HTTP mesmo com a letra desligada; nenhuma conexão é feita por isso. O player expandido avança uma vez por segundo e a resposta inicial de posição atualiza a barra sem esperar o próximo ciclo. O modo compacto não consulta posição.
+- **Baixo · apps.py, reload:** preservar grupos que continuam com os mesmos XIDs evita refazer ícones e botões ao abrir outra janela. A suíte valida a identidade do primeiro lançador e o encerramento dos testes sem segurar Wnck.Window.
+- **Visual · glass.py:** borda, reflexos e transparência reais via canal alfa do compositor. O material não lê pixels de outros apps; quem lê, desde 2026-12-28, são só as [prévias de janelas](#prévias-de-janelas-e-processos--2026-12-28). Não há desfoque de fundo do sistema nem dependência de extensões do GNOME. A prévia do dock nas preferências é uma ilustração, não uma captura da mesa.
+
+## Medição de 2026-12-27
+
+Três processos por configuração, 10 s por estado, 0,7 s de estabilização, repouso e depois MPRIS em Playing com título fictício. Xephyr aninhado (1600×1200), Mutter 3.36.9, D-Bus privado, perfil temporário, painéis fechados e sem interação. O Plank não foi executado nesta rodada. Reproduzir com um Xephyr em `:97`:
+
+    ARARA_ONLY=yes ARARA_RUNS=3 ARARA_SECONDS=10 ARARA_TIMEOUT=420 ARARA_BENCH=yes ARARA_DISPLAY=:97 ./tests/check-ui.sh
+
+Comparação da configuração padrão com a medição anterior. O servidor X mudou (antes Xvfb) e o código ganhou reserva de espaço, sombra e outras alterações; as colunas não são o mesmo ensaio e as diferenças não podem ser atribuídas a uma mudança.
+
+| Mediana | Repouso anterior (Xvfb) | Repouso em 2026-12-27 (Xephyr) | MPRIS anterior (Xvfb) | MPRIS em 2026-12-27 (Xephyr) |
+|---|---:|---:|---:|---:|
+| CPU (% de 1 núcleo) | 0,1 | 0,1 | 0,1 | 0,2 |
+| RSS (MiB) | 49,0 | 50,0 | 57,2 | 59,0 |
+| PSS (MiB) | 23,3 | 22,9 | 25,9 | 25,7 |
+| Trocas voluntárias da thread principal/s | 7,4 | 4,0 | 7,3 | 4,0 |
+
+Por configuração, na mesma rodada:
+
+| Configuração | Estado | CPU % | RSS | PSS | Trocas/s, thread principal | Trocas/s, todas as threads |
+|---|---|---:|---:|---:|---:|---:|
+| Padrão | repouso | 0,1 | 50,0 | 22,9 | 4,0 | 4,0 |
+| Padrão | MPRIS | 0,2 | 59,0 | 25,7 | 4,0 | 4,0 |
+| `metrics=false` | repouso | 0,0 | 46,3 | 21,7 | 1,0 | 1,0 |
+| `metrics=false` | MPRIS | 0,0 | 58,3 | 25,2 | 1,0 | 1,0 |
+| `fullscreen=false` | repouso | 0,1 | 49,8 | 22,9 | 4,5 | 4,5 |
+| `fullscreen=false` | MPRIS | 0,1 | 59,0 | 25,8 | 3,5 | 3,5 |
+
+Janela detectada em mediana de 226 ms na configuração padrão. Na configuração padrão, as trocas variaram de 3,5 a 5,0 por segundo entre processos. Sem métricas ficaram em 1,0, o que associa a maior parte delas, neste ambiente, ao widget de CPU/RAM. Desligar a ocultação em tela cheia não mostrou diferença distinguível dessa variação. Nas amostras, a soma das threads foi igual à da thread principal. CPU de 0,0 a 0,2% está na resolução do contador; trocas de contexto não são contagem de wakeups, e nada aqui mede autonomia, FPS, GPU ou compositor.
+
+### Observação na sessão real
+
+Uma leitura de 20 s em 2026-12-27 numa sessão GNOME/X11 em uso, com o Arara (tema Vidro, em cima, 42 px, métricas ligadas) e o Plank abertos ao mesmo tempo, lendo `/proc` dos dois processos nos mesmos instantes. Sem interação com o dock.
+
+| App | Trocas voluntárias/s, todas as threads | CPU (% de 1 núcleo) | PSS (MiB) |
+|---|---:|---:|---:|
+| Arara | 12,3 | 0,15 | 22,0 |
+| Plank | 17,0 | 0,10 | 21,9 |
+
+Uma leitura anterior de 20 s só do Arara deu 12,5 trocas/s na thread principal e 0,20% de CPU. A janela apareceu cerca de 2,1 s depois do comando, medido de fora em intervalos de 250 ms e incluindo a partida do interpretador; não é comparável aos 226 ms do benchmark, que mede outra coisa. Durante a leitura o título de uma janela mudava várias vezes por segundo, e cada mudança acorda qualquer programa que acompanha janelas; por isso os números são mais altos que os do ensaio isolado e não representam repouso. É uma amostra única: serve para dizer que, sob a mesma carga de eventos, os dois ficaram na mesma ordem de grandeza, não para afirmar qual é mais leve.
+
+### Observação de 2026-12-28
+
+Mesma sessão, com um player tocando, cinco janelas maximizadas e o dock em uso. A comparação de 5 min com o Plank não terminou: o Plank foi encerrado no meio da leitura. Ficaram leituras só do Arara, de `/proc`, somando todas as threads:
+
+| Situação | Duração | CPU (% de 1 núcleo) | Trocas voluntárias/s | PSS (MiB) |
+|---|---:|---:|---:|---:|
+| Preferências sendo ajustadas e dock em uso | 120 s | 3,20 | 117,6 | 82,7 |
+| Mesma instância, logo depois | 30 s | 1,43 | 70,6 | 82,7 |
+| Instância recém-aberta, sem interação, player tocando | 20 s | 0,30 | 8,3 | 41,5 |
+
+A diferença entre as duas primeiras linhas e a terceira levou a um vazamento: cada mudança de preferência reconstrói o dock, e a lista de aplicativos anterior ficava viva, ainda ligada aos sinais de janelas e de ícones. No X aninhado, doze reconstruções levavam o PSS de 35,5 para 44,4 MiB com treze listas vivas; com a correção ficam 36,6 MiB constantes e uma lista. Abrir, pesquisar e fechar as preferências quatro vezes custou 7 MiB na primeira vez e cerca de 0,3 MiB em cada uma das seguintes. Um perfil de 40 s com cProfile, sem interação, somou 0,3 s de Python, quase tudo na partida; em regime, uma leitura de métricas por segundo.
+
+O que estas leituras não dizem: a correção não foi medida na sessão real por tempo comparável; os 41,5 MiB da terceira linha incluem o carregamento da capa pela rede e não foram decompostos; wakeups reais, uso de horas e a comparação com o Plank continuam sem medição.
+
+## Prévias de janelas e processos · 2026-12-28
+
+### Como funciona
+
+- **Prévias (`preview.py`, `overview.py`).** O dock lê o conteúdo das janelas do aplicativo cujo painel está aberto, pela libX11: copia a janela para um pixmap, traz a imagem, reduz para no máximo 220x140 px lógicos e descarta a original. As janelas estrangeiras do GDK foram evitadas porque ficam em cache com o tamanho e o estado antigos, e reler uma delas depois de redimensionar ou fechar devolve memória velha ou derruba o Cairo. O servidor X não é travado durante a leitura: se a janela some no meio, a miniatura é descartada.
+- **Ritmo.** Uma leitura ao abrir, depois uma por segundo, e outra se a lista de janelas mudar. Uma janela por vez, em tempo ocioso do laço principal. Ao fechar, os timers param e as miniaturas são descartadas.
+- **O que não é lido.** Janelas minimizadas e de outros espaços recebem um aviso no lugar da miniatura. Sem compositor nada é lido, porque uma área coberta traria pixels de outras janelas.
+- **Processos (`core.py`, `Monitor`).** Com o painel de desempenho aberto, uma varredura por segundo de `/proc/<pid>/stat`: nome, tempo de CPU e páginas residentes, nunca a linha de comando. O nome tem até 15 caracteres, limite do kernel. A soma da memória por nome conta páginas compartilhadas uma vez por processo e superestima navegadores. A bateria é lida fora da thread da interface, a cada 10 s, porque o controlador de um notebook pode demorar mais de 100 ms.
+
+### Custo
+
+Nada disso roda com os painéis fechados. No servidor X aninhado:
+
+| Operação | Tempo aproximado |
+|---|---:|
+| Ler e reduzir uma janela de 1366x740 (mediana) | 5 a 9 ms |
+| Varrer cerca de 490 processos | 9 a 10 ms |
+
+Falta medir na sessão real: janelas em alta resolução, janelas aceleradas por GPU e muitas janelas grandes no mesmo painel. O custo da leitura cresce com o número de pixels da janela; não extrapolar a partir destes números. As tabelas de CPU e memória das seções anteriores são de antes destes recursos e não foram repetidas.
+
+## Rede, letra e espaçamento · 2026-12-28
+
+### Como funciona
+
+- **Rede (`core.py`, `Traffic`; `widgets.py`, `Network`).** Uma leitura de `/proc/net/dev` por segundo, com o painel aberto ou fechado. A velocidade é a diferença entre duas leituras. Havendo interfaces físicas, só elas contam, porque contêineres, pontes e túneis repetem o mesmo tráfego; o `/sys` só é consultado para uma interface nova.
+- **Histórico.** Os contadores do kernel recomeçam a cada inicialização da máquina, então o dock soma as diferenças por dia em `~/.local/share/arara-dock/traffic.json`. O arquivo guarda também o identificador da inicialização e os últimos contadores: se o dock reabre na mesma inicialização, o que passou com ele fechado entra no dia atual. Depois de reiniciar, o que passa antes de o dock abrir não é contado. A gravação ocorre no máximo uma vez por minuto, só se algo mudou, ao desligar o widget e ao encerrar o dock. Ficam os 400 dias mais recentes com registro.
+- **Letra (`lyrics.py`; `widgets.py`, `Music`).** Só com a opção ligada e o painel do player aberto. Um pedido HTTPS por faixa a `lrclib.net`, em outra thread, com limite de 8 s e 1 MiB, sem seguir redirecionamentos. As últimas 32 respostas ficam em memória, inclusive "não encontrada"; falhas não ficam, e a faixa é pedida de novo quando o painel reabre. Se o servidor pedir uma pausa (código 429), o dock espera o tempo indicado. A linha atual muda no mesmo relógio de um segundo da barra de progresso.
+- **Espaçamento (`dock.py`, `widgets.py`).** Com a ocultação em "Nunca", a reserva é a altura da barra mais 10 px até a borda da tela e mais 6 px de folga para as janelas. As reservas citadas em medições anteriores não têm essa folga. Os painéis abrem a 10 px da barra.
+
+### Custo
+
+O widget de rede é o único destes acréscimos que trabalha com os painéis fechados. Ele segue o mesmo ritmo de um segundo dos outros widgets e só redesenha quando o texto exibido muda.
+
+| Situação | CPU (%) | Trocas voluntárias/s | Memória |
+|---|---:|---:|---:|
+| X aninhado, padrão, repouso, com o widget de rede | 0,33 | 6 | — |
+| X aninhado, padrão, repouso, sem o widget de rede | 0,2 | 5 | — |
+| Sessão real, painéis fechados, 20 s, antes do widget de rede | 0,25 | — | 43 MiB |
+
+A diferença entre as duas primeiras linhas está dentro da variação entre rodadas; não dá para atribuí-la ao widget. A leitura da sessão real não foi repetida depois dele e não é comparável às do servidor aninhado.
+
+Falta verificar na sessão real: letra com um player de verdade, um mês de histórico de tráfego e o custo com tudo ligado.

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 120" role="img" aria-labelledby="t d" font-family="Lato, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Arara Dock themes</title>
+  <desc id="d">Color swatches of the five themes: Noite, Oceano, Vidro, Ameixa, Neve. Not screenshots.</desc>
+  <defs>
+    <linearGradient id="noite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#252f44"/><stop offset="1" stop-color="#111728"/></linearGradient>
+    <linearGradient id="oceano" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#114d63"/><stop offset="1" stop-color="#05273d"/></linearGradient>
+    <linearGradient id="vidro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#304460"/><stop offset="1" stop-color="#18273e"/></linearGradient>
+    <linearGradient id="ameixa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c3656"/><stop offset="1" stop-color="#2c1a39"/></linearGradient>
+    <linearGradient id="neve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fcff"/><stop offset="1" stop-color="#dbe6f6"/></linearGradient>
+  </defs>
+  <rect x="10" y="10" width="160" height="100" rx="12" fill="url(#noite)" stroke="#a9d3ff" stroke-width="1.5"/>
+  <text x="90" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Noite</text>
+  <text x="90" y="82" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">noite</text>
+  <rect x="180" y="10" width="160" height="100" rx="12" fill="url(#oceano)" stroke="#7af4f0" stroke-width="1.5"/>
+  <text x="260" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Oceano</text>
+  <text x="260" y="82" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">oceano</text>
+  <rect x="350" y="10" width="160" height="100" rx="12" fill="url(#vidro)" stroke="#c8f5ff" stroke-width="1.5"/>
+  <text x="430" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Vidro</text>
+  <text x="430" y="82" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">vidro</text>
+  <rect x="520" y="10" width="160" height="100" rx="12" fill="url(#ameixa)" stroke="#ffbec7" stroke-width="1.5"/>
+  <text x="600" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Ameixa</text>
+  <text x="600" y="82" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">ameixa</text>
+  <rect x="690" y="10" width="160" height="100" rx="12" fill="url(#neve)" stroke="#7f95b3" stroke-width="1.5"/>
+  <text x="770" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#1b2a44">Neve</text>
+  <text x="770" y="82" text-anchor="middle" font-size="13" fill="#1b2a44" opacity=".75">neve</text>
+</svg>
