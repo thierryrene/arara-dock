@@ -6,13 +6,15 @@ from gi.repository import Gio, GLib, Wnck
 from .widgets import Gtk, Gdk, styled
 from .overview import Overview
 from .tabs import family
-from .entries import place
+from .entries import asks_again, place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
 from .glass import paint_icon, texture
 from .stacks import pin_dropped
 from .themes import indicator, look_of, progress
+from .bounce import PATIENCE
+from .bouncer import Bouncer
 from . import launcher
 
 ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
@@ -103,8 +105,10 @@ class Apps(Gtk.Box):
         self.dragging = False
         if not prefs['animations'] or prefs['zoom'] == 100:
             styled(self, 'still')  # no lens: CSS marks the hovered launcher instead
+        self.bouncer = Bouncer(self)
         self.accept_drops(self)  # the gaps between launchers and the separators' surroundings
         self.launching = {}  # desktop id -> timeout that gives up waiting for a window
+        self.arrived = set()  # xids opened while a launch waits, in case a filter hides them
         self.watched = {}  # xid -> (window, handler ids), released when the window closes
         self.index = None
         self.app_monitor = Gio.AppInfoMonitor.get()
@@ -118,6 +122,7 @@ class Apps(Gtk.Box):
             # Already asking when the dock started: marked, but nothing new to announce.
             self.note_request(win, signal=False)
         self.reload()
+        self.bouncer.clear()  # What was already marked when the list was built stays put.
 
     def stop_zoom(self):
         if self.unzoom_timer is not None:
@@ -133,6 +138,7 @@ class Apps(Gtk.Box):
             self.entries.listener = None
         self.close_menu()
         self.stop_zoom()
+        self.bouncer.clear()
         self.icons.disconnect(self.icon_handler)
         self.cancel_hover()
         for handler in self.handlers:
@@ -184,6 +190,8 @@ class Apps(Gtk.Box):
         self.watch(win)
         if win.get_pid() != os.getpid():
             self.note_request(win)
+            if self.launching or self.bouncer.bounces:
+                self.arrived.add(win.get_xid())
         self.schedule(screen, win)
 
     def window_closed(self, screen, win):
@@ -239,6 +247,10 @@ class Apps(Gtk.Box):
                     new = new or button.group_key not in self.flagged
                     urgent = True
             toggle(button, 'urgent', urgent)
+            if new:
+                self.bouncer.call(button.group_key)
+            elif not urgent:
+                self.bouncer.answered(button.group_key)
             fresh = fresh or new
         self.flagged = published
         self.answered &= published
@@ -291,22 +303,30 @@ class Apps(Gtk.Box):
                 groups[key] = (app, app, [])
         pins = Matcher([entry(group[0]) for group in groups.values() if group[0]], ambiguous,
                        loose=True)
+
+        def named(win):
+            return window_group(win.get_class_group_name(), win.get_class_instance_name(),
+                                pins, catalog) or str(win.get_xid())
+
+        away = []
         for win in self.screen.get_windows():
             if win.is_skip_tasklist() or win.get_window_type() not in (
                     Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG):
                 continue
             if (self.prefs['workspace'] and win.get_workspace()
                     and win.get_workspace() != self.screen.get_active_workspace()):
+                away.append(win)
                 continue
             if win.get_pid() == os.getpid():
                 continue
             if self.prefs['monitor_windows']:
                 here = self.sides[win.get_xid()] = self.here(win)
                 if not here:
+                    away.append(win)
                     continue
-            key = window_group(win.get_class_group_name(), win.get_class_instance_name(),
-                               pins, catalog) or str(win.get_xid())
+            key = named(win)
             groups.setdefault(key, (None, installed.get(key), []))[2].append(win)
+        self.answer_launches(away, named)
         for index, (key, (app, info, windows)) in enumerate(groups.items()):
             if windows:
                 self.end_launch(key)
@@ -319,6 +339,8 @@ class Apps(Gtk.Box):
                 btn.group_key = key
                 self.add(btn)
             elif not is_separator(key):
+                if any(win.get_xid() not in btn.xids for win in windows):
+                    self.bouncer.opened(key)
                 self.refresh(btn, app, info, windows)
                 if self.overview and self.overview.anchor is btn:
                     if windows:
@@ -333,6 +355,17 @@ class Apps(Gtk.Box):
         self.mark_urgency()
         if self.hovered and self.get_mapped() and self.get_children() != before:
             self.zoom(self.hovered)
+
+    def answer_launches(self, away, named):
+        """A window that opens where a filter hides it is still the one its launch waits for."""
+        self.arrived &= {win.get_xid() for win in away}
+        for win in away:
+            xid = win.get_xid()
+            key = named(win) if xid in self.arrived else str(xid)
+            if key != str(xid):  # Otherwise its class may still come.
+                self.arrived.discard(xid)  # It answers one launch, not the next.
+                self.end_launch(key)
+                self.bouncer.opened(key)
 
     def show_marks(self):
         """Counters and progress on the tiles; only the ones that changed are redrawn."""
@@ -350,6 +383,9 @@ class Apps(Gtk.Box):
             value = marks.get(btn.group_key)
             if value != btn.mark:
                 changed = True
+                if asks_again(btn.mark, value):
+                    self.flagged.discard(btn.group_key)
+                    self.answered.discard(btn.group_key)
                 btn.mark = value
                 btn.get_accessible().set_description(describe(value))
                 btn.image.queue_draw()
@@ -360,6 +396,8 @@ class Apps(Gtk.Box):
         # A destroyed tile sends no leave or drag-end: drop every reference to it.
         if self.menu and self.menu.get_attach_widget() is btn:
             self.close_menu()
+        if not is_separator(btn.group_key):
+            self.bouncer.release(btn)
         btn.destroy()
         self.moving = [move for move in self.moving if move[0] is not btn]
         if btn is self.drag_source:
@@ -459,6 +497,8 @@ class Apps(Gtk.Box):
         btn.add(btn.image)
         btn.xids, btn.gicon, btn.base = (), None, None
         btn.mark = None
+        btn.rise = None  # how far a bounce takes the icon off the tile; None at rest
+        btn.column = None  # the part of the window that bounce was last drawn in
         self.refresh(btn, app, info, windows)
         self.load_icon(btn)
         if btn.desktop_id in self.launching and not windows:
@@ -521,8 +561,9 @@ class Apps(Gtk.Box):
         key = btn.desktop_id
         if key in self.launching:
             GLib.source_remove(self.launching[key])
-        self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
+        self.launching[key] = GLib.timeout_add(PATIENCE * 1000, self.launch_expired, key)
         styled(btn, 'launching')
+        self.bouncer.open(btn.group_key)
 
     def dismiss_popups(self):
         self.cancel_hover()
@@ -564,8 +605,10 @@ class Apps(Gtk.Box):
         action = launcher.new_window_action(info.list_actions())
         if not btn.xids and btn.desktop_id:
             self.expect_window(btn)
+        self.bouncer.open(btn.group_key)
         if not self.launch(info, action):
             self.end_launch(btn.desktop_id)
+            self.bouncer.opened(btn.group_key)
 
     def launch(self, info, action=None):
         context = Gdk.Display.get_default().get_app_launch_context()
@@ -640,7 +683,10 @@ class Apps(Gtk.Box):
         elif btn is None or btn.info is None:
             return
         elif item.kind == 'action':
-            self.launch(btn.info, item.arg)
+            if not btn.xids and btn.desktop_id:
+                self.expect_window(btn)
+            if not self.launch(btn.info, item.arg):
+                self.end_launch(btn.desktop_id)
         elif item.kind == 'open':
             self.open_new(btn, btn.info)
         elif not self.prefs['locked']:
@@ -668,6 +714,7 @@ class Apps(Gtk.Box):
         for btn in self.launchers():
             if btn.desktop_id == key:
                 btn.get_style_context().remove_class('launching')
+                self.bouncer.opened(btn.group_key)
 
     def open_list(self, btn, passive):
         self.cancel_hover()
@@ -889,12 +936,15 @@ class Apps(Gtk.Box):
         key = btn.desktop_id
         if key and not btn.xids and key not in self.launching:
             self.expect_window(btn)
+        elif btn.xids:
+            self.bouncer.open(btn.group_key)
         context = Gdk.Display.get_default().get_app_launch_context()
         context.set_timestamp(timestamp)
         try:
             app.launch_uris(uris, context)
         except GLib.Error as exc:
             self.end_launch(key)
+            self.bouncer.opened(btn.group_key)
             self.error(exc.message)
             return False
         return True

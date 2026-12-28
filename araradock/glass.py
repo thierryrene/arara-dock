@@ -193,18 +193,35 @@ def count_badge(cr, limit, x, y, size, text):
     cr.restore()
 
 
-def paint_icon(area, cr, btn, tint, edge, fill=MARK):
-    """tint is the colour of the running and active marks, fill the one of the progress bar."""
+def icon_box(area, btn, top):
+    """The art to use and where its square goes on the tile: source, x, y, size."""
     w, h = area.get_allocated_width(), area.get_allocated_height()
     size = min(btn.icon_size, w, h-8)
-    top = edge == 'top'  # the indicator sits on the screen-edge side
     x, y = (w-size)/2, (h-size-6)/2
     source = btn.texture
     if size == btn.rest:  # snap to device pixels; zoom frames stay subpixel to move smoothly
         source, s = btn.rest_texture, area.get_scale_factor()
         x, y = round(x*s)/s, round(y*s)/s
-    if top:
-        y = h - size - y
+    return source, x, h - size - y if top else y, size
+
+
+def paint_art(area, cr, btn, top, fill=MARK):
+    """The icon with what travels along when it bounces: its counter and progress, in fill."""
+    source, x, y, size = icon_box(area, btn, top)
+    emblem(cr, source, x, y, size)
+    mark = getattr(btn, 'mark', None)
+    if mark:
+        if mark.progress is not None:
+            progress_bar(cr, x, y, size, mark.progress / 100, fill)
+        if mark.count:
+            count_badge(cr, area.get_allocated_width(), x, y, size, mark.count)
+
+
+def paint_icon(area, cr, btn, tint, edge, fill=MARK):
+    """tint is the colour of the running and active marks, fill the one of the progress bar."""
+    w, h = area.get_allocated_width(), area.get_allocated_height()
+    top = edge == 'top'  # the indicator sits on the screen-edge side
+    size = icon_box(area, btn, top)[3]
     # Specular glint follows the same finite animation as the lens.
     if size > btn.rest:
         amount = (size - btn.rest) / max(1, btn.limit - btn.rest)
@@ -215,13 +232,8 @@ def paint_icon(area, cr, btn, tint, edge, fill=MARK):
         g.add_color_stop_rgba(1, .68, .86, 1, 0)
         cr.set_source(g)
         cr.paint()
-    emblem(cr, source, x, y, size)
-    mark = getattr(btn, 'mark', None)
-    if mark:
-        if mark.progress is not None:
-            progress_bar(cr, x, y, size, mark.progress / 100, fill)
-        if mark.count:
-            count_badge(cr, w, x, y, size, mark.count)
+    if getattr(btn, 'rise', None) is None:  # In the air, the dock window draws it instead.
+        paint_art(area, cr, btn, top, fill)
     if btn.xids:
         active = btn.get_style_context().has_class('focused')
         if active:
