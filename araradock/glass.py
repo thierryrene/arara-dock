@@ -2,16 +2,7 @@
 import math
 import cairo
 from gi.repository import Gdk, GLib, Gtk
-from .core import DEFAULTS
-
-# Body, lower rim and reflected light, RGB.
-PALETTE = {
-    'noite': ((37, 47, 68), (17, 23, 40), (169, 211, 255)),
-    'oceano': ((17, 77, 99), (5, 39, 61), (122, 244, 240)),
-    'vidro': ((74, 97, 125), (37, 55, 80), (200, 245, 255)),
-    'ameixa': ((92, 54, 86), (44, 26, 57), (255, 190, 199)),
-    'neve': ((248, 252, 255), (219, 230, 246), (255, 255, 255)),
-}
+from .core import DEFAULTS, PALETTE, body_alpha
 
 
 def rounded(cr, x, y, width, height, radius):
@@ -39,13 +30,9 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     top, low, tint = PALETTE[theme]
     white = (255, 255, 255)
     radius = min(corners, 16 if panel else height / 2)
-    alpha = opacity / 100
-    if theme == 'vidro':
-        alpha *= .75
-    if panel:
-        alpha = max(.92, alpha)
+    alpha = body_alpha(theme, opacity, composited, panel)
     if not composited:
-        alpha, radius = 1, 0
+        radius = 0
     rounded(cr, 0, 0, width, height, radius)
     cr.clip()
     cr.set_source(gradient(0, height, [(0, top, alpha), (.68, low, alpha), (1, top, alpha)]))
@@ -78,17 +65,49 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     cr.restore()
 
 
+SHADOW = 12  # transparent margin the dock window keeps around the bar
+
+
+def shadow(cr, x, y, width, height, corners):
+    """Depth around the bar, outside it only so the glass keeps its own tint."""
+    radius = min(corners, height / 2)
+    cr.save()
+    cr.rectangle(x-SHADOW, y-SHADOW, width+2*SHADOW, height+2*SHADOW)
+    rounded(cr, x, y, width, height, radius)
+    cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    cr.clip()
+    for n in range(1, 11):
+        rounded(cr, x-n, y+3-n, width+2*n, height+2*n, radius+n*.6)
+        cr.set_source_rgba(.008, .04, .1, .028)
+        cr.fill()
+    cr.restore()
+
+
 def surface(widget, prefs, panel=False):
     theme = prefs['theme']
     if panel and theme == 'neve':
         theme = 'noite'
+    cache = {}  # one rendered material: zoom frames repaint the bar behind the icons
     def draw(box, cr):
-        material(cr, box.get_allocated_width(), box.get_allocated_height(),
-                 theme, prefs['opacity'], box.get_screen().is_composited(), panel,
-                 corners=prefs['corners'])
+        width, height = box.get_allocated_width(), box.get_allocated_height()
+        if min(width, height) < 8:
+            return False
+        composited = box.get_screen().is_composited()
+        key = (width, height, box.get_scale_factor(), composited, prefs['opacity'], prefs['corners'])
+        if key not in cache:
+            image = cr.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA, width, height)
+            material(cairo.Context(image), width, height, theme, prefs['opacity'],
+                     composited, panel, corners=prefs['corners'])
+            cache.clear()
+            cache[key] = image
+        cr.save()
+        cr.set_source_surface(cache[key], 0, 0)
+        cr.paint()
+        cr.restore()
         return False
     widget.get_style_context().add_class('corners-' + str(prefs['corners']))
     widget.connect('draw', draw)
+    widget.connect('destroy', lambda *_: cache.clear())
 
 
 def texture(gicon, fallback, size, scale):
@@ -118,34 +137,44 @@ def emblem(cr, source, x, y, size):
     cr.translate(x, y)
     scale = size / max(source.get_width(), source.get_height())
     cr.scale(scale, scale)
-    cr.translate((size/scale-source.get_width())/2, (size/scale-source.get_height())/2)
+    side = max(source.get_width(), source.get_height())  # whole pixels keep rest art sharp
+    cr.translate((side-source.get_width())//2, (side-source.get_height())//2)
     cr.set_source_rgba(.015, .03, .08, .24)
     cr.mask_surface(source, 0, 1.8/scale)
     cr.set_source_surface(source, 0, 0)
-    cr.get_source().set_filter(cairo.FILTER_BILINEAR)
+    cr.get_source().set_filter(cairo.FILTER_GOOD)
     cr.paint()
     cr.restore()
 
 
-def paint_icon(area, cr, btn, light):
+def paint_icon(area, cr, btn, light, edge):
     w, h = area.get_allocated_width(), area.get_allocated_height()
     size = min(btn.icon_size, w, h-8)
+    top = edge == 'top'  # the indicator sits on the screen-edge side
+    x, y = (w-size)/2, (h-size-6)/2
+    source = btn.texture
+    if size == btn.rest:  # snap to device pixels; zoom frames stay subpixel to move smoothly
+        source, s = btn.rest_texture, area.get_scale_factor()
+        x, y = round(x*s)/s, round(y*s)/s
+    if top:
+        y = h - size - y
     # Specular glint follows the same finite animation as the lens.
     if size > btn.rest:
         amount = (size - btn.rest) / max(1, btn.limit - btn.rest)
         r = min(w,h) / 2
-        g = cairo.RadialGradient(w/2, h*.43, 0, w/2, h*.43, r)
+        cy = h*(.57 if top else .43)
+        g = cairo.RadialGradient(w/2, cy, 0, w/2, cy, r)
         g.add_color_stop_rgba(0, .68, .86, 1, .5*amount)
         g.add_color_stop_rgba(1, .68, .86, 1, 0)
         cr.set_source(g)
         cr.paint()
-    emblem(cr, btn.texture, (w-size)/2, (h-size-6)/2, size)
+    emblem(cr, source, x, y, size)
     if btn.xids:
         active = btn.get_style_context().has_class('focused')
         if active:
-            rounded(cr, w/2-6, h-5, 12, 3, 1.5)
+            rounded(cr, w/2-6, 2 if top else h-5, 12, 3, 1.5)
         else:
-            cr.arc(w/2, h-3.5, 1.9, 0, math.tau)
+            cr.arc(w/2, 3.5 if top else h-3.5, 1.9, 0, math.tau)
         cr.set_source_rgba(*((.05, .12, .22) if light else (1, 1, 1)), 1 if active else .72)
         cr.fill()
 
