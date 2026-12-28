@@ -1,6 +1,9 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
 import os
+import tempfile
 import unittest
+from datetime import date
+from pathlib import Path
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 import cairo
@@ -10,7 +13,7 @@ if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'me
 
 from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
 from gi.repository import GObject, Wnck  # Versions were pinned by araradock.
-from araradock.core import Process, validate
+from araradock.core import Process, Traffic, dock_width, validate
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
@@ -472,6 +475,116 @@ class Components(unittest.TestCase):
                          [value.get_visible() for _, value in metrics.system])
         metrics.pop.destroy()
 
+    def fake_traffic(self):
+        """A real Traffic over a folder of counters that the test moves by hand."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        (root / 'proc/net').mkdir(parents=True)
+        (root / 'sys/class/net/enp3s0/device').mkdir(parents=True)
+        now = [0]
+
+        def feed(received, sent):
+            now[0] += 1
+            (root / 'proc/net/dev').write_text(f'enp3s0: {received} 0 0 0 0 0 0 0 {sent}\n')
+
+        feed(0, 0)
+        traffic = Traffic(root / 'traffic.json', root / 'proc', root / 'sys',
+                          clock=lambda: now[0], today=lambda: date(2026, 12, 30))
+        traffic.days = {'2026-12-01': (3 * 2**30, 2**30), '2026-12-28': (2**20, 0)}
+        traffic.since = '2026-12-01'
+        self.dock.traffic = traffic
+        self.dock.build()
+        network = self.dock.network
+        GLib.source_remove(network.timer)  # The test decides when a second passes.
+        network.timer = GLib.timeout_add_seconds(60, lambda: True)
+
+        def tick(received, sent):
+            feed(received, sent)
+            network.tick()
+            settle(30)
+
+        return network, tick
+
+    def test_network_tile_keeps_its_width(self):
+        network, tick = self.fake_traffic()
+        texts = lambda: [label.get_text() for label in network.compact]
+        self.assertEqual(texts(), ['—', '—'])
+        settle()
+        seen, total = [], 0
+        for rate in (0, 900, 1023, 1023 * 2**10, 99 * 2**20 + 900000, 1023 * 2**20, 3 * 2**30):
+            total += rate
+            tick(total, total)
+            rect = network.get_allocation()
+            seen.append((rect.x, rect.width, self.dock.shelf.get_preferred_width()))
+            for label in network.compact:
+                self.assertLessEqual(len(label.get_text()), 10, label.get_text())
+                self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
+        self.assertEqual(seen, seen[:1] * len(seen))
+        self.assertEqual(texts(), ['3.0 GiB/s'] * 2)
+        with patch.object(Gtk.Label, 'set_text') as changed:
+            network.refresh()
+            changed.assert_not_called()
+        heights = network.get_allocated_height(), self.dock.metrics.get_allocated_height()
+        self.assertLessEqual(abs(heights[0] - heights[1]), 2, heights)
+
+    def test_network_panel_shows_speed_and_totals(self):
+        network, tick = self.fake_traffic()
+        network.clicked()
+        settle()
+        tick(5 * 2**20, 2048)
+        tick(5 * 2**20 + 2048, 2048)
+
+        def rows(cells):
+            return [[label.get_text() for label in row] for row in cells]
+
+        self.assertEqual(rows(network.now), [['2 KiB/s', '5.0 MiB/s'], ['0 B/s', '2 KiB/s']])
+        self.assertEqual(rows(network.totals), [['5 MiB', '2 KiB', '5 MiB'],
+                                                ['6 MiB', '2 KiB', '6 MiB'],
+                                                ['3.0 GiB', '1.0 GiB', '4.0 GiB']])
+        self.assertEqual(network.interfaces.get_text(), 'Interfaces contadas: enp3s0')
+        self.assertEqual(network.since.get_text(), 'Registros desde 01/12/2026')
+        self.assertFalse(any(label.get_layout().is_ellipsized()
+                             for row in network.now + network.totals for label in row))
+        capture(network.pop, 'network')
+        network.clicked()
+        settle(250)
+        self.assertEqual((network.pop, network.detail), (None, False))
+        network.clicked()
+        settle()
+        self.assertIsNotNone(network.pop)
+        network.pop.destroy()
+
+    def test_network_preference(self):
+        dock = self.dock
+        self.assertIsNotNone(dock.network)
+        traffic = dock.traffic
+        dock.saved = dict(self.prefs, network=False)
+        with patch.object(traffic, 'save') as save:
+            dock.build()
+            save.assert_called_once_with()
+        self.assertIsNone(dock.network)
+        with patch.object(traffic, 'sample') as sample:
+            settle(1300)
+            sample.assert_not_called()
+        dock.traffic = None
+        dock.build()
+        self.assertIsNone(dock.traffic)  # Off from the start: not even the file is read.
+        dock.settings()
+        self.assertFalse(dock.panel.fields['network'].get_active())
+        dock.panel.fields['network'].set_active(True)
+        self.assertTrue(dock.panel.apply_btn.get_sensitive())
+        dock.panel.destroy()
+
+    def test_every_widget_fits_the_width_budget(self):
+        dock = self.dock
+        dock.music.registry.players = {'demo': self.fake_player()}
+        dock.music.refresh()
+        settle()
+        self.assertIsNotNone(dock.network)
+        self.assertLessEqual(dock.shelf.get_preferred_width()[1],
+                             dock_width(dock.workarea().width))
+
     def test_tracks_and_values_do_not_resize_the_shelf(self):
         dock = self.dock
         music, metrics = dock.music, dock.metrics
@@ -576,7 +689,7 @@ class Components(unittest.TestCase):
         first = size()
         capture(music.pop, 'player-lyrics')
         now[0] = 71  # A seek forward, then back, on the one second tick.
-        settle(1100)
+        settle(2100)  # Second-granularity timers may take almost two seconds to fire.
         self.assertEqual(shown(), ['verso 5', 'verso 6', 'verso 7', '', ''])
         now[0] = 25
         music.progress()

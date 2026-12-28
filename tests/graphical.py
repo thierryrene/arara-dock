@@ -168,7 +168,28 @@ def check():
     pop = dock.metrics.usage.get_toplevel()
     print('monitor:', pop.get_window().get_origin(), pop.get_position())
     assert pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
-    capture(pop, 'monitor')
+    if os.environ.get('ARARA_PREVIEW'):  # The picture goes into the docs: no real process names.
+        from araradock.core import Process
+        monitor = dock.metrics.monitor
+        monitor.sample = lambda *args, **kwargs: None  # Hold the picture's data still.
+        monitor.processes = [
+            Process('navegador', 12, 9.4, 1900 << 20), Process('editor', 5, 4.1, 820 << 20),
+            Process('player', 3, 2.2, 410 << 20), Process('terminal', 2, .9, 96 << 20),
+            Process('sincronizador', 1, .4, 58 << 20)]
+        dock.metrics.refresh_system()
+        yield 250  # The new texts need a layout pass before the picture.
+        capture(pop, 'monitor')
+        del monitor.sample
+    else:
+        capture(pop, 'monitor')
+    pop.destroy()
+    yield 350
+    dock.network.clicked()
+    yield 2300  # A few samples for the graphs.
+    assert dock.network.detail and dock.traffic.interfaces
+    pop = dock.network.since.get_toplevel()
+    assert pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
+    capture(pop, 'network')
     pop.destroy()
     yield 350
     original = dock.saved

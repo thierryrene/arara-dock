@@ -383,6 +383,151 @@ class Metrics(Gtk.Button):
         return True
 
 
+def brief_speed(rate):
+    """speed() kept within ten characters, for a tile that must not change width."""
+    if rate >= 1023.5 * 2**20:
+        return f'{rate / 2**30:.1f} GiB/s'
+    return f'{rate / 2**20:.0f} MiB/s' if rate >= 99.95 * 2**20 else speed(rate)
+
+
+def volume(size):
+    return f'{size / 2**10:.0f} KiB' if size < 1023.5 * 2**10 else amount(size)
+
+
+DIRECTIONS = (('↓', 'Download', 'download', (.33, .93, .78)),
+              ('↑', 'Upload', 'upload', (.44, .74, 1)))
+
+
+class Network(Gtk.Button):
+    def __init__(self, traffic):
+        """traffic outlives this widget, so a rebuild keeps the history."""
+        super().__init__(tooltip_text='Rede • velocidade e consumo')
+        styled(self, 'tile', 'usage', 'network')
+        self.get_accessible().set_name('Rede')
+        self.traffic = traffic
+        self.set_valign(Gtk.Align.CENTER)  # Same band as the other tiles.
+        self.pop = None
+        self.detail = False
+        rows = column(0)
+        rows.set_valign(Gtk.Align.CENTER)
+        rows.set_homogeneous(True)
+        rows.set_size_request(-1, 38)  # The height of the dial beside it.
+        self.compact = []
+        for arrow, _, kind, _ in DIRECTIONS:
+            row = Gtk.Box(spacing=4)
+            row.add(line(arrow, kind))
+            value = fixed(10, 0, 'number')  # Fits "1023 KiB/s"; starts beside its arrow.
+            row.add(value)
+            rows.add(row)
+            self.compact.append(value)
+        self.add(rows)
+        self.connect('clicked', self.expand)
+        self.timer = GLib.timeout_add_seconds(1, self.tick)
+        self.connect('destroy', lambda *_: GLib.source_remove(self.timer))
+        if traffic.then is None or traffic.clock() - traffic.then >= .5:
+            traffic.sample()  # An extra sample would cover almost no time.
+        self.refresh()
+
+    def tick(self):
+        self.traffic.sample()
+        self.refresh()
+        return True
+
+    def refresh(self):
+        rate = self.traffic.rate
+        for i, label in enumerate(self.compact):
+            text = '—' if rate is None else brief_speed(rate[i])
+            if label.get_text() != text:
+                label.set_text(text)
+        if self.detail:
+            self.refresh_panel()
+
+    def scale(self):
+        """Top of both graphs: the peak of either direction, never less than 1 KiB/s."""
+        return max([1024] + [v for series in (self.traffic.down, self.traffic.up)
+                             for v in series if v is not None])
+
+    def curve(self, area, cr, series, color):
+        top = self.scale()
+        graph(area, cr, [None if v is None else 100 * v / top for v in series], color)
+
+    def expand(self, *_):
+        if self.pop:
+            self.pop.destroy()
+            return
+        traffic = self.traffic
+        box = column(10)
+        box.add(line('Rede', 'heading'))
+        box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
+        self.curves = []
+        for (arrow, title, kind, color), series in zip(DIRECTIONS, (traffic.down, traffic.up)):
+            row = Gtk.Box(spacing=8)
+            row.add(line(arrow, kind))
+            area = Gtk.DrawingArea()
+            area.set_size_request(330, 46)
+            area.get_accessible().set_name('Gráfico de ' + title.lower())
+            area.connect('draw', self.curve, series, color)
+            row.add(area)
+            box.add(row)
+            self.curves.append(area)
+        self.ceiling = fixed(40, kind='minor')
+        box.add(self.ceiling)
+
+        def table(heads, names, chars):
+            grid = Gtk.Grid(row_spacing=5, column_spacing=10)
+            for x, head in enumerate(heads):
+                label = fixed(chars if x else 13, 1 if x else 0, 'minor')
+                label.set_text(head)
+                grid.attach(label, x, 0, 1, 1)
+            cells = []
+            for y, name in enumerate(names, 1):
+                grid.attach(line(name, 'minor'), 0, y, 1, 1)
+                cells.append([fixed(chars, 1) for _ in heads[1:]])
+                for x, label in enumerate(cells[-1], 1):
+                    grid.attach(label, x, y, 1, 1)
+            box.add(grid)
+            return cells
+
+        self.now = table(('Velocidade', 'Atual', 'Pico (60 s)'), ('Download', 'Upload'), 11)
+        title = line('Tráfego total')
+        title.set_margin_top(4)
+        box.add(title)
+        self.totals = table(('Período', 'Download', 'Upload', 'Total'),
+                            ('Hoje', 'Esta semana', 'Este mês'), 9)
+        self.interfaces = fixed(40, kind='minor')
+        box.add(self.interfaces)
+        self.since = line('', 'minor')
+        box.add(self.since)
+        if traffic.damaged:
+            box.add(line('O histórico anterior não pôde ser lido por inteiro.\n'
+                         'Cópia guardada em traffic.json.bak.', 'minor'))
+        self.detail = True
+        self.refresh_panel()
+        self.pop = popup(self, box)
+        self.pop.connect('destroy', self.closed)
+
+    def closed(self, *_):
+        self.pop, self.detail = None, False
+
+    def refresh_panel(self):
+        traffic = self.traffic
+        for i, (cells, series) in enumerate(zip(self.now, (traffic.down, traffic.up))):
+            peak = max((v for v in series if v is not None), default=None)
+            cells[0].set_text('—' if traffic.rate is None else speed(traffic.rate[i]))
+            cells[1].set_text('—' if peak is None else speed(peak))
+        self.ceiling.set_text('Topo dos gráficos: ' + speed(self.scale()))
+        for cells, (down, up) in zip(self.totals, traffic.totals()):
+            for label, size in zip(cells, (down, up, down + up)):
+                label.set_text(volume(size))
+        names = ', '.join(traffic.interfaces) or 'nenhuma'
+        self.interfaces.set_text('Interfaces contadas: ' + names)
+        self.interfaces.set_tooltip_text(names)
+        since = traffic.since and '/'.join(traffic.since.split('-')[::-1])
+        self.since.set_text('Registros desde ' + since if since else 'Sem registros ainda')
+        for area in self.curves:
+            area.queue_draw()
+
+
 def artwork(area, cr, owner):
     size = area.get_allocated_width()
     cr.scale(size / 100, size / 100)

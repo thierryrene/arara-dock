@@ -160,6 +160,17 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .corners-4 button.action:not(.play), .arara .corners-4 .search,
 .arara .corners-4 .results row, .arara .corners-4 .cards flowboxchild { border-radius: 3px; }
 .arara .vidro button.usage:hover { background-color: alpha(#0b203b,.45); }
+/* Network arrows share the colours of the panel graphs, darker on the light theme. */
+.arara .shelf label.download, .arara .panel label.download,
+.arara .shelf label.download:backdrop, .arara .panel label.download:backdrop {
+    color: #54edc7; font-size: 13px; font-weight: 800;
+}
+.arara .shelf label.upload, .arara .panel label.upload,
+.arara .shelf label.upload:backdrop, .arara .panel label.upload:backdrop {
+    color: #70bdff; font-size: 13px; font-weight: 800;
+}
+.arara .neve label.download, .arara .neve label.download:backdrop { color: #0d7a62; }
+.arara .neve label.upload, .arara .neve label.upload:backdrop { color: #1462a8; }
 
 .arara-header button.apply:disabled { background: #dce5ef; border-color: #d0dce9; box-shadow: none; }
 .arara-header button.apply:disabled label, .preferences button.quit:disabled label,
