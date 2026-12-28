@@ -8,6 +8,8 @@ from .overview import Overview
 from .tabs import family
 from .entries import place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
+from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
+                   openable)
 from .glass import paint_icon, texture
 
 
@@ -27,6 +29,20 @@ def initial_pins():
             return pins[:6]
     return [i for i in ('org.gnome.Nautilus.desktop', 'firefox.desktop', 'org.gnome.Terminal.desktop',
                         'spotify_spotify.desktop') if desktop(i)]
+
+
+PIN_TARGET = 'application/x-arara-pin'
+
+
+def application_folders():
+    return [os.path.join(data, 'applications')
+            for data in [GLib.get_user_data_dir()] + list(GLib.get_system_data_dirs())]
+
+
+def dropped_apps(uris):
+    """Ids of the installed entries the dropped items name; None if any names something else."""
+    keys = [desktop_id(uri, application_folders()) for uri in uris]
+    return keys if keys and all(key and desktop(key) for key in keys) else None
 
 
 def toggle(widget, name, on):
@@ -74,6 +90,7 @@ class Apps(Gtk.Box):
         self.dragging = False
         if not prefs['animations'] or prefs['zoom'] == 100:
             styled(self, 'still')  # no lens: CSS marks the hovered launcher instead
+        self.accept_drops(self)  # the gaps between launchers and the separators' surroundings
         self.launching = {}  # desktop id -> timeout that gives up waiting for a window
         self.watched = {}  # xid -> (window, handler ids), released when the window closes
         self.index = None
@@ -168,7 +185,7 @@ class Apps(Gtk.Box):
     def focus_changed(self, *_):
         active = self.screen.get_active_window()
         xid = active.get_xid() if active else None
-        for button in self.get_children():
+        for button in self.launchers():
             focused = xid in button.xids
             if focused != button.get_style_context().has_class('focused'):
                 toggle(button, 'focused', focused)
@@ -188,10 +205,11 @@ class Apps(Gtk.Box):
         installed, catalog, ambiguous = self.catalog()
         groups = {}  # key -> (pinned entry, entry that names the tile, windows)
         for key in self.prefs['pins']:
-            app = desktop(key)
-            if app:
+            app = None if is_separator(key) else desktop(key)
+            if app or is_separator(key):
                 groups[key] = (app, app, [])
-        pins = Matcher([entry(group[0]) for group in groups.values()], ambiguous, loose=True)
+        pins = Matcher([entry(group[0]) for group in groups.values() if group[0]], ambiguous,
+                       loose=True)
         for win in self.screen.get_windows():
             if win.is_skip_tasklist() or win.get_window_type() not in (
                     Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG):
@@ -212,10 +230,10 @@ class Apps(Gtk.Box):
                 self.discard(btn)
                 btn = None
             if btn is None:
-                btn = self.tile(app, windows, info)
+                btn = self.divider(key) if is_separator(key) else self.tile(app, windows, info)
                 btn.group_key = key
                 self.add(btn)
-            else:
+            elif not is_separator(key):
                 self.refresh(btn, app, info, windows)
                 if self.overview and self.overview.anchor is btn:
                     if windows:
@@ -234,7 +252,7 @@ class Apps(Gtk.Box):
         """Counters and progress on the tiles; only the ones that changed are redrawn."""
         if not self.entries:
             return
-        buttons = self.get_children()
+        buttons = self.launchers()
         marks = {}
         if self.entries.marks:
             installed, catalog, ambiguous = self.catalog()
@@ -259,8 +277,25 @@ class Apps(Gtk.Box):
             self.cancel_hover()
             self.zoom(None)
 
+    def launchers(self):
+        """The children that stand for applications, leaving the separators out."""
+        return [child for child in self.get_children() if not is_separator(
+            getattr(child, 'group_key', None))]
+
+    def divider(self, key):
+        # An event box, so the thin line can be dragged and dropped on like a launcher.
+        box = Gtk.EventBox(visible_window=False)
+        box.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        box.desktop_id = box.info = None
+        box.group_key = key
+        box.xids = ()
+        if not self.prefs['locked']:
+            self.make_draggable(box)
+        self.accept_drops(box)
+        return box
+
     def refresh_icons(self, *_):
-        for btn in self.get_children():
+        for btn in self.launchers():
             self.load_icon(btn)
 
     def load_icon(self, btn):
@@ -282,6 +317,7 @@ class Apps(Gtk.Box):
         base = None if app or windows[0].get_icon_is_fallback() else windows[0].get_icon()
         new_art = base != btn.base or not same_icon(gicon, btn.gicon)
         btn.gicon, btn.base, btn.app = gicon, base, app
+        btn.info = info  # the entry that opens what is dropped on the tile
         wm = windows[0].get_class_group_name() if windows else None
         instance = windows[0].get_class_instance_name() if windows else None
         pwa = is_pwa(info.get_id() if info else None, instance)
@@ -325,14 +361,9 @@ class Apps(Gtk.Box):
             styled(btn, 'launching')
         btn.connect('enter-notify-event', self.enter)
         btn.connect('leave-notify-event', self.leave)
-        if app:
-            targets = [Gtk.TargetEntry.new('application/x-arara-pin', Gtk.TargetFlags.SAME_APP, 0)]
-            btn.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, targets, Gdk.DragAction.MOVE)
-            btn.drag_dest_set(Gtk.DestDefaults.ALL, targets, Gdk.DragAction.MOVE)
-            btn.connect('drag-begin', self.start_drag)
-            btn.connect('drag-end', self.end_drag)
-            btn.connect('drag-data-get', self.encode_drag)
-            btn.connect('drag-data-received', self.receive_drag)
+        if app and not self.prefs['locked']:
+            self.make_draggable(btn)
+        self.accept_drops(btn)
         btn.connect('query-tooltip', lambda b, *args: self.tooltip(b, *args, b.display_name))
         btn.connect('clicked', lambda b: self.clicked(b, b.app, b.display_name))
         return btn
@@ -389,7 +420,7 @@ class Apps(Gtk.Box):
             self.unmark_launch(key)
 
     def unmark_launch(self, key):
-        for btn in self.get_children():
+        for btn in self.launchers():
             if btn.desktop_id == key:
                 btn.get_style_context().remove_class('launching')
 
@@ -411,7 +442,7 @@ class Apps(Gtk.Box):
         ratio = self.prefs['zoom'] / 100
         if not self.prefs['animations'] or ratio == 1:
             return
-        buttons = self.get_children()
+        buttons = self.launchers()
         center = buttons.index(btn) if btn in buttons else -5
         self.stop_zoom()
         self.moving = []
@@ -484,17 +515,138 @@ class Apps(Gtk.Box):
     def end_drag(self, *_):
         self.dragging, self.drag_source = False, None
 
-    def encode_drag(self, btn, context, selection, info, timestamp):
-        selection.set(selection.get_target(), 8, btn.desktop_id.encode())
+    def make_draggable(self, widget):
+        targets = [Gtk.TargetEntry.new(PIN_TARGET, Gtk.TargetFlags.SAME_APP, 0)]
+        widget.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, targets, Gdk.DragAction.MOVE)
+        widget.connect('drag-begin', self.start_drag)
+        widget.connect('drag-end', self.end_drag)
+        widget.connect('drag-data-get', self.encode_drag)
 
-    def receive_drag(self, btn, context, x, y, selection, info, timestamp):
-        source = selection.get_data().decode('utf8', 'replace')
-        pins = self.prefs['pins'].copy()
-        if source in pins and source != btn.desktop_id:
-            index = pins.index(btn.desktop_id)
-            pins.remove(source)
-            pins.insert(index, source)
+    def accept_drops(self, widget):
+        targets = [Gtk.TargetEntry.new(PIN_TARGET, Gtk.TargetFlags.SAME_APP, 0),
+                   Gtk.TargetEntry.new('text/uri-list', 0, 1)]
+        # No default behaviours: GTK would finish a "move" drop by asking the file manager
+        # to delete the file that was only meant to be opened.
+        widget.drag_dest_set(0, targets, Gdk.DragAction.MOVE | Gdk.DragAction.COPY
+                             | Gdk.DragAction.LINK)
+        widget.connect('drag-motion', self.drag_over)
+        widget.connect('drag-leave', lambda w, *_: w.drag_unhighlight())
+        widget.connect('drag-drop', self.drop)
+        widget.connect('drag-data-received', self.receive_drag)
+
+    def drag_action(self, widget, target, offered):
+        """What dropping here would do; 0 refuses the drag."""
+        if target == PIN_TARGET:
+            unpinned = widget is not self and widget.desktop_id is None and not is_separator(
+                widget.group_key)
+            return 0 if self.prefs['locked'] or unpinned else Gdk.DragAction.MOVE
+        # Without a launcher under the pointer the only possible outcome is pinning.
+        if self.prefs['locked'] and (widget is self or not widget.info):
+            return 0
+        for action in (Gdk.DragAction.COPY, Gdk.DragAction.LINK):
+            if offered & action:
+                return action
+        return 0
+
+    def drag_over(self, widget, context, x, y, timestamp):
+        target = widget.drag_dest_find_target(context, None)
+        if target is None:
+            return False
+        action = self.drag_action(widget, target.name(), context.get_actions())
+        if action and widget is not self:
+            widget.drag_highlight()
+        Gdk.drag_status(context, action, timestamp)
+        return True
+
+    def drop(self, widget, context, x, y, timestamp):
+        target = widget.drag_dest_find_target(context, None)
+        if target is None:
+            return False
+        widget.drag_get_data(context, target, timestamp)
+        return True
+
+    def encode_drag(self, btn, context, selection, info, timestamp):
+        selection.set(selection.get_target(), 8, btn.group_key.encode())
+
+    def receive_drag(self, widget, context, x, y, selection, info, timestamp):
+        if info == 1:
+            done = self.receive_uris(widget, x, selection.get_uris(), timestamp)
+        else:
+            done = self.receive_pin(widget, x, selection.get_data().decode('utf8', 'replace'))
+        if context:
+            Gtk.drag_finish(context, done, False, timestamp)  # never "delete the source"
+
+    def place_before(self, widget, x):
+        """The pin a drop at x goes in front of; None for the end of the pinned ones."""
+        pins = self.prefs['pins']
+        if widget is self:
+            origin = self.get_allocation().x
+            for child in self.get_children():
+                area = child.get_allocation()
+                if x < area.x - origin + area.width / 2:
+                    return child.group_key if child.group_key in pins else None
+            return None
+        if widget.group_key not in pins:
+            return None
+        if x > widget.get_allocated_width() / 2:
+            return following(pins, widget.group_key)
+        return widget.group_key
+
+    def receive_pin(self, widget, x, source):
+        if self.prefs['locked'] or source not in self.prefs['pins']:
+            return False
+        if widget is self:
+            before = self.place_before(widget, x)
+            if before == source:
+                return False
+            pins = insert(self.prefs['pins'], [source], before)
+        else:
+            pins = move(self.prefs['pins'], source, widget.group_key)
+        if pins == self.prefs['pins']:
+            return False
+        self.get_toplevel().reorder(pins)
+        return True
+
+    def receive_uris(self, widget, x, uris, timestamp):
+        """Applications are pinned where they fall; anything else is opened by the launcher."""
+        uris = clean_uris(uris)
+        keys = dropped_apps(uris)
+        if widget is self and not keys:  # Among other files, pin whatever is an application.
+            keys = [key for uri in uris for key in dropped_apps([uri]) or ()]
+        if keys:
+            if self.prefs['locked']:
+                return False
+            before = self.place_before(widget, x)
+            pins = insert(self.prefs['pins'], keys, None if before in keys else before)
+            if before in keys or pins == self.prefs['pins']:
+                return False
             self.get_toplevel().reorder(pins)
+            return True
+        return widget is not self and self.open_with(widget, uris, timestamp)
+
+    def open_with(self, btn, uris, timestamp):
+        app = btn.info
+        if not app or not (app.supports_files() or app.supports_uris()):
+            return False
+        if 'TerminalEmulator' in (app.get_categories() or '').split(';'):
+            return False
+        uris = files_to_open([uri for uri in uris if openable(uri)], app.get_commandline(),
+                             app.get_supported_types(), app.supports_uris())
+        if not uris:
+            return False
+        key = btn.desktop_id
+        if key and not btn.xids and key not in self.launching:
+            self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
+            styled(btn, 'launching')
+        context = Gdk.Display.get_default().get_app_launch_context()
+        context.set_timestamp(timestamp)
+        try:
+            app.launch_uris(uris, context)
+        except GLib.Error as exc:
+            self.end_launch(key)
+            self.error(exc.message)
+            return False
+        return True
 
     def activate(self, xid):
         win = next((w for w in self.screen.get_windows() if w.get_xid() == xid), None)

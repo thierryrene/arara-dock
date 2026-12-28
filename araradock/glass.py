@@ -313,7 +313,7 @@ def miniature(area, cr, settings):
     horizon(cr, w, h)
     corners = settings.read('corners') * .81
     size = settings.read('size') * .81
-    icons = [btn.texture for btn in settings.dock.apps.get_children()[:6]]
+    icons = [btn.texture for btn in settings.dock.apps.launchers()[:6]]
     gap = size + 13
     width = gap * len(icons) + 63
     height = size + 22

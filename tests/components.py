@@ -1013,6 +1013,25 @@ class Components(unittest.TestCase):
         settings.destroy()
         self.assertEqual(self.dock.prefs['theme'], 'noite')
 
+    def test_preference_rows_never_share_a_cell(self):
+        self.dock.settings()
+        pending, grids = [self.dock.panel], []
+        while pending:
+            widget = pending.pop()
+            if isinstance(widget, Gtk.Grid):
+                grids.append(widget)
+            if isinstance(widget, Gtk.Container):
+                pending.extend(widget.get_children())
+        self.assertGreaterEqual(len(grids), 3)
+        for grid in grids:
+            taken = []
+            for child in grid.get_children():
+                left, top, width, height = (grid.child_get_property(child, name) for name in
+                                            ('left-attach', 'top-attach', 'width', 'height'))
+                taken += [(x, y) for x in range(left, left + width) for y in range(top, top + height)]
+            self.assertEqual(len(taken), len(set(taken)))
+        self.dock.panel.destroy()
+
     def test_monitor_drafts(self):
         _, key = monitor_id(self.dock.get_display(), 0)
         self.dock.saved['profiles'] = {'0:' + key: {'theme': 'oceano'}}
@@ -1121,6 +1140,129 @@ class Components(unittest.TestCase):
         self.assertEqual(panel.pins, self.icons)
         self.assertFalse(panel.apply_btn.get_sensitive())
         panel.destroy()
+
+    def drop(self, widget, uris, x=0):
+        """A drop of URIs on a tile or on the list, as GTK would deliver it."""
+        with patch('araradock.dock.save'):
+            done = self.dock.apps.receive_uris(widget, x, uris, 0)
+        settle(150)
+        return done
+
+    def app_uri(self, key):
+        return Path(desktop(key).get_filename()).as_uri()
+
+    def shown(self):
+        return [child.group_key for child in self.dock.apps.get_children()]
+
+    def test_drop_pins_at_the_position(self):
+        self.dock.saved['pins'] = self.dock.prefs['pins'] = self.icons[1:]
+        apps = self.dock.apps
+        apps.reload()
+        first, new = apps.get_children()[0], self.icons[0]
+        self.assertTrue(self.drop(first, [self.app_uri(new)], 1))
+        self.assertEqual(self.dock.saved['pins'], self.icons)
+        self.assertEqual(self.shown()[:len(self.icons)], self.icons)
+        # Past the middle of a tile means after it; past the last one, the end of the pins.
+        self.assertTrue(self.drop(first, [self.app_uri(new)], first.get_allocated_width()))
+        self.assertEqual(self.dock.saved['pins'][:2], [self.icons[1], new])
+        self.assertTrue(self.drop(apps, ['application://' + new], 10000))
+        self.assertEqual(self.dock.saved['pins'][-1], new)
+        self.assertTrue(self.drop(apps, [self.app_uri(new)], 0))
+        self.assertEqual(self.dock.saved['pins'], self.icons)
+        before = list(self.dock.saved['pins'])
+        for uris in (['application://nao-instalado.desktop'], ['file:///etc/passwd'], []):
+            self.assertFalse(self.drop(apps, uris))
+        self.assertEqual(self.dock.saved['pins'], before)
+
+    def test_drop_opens_files_with_the_launcher(self):
+        tile = self.dock.apps.get_children()[0]
+        app = Mock()
+        app.get_commandline.return_value = 'editor %F'
+        app.get_supported_types.return_value = []
+        app.get_categories.return_value = 'Utility;'
+        app.supports_uris.return_value = False
+        app.supports_files.return_value = True
+        tile.info = app
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / 'instalar.sh'
+            script.write_text('#!/bin/sh\n')
+            script.chmod(0o755)
+            uris = [script.as_uri(), 'javascript:alert(1)', 'https://example.com/']
+            self.assertTrue(self.drop(tile, uris))
+            # The script goes to the application as a document; nothing else gets through.
+            self.assertEqual(app.launch_uris.call_args[0][0], [script.as_uri()])
+            app.launch.assert_not_called()
+            self.assertTrue(tile.get_style_context().has_class('launching'))
+            app.launch_uris.reset_mock()
+            app.get_commandline.return_value = 'python3 %f'
+            self.assertFalse(self.drop(tile, uris))
+            app.get_commandline.return_value = 'editor'
+            app.supports_files.return_value = False
+            self.assertFalse(self.drop(tile, uris))
+            app.launch_uris.assert_not_called()
+            self.assertFalse(self.drop(self.dock.apps, [script.as_uri()]))  # No launcher there.
+
+    def test_locked_icons(self):
+        self.dock.saved = dict(self.dock.saved, locked=True)
+        self.dock.update_layout()
+        apps = self.dock.apps
+        first, second = apps.get_children()[:2]
+        self.assertIsNone(first.drag_source_get_target_list())
+        pins = list(self.dock.saved['pins'])
+        self.assertFalse(self.drop(apps, [self.app_uri(pins[-1])], 0))
+        self.assertFalse(self.drop(first, ['application://' + pins[-1]], 0))
+        self.assertFalse(apps.receive_pin(first, 0, second.group_key))
+        self.assertEqual(self.dock.saved['pins'], pins)
+        self.assertEqual(apps.drag_action(first, 'application/x-arara-pin', Gdk.DragAction.MOVE), 0)
+        # Files may still be opened.
+        self.assertEqual(apps.drag_action(first, 'text/uri-list', Gdk.DragAction.COPY),
+                         Gdk.DragAction.COPY)
+        self.assertEqual(apps.drag_action(first, 'text/uri-list', Gdk.DragAction.MOVE), 0)
+
+    def test_separators_through_reorder_and_rebuild(self):
+        a, b = self.icons[:2]
+        self.dock.saved['pins'] = self.dock.prefs['pins'] = [a, b]
+        self.dock.apps.reload()
+        self.dock.settings()
+        panel = self.dock.panel
+        panel.add_separator()
+        panel.add_separator()
+        panel.move_pin(2, -1)
+        self.assertEqual(panel.pins, [a, 'separator_1', b, 'separator_2'])
+        self.assertTrue(panel.apply_btn.get_sensitive())
+        panel.move_pin(3, 0)
+        with patch('araradock.settings.save'), patch('araradock.settings.shortcut'):
+            panel.apply()
+        settle(200)
+        apps = self.dock.apps
+        self.assertEqual(self.shown()[:3], [a, 'separator_1', b])
+        line = apps.get_children()[1]
+        self.assertNotIn(line, apps.launchers())
+        self.assertLess(line.get_allocated_width(), 12)
+        apps.zoom(apps.launchers()[0])
+        apps.focus_changed()
+        apps.refresh_icons()
+        with patch('araradock.dock.save'):
+            self.assertTrue(apps.receive_pin(apps.get_children()[0], 0, 'separator_1'))
+        settle(200)
+        self.assertEqual(self.shown()[:3], ['separator_1', a, b])
+        self.assertIs(apps.get_children()[0], line)  # moved, not rebuilt
+        self.dock.build()
+        settle()
+        self.assertEqual(self.shown()[:3], ['separator_1', a, b])
+
+    def test_counters_skip_separators(self):
+        a, b = self.icons[:2]
+        self.dock.saved = dict(self.dock.saved, pins=[a, 'separator_1', b])
+        self.dock.prefs['pins'] = self.dock.saved['pins']
+        self.dock.apps.reload()
+        line = self.dock.apps.get_children()[1]
+        self.dock.entries.update(':1.99', 'application://' + b, {'count': 3, 'count-visible': True})
+        settle(250)
+        self.dock.apps.reload()
+        self.assertEqual([tile.mark for tile in self.dock.apps.launchers()][:2],
+                         [None, ('3', None, False)])
+        self.assertFalse(hasattr(line, 'mark'))
 
     def test_selection(self):
         button = self.dock.apps.get_children()[0]
