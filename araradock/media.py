@@ -21,12 +21,13 @@ class Player:
         self.name = proxy.get_name()[len(PREFIX):].split('.')[0]
         self.changed = self.start = time.monotonic()
         self.position = None
-        self.pending = False
+        self.pending = self.closed = False
         self.revision = 0
         self.handlers = [proxy.connect('g-properties-changed', self.updated),
                          proxy.connect('g-signal', self.signal)]
 
     def close(self):
+        self.closed = True
         self.revision += 1
         for handler in self.handlers:
             self.proxy.disconnect(handler)
@@ -77,7 +78,11 @@ class Player:
                 value = proxy.call_finish(result).unpack()[0]
             except GLib.Error:
                 return
-            if revision == self.revision and isinstance(value, int):
+            if revision != self.revision:  # Stale: ask again unless Seeked already answered.
+                if self.position is None and not self.closed:
+                    self.sync_position(ready)
+                return
+            if isinstance(value, int):
                 self.position = value / 1e6
                 self.start = time.monotonic()
                 if ready:
@@ -139,8 +144,8 @@ class Players:
         self.players, self.opening = {}, {}
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.watch = self.bus.signal_subscribe(
-            DBUS, DBUS, 'NameOwnerChanged', BUS_PATH, None, Gio.DBusSignalFlags.NONE,
-            self.owner_changed)
+            DBUS, DBUS, 'NameOwnerChanged', BUS_PATH, PREFIX[:-1],
+            Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, self.owner_changed)
         self.bus.call(DBUS, BUS_PATH, DBUS, 'ListNames', None, GLib.VariantType.new('(as)'),
                       Gio.DBusCallFlags.NONE, 2000, None, self.listed)
 

@@ -8,7 +8,6 @@ import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
-from .core import Monitor, Alert
 from .glass import surface, rounded
 from .media import Players, choose
 
@@ -94,13 +93,11 @@ class Panel(Gtk.Window):
     def place(self, widget, rect):
         owner = self.get_transient_for()
         area = owner.workarea()
-        x, y = owner.get_position()
+        x, _ = owner.get_position()
         dx, _ = self.anchor.translate_coordinates(owner, 0, 0) or (0, 0)
         x += dx + (self.anchor.get_allocated_width() - rect.width) // 2
-        if owner.prefs['edge'] == 'top':
-            y += owner.get_allocated_height() + 8
-        else:
-            y -= rect.height + 8
+        _, top, _, height = owner.bounds  # The visible bar, not its shadow margin.
+        y = top + height + 8 if owner.prefs['edge'] == 'top' else top - rect.height - 8
         self.move(max(area.x, min(x, area.x + area.width - rect.width)),
                   max(area.y, min(y, area.y + area.height - rect.height)))
 
@@ -134,11 +131,13 @@ def graph(area, cr, series, color):
 
 
 class Metrics(Gtk.Button):
-    def __init__(self, alerts=False):
+    def __init__(self, monitor, alerts=()):
+        """monitor and alerts outlive this widget, so a rebuild keeps history and arming."""
         super().__init__(tooltip_text='Desempenho • últimos 60 registros')
         styled(self, 'tile', 'usage')
-        self.monitor = Monitor()
-        self.alerts = [Alert(95), Alert(90)] if alerts else []
+        self.monitor, self.alerts = monitor, alerts
+        self.set_valign(Gtk.Align.CENTER)  # Same band as the music tile.
+        self.pop = None
         self.rows = [('CPU', self.monitor.cpu, (.33, .93, .78)),
                      ('RAM', self.monitor.ram, (.44, .74, 1))]
         self.mini = Gtk.Box(spacing=9)
@@ -147,7 +146,7 @@ class Metrics(Gtk.Button):
         self.compact = []
         for title, series, color in self.rows:
             cell = column(1)
-            value = styled(Gtk.Label(width_chars=4), 'number')
+            value = styled(Gtk.Label(width_chars=5, max_width_chars=5), 'number')  # Fits "100%".
             cell.add(value)
             kind = line(title, 'minor')
             kind.set_xalign(.5)
@@ -164,7 +163,10 @@ class Metrics(Gtk.Button):
         self.connect('clicked', self.expand)
         self.timer = GLib.timeout_add_seconds(1, self.tick)
         self.connect('destroy', lambda *_: GLib.source_remove(self.timer))
-        self.tick()
+        if monitor.cpu:
+            self.refresh()  # An extra sample would cover almost no time.
+        else:
+            self.tick()
 
     def rings(self, area, cr):
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -196,6 +198,9 @@ class Metrics(Gtk.Button):
         return widgets
 
     def expand(self, *_):
+        if self.pop:
+            self.pop.destroy()
+            return
         box = column(12)
         box.add(line('Desempenho', 'heading'))
         box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
@@ -215,10 +220,11 @@ class Metrics(Gtk.Button):
         scroll.add(self.grid)
         box.add(scroll)
         self.refresh()
-        popup(self, box).connect('destroy', self.closed)
+        self.pop = popup(self, box)
+        self.pop.connect('destroy', self.closed)
 
     def closed(self, *_):
-        self.detail = []
+        self.pop, self.detail = None, []
 
     def refresh(self):
         current = tuple(None if not series or series[-1] is None else round(series[-1])
@@ -316,8 +322,10 @@ class Music(Gtk.Box):
         contents.add(self.cover)
         text = column(1)
         text.set_valign(Gtk.Align.CENTER)
-        self.title = line('', width=16)
-        self.artist = line('', 'muted', 16)
+        self.title = line('', width=13)
+        self.artist = line('', 'muted', 13)
+        for label in (self.title, self.artist):
+            label.set_width_chars(13)  # A new track must not recentre the shelf.
         text.add(self.title)
         text.add(self.artist)
         contents.add(text)
@@ -361,6 +369,7 @@ class Music(Gtk.Box):
             btn.set_valign(Gtk.Align.CENTER)
             if action == 'PlayPause':
                 styled(btn, 'play')
+                btn.icon_name = 'media-playback-start'
             container.add(btn)
             buttons[action] = btn
         return buttons
@@ -368,7 +377,10 @@ class Music(Gtk.Box):
     def update_buttons(self, buttons, size):
         playing = self.player.status == 'Playing'
         toggle = buttons['PlayPause']
-        toggle.set_image(icon('media-playback-pause' if playing else 'media-playback-start', size))
+        name = 'media-playback-pause' if playing else 'media-playback-start'
+        if name != toggle.icon_name:
+            toggle.set_image(icon(name, size))
+            toggle.icon_name = name
         tip = 'Pausar' if playing else 'Reproduzir'
         toggle.set_tooltip_text(tip)
         toggle.get_accessible().set_name(tip)
@@ -397,10 +409,14 @@ class Music(Gtk.Box):
             self.big_title.set_text(title)
             self.big_artist.set_text(artist)
             self.updating = True
-            self.source.remove_all()
-            self.source.append('auto', 'Automático · ' + self.player.name[:20])
-            for number, (key, player) in enumerate(visible.items(), 1):
-                self.source.append(key, f'{number} · {player.name[:24]}')
+            entries = [('auto', 'Automático · ' + self.player.name[:20])]
+            entries += [(key, f'{number} · {player.name[:24]}')
+                        for number, (key, player) in enumerate(visible.items(), 1)]
+            if entries != self.source_entries:  # Refilling would close an open dropdown.
+                self.source.remove_all()
+                for key, name in entries:
+                    self.source.append(key, name)
+                self.source_entries = entries
             self.source.set_active_id(self.preferred or 'auto')
             self.source.set_visible(len(visible) > 1)
             self.provider_name.set_text(self.player.name.upper()[:25])
@@ -408,6 +424,11 @@ class Music(Gtk.Box):
             self.updating = False
             self.update_buttons(self.full_buttons, 24)
             self.player.sync_position(self.on_position)
+            shown = self.player, title, url, length
+            if shown != self.shown_track:  # Never leave the previous track's progress up.
+                self.shown_track = shown
+                self.bar.set_fraction(0)
+                self.time.set_text('—  /  ' + clock(length) if length > 0 else '')
             self.progress()
 
     def load_cover(self, url):
@@ -466,8 +487,12 @@ class Music(Gtk.Box):
         return True
 
     def expand(self, *_):
-        if not self.player or self.pop:
+        if self.pop:
+            self.pop.destroy()
             return
+        if not self.player:
+            return
+        self.source_entries = self.shown_track = None
         box = column(8)
         self.provider_name = line('', 'caption')
         box.add(self.provider_name)
@@ -509,7 +534,7 @@ class Music(Gtk.Box):
 
     def progress(self):
         elapsed, total = self.player.elapsed(), self.player.track[3]
-        valid = elapsed is not None and total > 0
+        valid = total > 0  # An unknown position keeps the last values, so nothing jumps.
         if abs(time.time() - self.last_sync) > 12:
             self.player.sync_position()
             self.last_sync = time.time()
@@ -518,7 +543,7 @@ class Music(Gtk.Box):
         self.seek_area.set_tooltip_text('Clique para avançar ou retroceder' if self.player.can_seek() else None)
         self.bar.set_visible(valid)
         self.time.set_visible(valid)
-        if valid:
+        if valid and elapsed is not None:
             self.bar.set_fraction(min(1, elapsed / total))
             self.time.set_text(clock(min(elapsed, total)) + '  /  ' + clock(total))
         return True

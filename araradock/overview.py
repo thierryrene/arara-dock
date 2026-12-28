@@ -38,7 +38,10 @@ class Overview(Panel):
         self.connect('destroy', self.finish)
         self.connect('enter-notify-event', self.stay)
         self.connect('leave-notify-event', self.leave)
-        self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        # A click anywhere takes focus: short lists have no search entry to click.
+        self.connect('button-press-event', self.interact)
+        self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
+                        | Gdk.EventMask.BUTTON_PRESS_MASK)
         self.render({})
         if anchor.family and apps.prefs['tabs'] and apps.prefs['titles']:
             self.provider = Query(apps.get_toplevel().get_application().get_dbus_connection(),
@@ -75,10 +78,13 @@ class Overview(Panel):
         self.passive = False
         self.set_accept_focus(True)
         self.present()
-        self.search.grab_focus()
+        target = self.search if self.search.get_visible() else self.listing.get_selected_row()
+        if target:
+            target.grab_focus()
         return False
 
     def render(self, groups):
+        self.groups = groups  # kept so a window change can redraw without a new query
         records = []
         windows = {}
         for idx, (session, tabs) in enumerate(sorted(groups.items()), 1):
@@ -88,11 +94,19 @@ class Overview(Panel):
                 label = prefix + f'J{number}'
                 records.append((label, title, active, playing, (session, win, tab)))
         tabs = bool(records)
-        if not tabs:
-            for idx, win in enumerate(self.apps.live(self.anchor), 1):
-                private = not self.apps.prefs['titles'] or (self.anchor.family and self.apps.prefs['tabs'])
-                title = 'Janela %d' % idx if private else win.get_name()
-                records.append((str(idx), title, win.is_active(), False, win.get_xid()))
+        live = self.apps.live(self.anchor)
+        # Fewer provider windows than X11 ones: some profile has no extension or timed out.
+        # The match is by count only, so every window is listed, without its title.
+        if not tabs or len(windows) < len(live):
+            for idx, win in enumerate(live, 1):
+                private = tabs or not self.apps.prefs['titles'] or (
+                    self.anchor.family and self.apps.prefs['tabs'])
+                if tabs:  # Listed among tabs, the row says what choosing it does.
+                    title = 'Ir para a janela %d' % idx
+                else:
+                    title = 'Janela %d' % idx if private else win.get_name()
+                records.append(('' if tabs else str(idx), title, win.is_active(), False,
+                                win.get_xid()))
         if self.digest == records:
             return
         self.digest = records
@@ -131,9 +145,11 @@ class Overview(Panel):
                 shown.append(item)
         self.scroll.set_visible(bool(shown))
         self.empty.set_visible(not shown)
-        total = len(self.records)
+        # With tabs listed, the extra window rows are not counted as tabs.
+        counts = lambda action: self.kind == 'janela' or isinstance(action, tuple)
+        total = sum(counts(record[-1]) for record in self.records)
         kind = self.kind if total == 1 else self.kind + 's'
-        count = f'{len(shown)} de {total}' if term else str(total)
+        count = f'{sum(counts(row.action) for row in shown)} de {total}' if term else str(total)
         self.count.set_text(f'{count} {kind}')
         if shown:
             target = next((row for row in shown if row.action == preferred), shown[0])
