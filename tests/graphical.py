@@ -404,6 +404,43 @@ def check():
             yield 600
             assert not grouped.get_style_context().has_class('urgent')
             print('Mutter: pedido de atenção marca o ícone até a janela ganhar o foco')
+            pointer = dock.get_display().get_default_seat().get_pointer()
+            pointer.warp(dock.get_screen(), 80, 300)
+            previous = dock.prefs['hide']
+            dock.prefs['hide'], dock.grace = 'dodge', 0
+            dock.watch_visibility()
+            yield 500
+            assert not dock.hidden and dock.visibility_timer is None
+            window('Lago').maximize()
+            yield 900
+            assert window('Lago').is_maximized() and dock.hidden
+            area = dock.workarea()
+            x, _, width, _ = dock.bounds
+            pointer.warp(dock.get_screen(), x + width // 2, area.y if dock.prefs['edge'] == 'top'
+                         else area.y + area.height - 1)
+            yield 600
+            assert not dock.hidden, 'a borda revela o dock'
+            pointer.warp(dock.get_screen(), 80, 300)
+            yield 900
+            assert dock.hidden
+            window('Lago').minimize()
+            yield 900
+            assert not dock.hidden and dock.visibility_timer is None
+            window('Lago').unminimize(Gtk.get_current_event_time())
+            yield 900
+            assert dock.hidden
+            window('Lago').unmaximize()
+            yield 900
+            assert not dock.hidden and dock.visibility_timer is None
+            window('Lago').set_fullscreen(True)
+            yield 900
+            assert dock.hidden
+            window('Lago').set_fullscreen(False)
+            yield 900
+            assert not dock.hidden
+            dock.prefs['hide'] = previous
+            dock.watch_visibility()
+            print('Mutter: esquiva de janela maximizada e em tela cheia')
             dock.apps.open_list(grouped, False)
             yield 500
             assert len(dock.apps.overview.cards.get_children()) == 2

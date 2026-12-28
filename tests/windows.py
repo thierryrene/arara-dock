@@ -30,5 +30,5 @@ if os.environ.get('ARARA_ISOLATED') == 'yes':
         windows['Mar'].set_urgency_hint(True)
         return True
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, ask_attention)
-    GLib.timeout_add_seconds(30, Gtk.main_quit)
+    GLib.timeout_add_seconds(90, Gtk.main_quit)  # Only if the suite dies without closing us.
     Gtk.main()
