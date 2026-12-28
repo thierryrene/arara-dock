@@ -33,6 +33,7 @@ class Bounce:
     def __init__(self):
         self.start = self.now = None
         self.opening = self.calling = 0
+        self.peak = 0  # In pixels, as last measured: a rebuilt tile has no size at first.
 
     def laps(self):
         """Bounces begun so far; the one in the air counts."""

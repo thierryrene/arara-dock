@@ -62,7 +62,9 @@ class Bouncer:
         """Put the icon back on its tile, leaving no trace where it was."""
         if tile.rise is not None:
             tile.rise = None
+            tile.image.queue_draw()
             self.redraw(tile)
+            tile.column = None
 
     def step(self, apps, clock):
         now = clock.get_frame_time() / 1e6
@@ -75,11 +77,20 @@ class Bouncer:
                 if tile:
                     self.release(tile)
             else:
-                tile.rise = fraction * self.peak(tile)
+                if tile.rise is None:
+                    # The icon leaves the tile, whose drawing an overflowing list keeps cached.
+                    tile.image.queue_draw()
+                if self.placed(tile):
+                    bounce.peak = self.peak(tile)
+                tile.rise = fraction * bounce.peak
                 self.redraw(tile)
         if not self.bounces:
             self.rest()
         return bool(self.bounces)
+
+    def placed(self, tile):
+        """A new tile only gets its size and place later in its first frame."""
+        return tile.image.get_allocated_height() > 1
 
     def spot(self, tile):
         """Where the tile's drawing starts in the window; None once it left the window."""
@@ -96,15 +107,24 @@ class Bouncer:
         return peak(size, room)
 
     def redraw(self, tile):
-        """Only the column between the tile and the end of the window it jumps towards."""
+        """The column the icon travels through and, if the list moved, the one it was in."""
+        column = self.column(tile)
+        for area in {tile.column, column} - {None}:
+            self.top.queue_draw_area(*area)
+        tile.column = column
+
+    def column(self, tile):
+        """From the tile to the end of the window it jumps towards; None once the tile left."""
         spot = self.spot(tile)
-        if spot:
-            x, y = spot
-            width, height = tile.image.get_allocated_width(), tile.image.get_allocated_height()
-            if self.edge == 'top':
-                self.top.queue_draw_area(x, y, width, self.top.get_allocated_height() - y)
-            else:
-                self.top.queue_draw_area(x, 0, width, y + height)
+        if not spot:
+            return None
+        if not self.placed(tile):
+            return 0, 0, self.top.get_allocated_width(), self.top.get_allocated_height()
+        x, y = spot
+        width, height = tile.image.get_allocated_width(), tile.image.get_allocated_height()
+        if self.edge == 'top':
+            return x, y, width, self.top.get_allocated_height() - y
+        return x, 0, width, y + height
 
     def draw(self, top, cr):
         view = self.apps.get_parent()  # A list too long for the screen still ends where it did.

@@ -473,6 +473,7 @@ class Apps(Gtk.Box):
         btn.xids, btn.gicon, btn.base = (), None, None
         btn.mark = None
         btn.rise = None  # how far a bounce takes the icon off the tile; None at rest
+        btn.column = None  # the part of the window that bounce was last drawn in
         self.refresh(btn, app, info, windows)
         self.load_icon(btn)
         if btn.desktop_id in self.launching and not windows:

@@ -496,6 +496,18 @@ class Components(unittest.TestCase):
         self.frame(0)
         self.at_rest()
 
+    def conceal(self):
+        """The dock hides by itself, away from the pointer."""
+        self.dock.prefs['hide'] = 'auto'
+        self.dock.grace = 0
+        with patch('araradock.dock.reveal_hit', return_value=False), \
+                patch.object(self.dock, 'get_application'), \
+                patch.object(self.dock, 'bounds', (-900, -900, 1, 1)):
+            self.dock.get_application().get_windows.return_value = []
+            self.dock.visibility()
+        self.assertTrue(self.dock.hidden)
+        self.at_rest()
+
     def test_attention_bounces_three_times(self):
         apps = self.dock.apps
         tile = apps.launchers()[0]
@@ -536,15 +548,7 @@ class Components(unittest.TestCase):
             self.frame(0)
             self.frame(.5)
             self.assertGreater(tile.rise, 15)
-            self.dock.prefs['hide'] = 'auto'
-            self.dock.grace = 0
-            with patch('araradock.dock.reveal_hit', return_value=False), \
-                    patch.object(self.dock, 'get_application'), \
-                    patch.object(self.dock, 'bounds', (-900, -900, 1, 1)):
-                self.dock.get_application().get_windows.return_value = []
-                self.dock.visibility()
-            self.assertTrue(self.dock.hidden)
-            self.at_rest()
+            self.conceal()
         # Rebuilding the list repeats the mark, not the bounce.
         self.dock.build()
         self.assertTrue(self.dock.apps.launchers()[0].get_style_context().has_class('urgent'))
@@ -561,9 +565,7 @@ class Components(unittest.TestCase):
         apps.reload()  # The same application on another widget goes on from there.
         rebuilt = next(b for b in apps.launchers() if b.group_key == tile.group_key)
         self.assertIsNot(rebuilt, tile)
-        apps.get_preferred_size()
-        apps.size_allocate(apps.get_allocation())  # What the frame's layout phase does.
-        self.frame(.4)
+        self.frame(.4)  # Before the layout phase of its first frame gives it a size.
         self.assertAlmostEqual(rebuilt.rise, rise, delta=1)
         dock.prefs['pins'] = self.icons[1:]
         apps.reload()
@@ -577,6 +579,91 @@ class Components(unittest.TestCase):
         self.assertIsNone(apps.bouncer.painter)
         settle(200)
         self.at_rest()
+
+    def test_bounce_of_a_tile_not_laid_out_yet(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, edge='bottom')
+        with patch.object(dock, 'queue_draw_area', wraps=dock.queue_draw_area) as redraw:
+            dock.build()
+            tile = dock.apps.launchers()[1]
+            with self.held():
+                dock.apps.bouncer.open(tile.group_key)
+            self.frame(0)
+            settle(200)
+        for call in redraw.call_args_list:  # GTK complains about a tile without a place.
+            self.assertGreater(min(call[0][2:]), 0, call)
+        self.frame(.5)
+        self.window_pixels()
+        rise, pins = tile.rise, [key for key in self.icons if key != tile.group_key]
+        dock.apps.discard(tile)  # The application gets a new tile, somewhere else in the list.
+        dock.prefs['pins'] = pins[:3] + [tile.group_key] + pins[3:]
+        dock.apps.reload()
+        self.frame(.5)
+        rebuilt = next(b for b in dock.apps.launchers() if b.group_key == tile.group_key)
+        self.assertEqual(rebuilt.rise, rise)
+        self.assertEqual(self.window_pixels(), self.redrawn())
+
+    def held(self):
+        """Leave time to self.frame(): the frame clock runs, but moves nothing."""
+        apps = self.dock.apps
+        return patch.object(apps, 'add_tick_callback',
+                            lambda step: Gtk.Widget.add_tick_callback(apps, lambda *_: True))
+
+    def window_pixels(self):
+        """What the window holds over and around the list; dock.draw() would hide stale pixels."""
+        settle(150)
+        view = self.dock.apps.get_parent()
+        x = view.translate_coordinates(self.dock, 0, 0)[0]
+        canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, view.get_allocated_width(),
+                                    self.dock.get_size()[1])
+        cr = cairo.Context(canvas)
+        Gdk.cairo_set_source_window(cr, self.dock.get_window(), -x, 0)
+        cr.paint()
+        canvas.flush()
+        return bytes(canvas.get_data())
+
+    def redrawn(self):
+        for widget in [self.dock] + [tile.image for tile in self.dock.apps.launchers()]:
+            widget.queue_draw()
+        return self.window_pixels()
+
+    def test_bounce_in_a_list_too_long_for_the_screen(self):
+        dock = self.dock
+        for edge in ('top', 'bottom'):
+            with self.subTest(edge=edge):
+                dock.saved = dict(self.prefs, edge=edge)
+                dock.build()
+                settle(200)
+                apps = dock.apps
+                # The other widgets keep their width: what is left shows about three tiles.
+                view = apps.get_parent()
+                spare = dock.shelf.get_allocated_width() - view.get_allocated_width()
+                with patch('araradock.dock.dock_width', return_value=spare + 180):
+                    dock.shelf.queue_resize()
+                    settle(300)
+                    scroll = view.get_parent().get_hadjustment()
+                    view.get_parent().set_policy(  # Its bar fades in and out over the pixels.
+                        Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+                    self.assertGreater(scroll.get_upper(), scroll.get_page_size() + 40)
+                    still = self.redrawn()
+                    tile = apps.launchers()[1]
+                    with self.held():
+                        apps.bouncer.open(tile.group_key)
+                    self.frame(0)
+                    self.frame(.5)
+                    flying = self.window_pixels()
+                    self.assertNotEqual(flying, still)
+                    self.assertEqual(flying, self.redrawn())  # No copy left on the tile.
+                    scroll.set_value(40)
+                    settle(50)
+                    self.frame(.6)
+                    self.assertEqual(self.window_pixels(), self.redrawn())  # Nor where it was before.
+                    scroll.set_value(0)
+                    settle(50)
+                    apps.bouncer.opened(tile.group_key)
+                    self.frame(1.01)
+                    self.at_rest()
+                    self.assertEqual(self.window_pixels(), still)
 
     def test_bounce_is_drawn_over_the_bar_and_keeps_the_zoom(self):
         dock = self.dock
