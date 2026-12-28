@@ -1,6 +1,74 @@
 """Interactive, transient window/tab list. The pointer alone never requests focus."""
-from .widgets import Panel, Gdk, Gtk, GLib, line, column, styled
+import os
+from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
 from .tabs import Query
+from .core import THUMBNAIL, absence, card_columns
+from .glass import emblem, rounded, texture
+from .preview import Camera
+
+
+class Cards(Gtk.FlowBox):
+    """A grid that answers to the same names as the text list, so both are driven alike."""
+    def __init__(self):
+        super().__init__(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True,
+                         row_spacing=8, column_spacing=8, halign=Gtk.Align.CENTER,
+                         valign=Gtk.Align.START)
+
+    def get_selected_row(self):
+        return next(iter(self.get_selected_children()), None)
+
+    def select_row(self, card):
+        self.select_child(card)
+
+    def get_row_at_index(self, index):
+        return self.get_child_at_index(index)
+
+
+class Card(Gtk.FlowBoxChild):
+    """One window: its thumbnail, or its app icon and why there is none, above the title."""
+    def __init__(self, title, active, icon, radius):
+        super().__init__()
+        self.icon, self.radius = icon, radius
+        self.shot = self.note = None
+        body = column(6)
+        self.area = Gtk.DrawingArea()
+        self.area.set_size_request(*THUMBNAIL)
+        self.area.connect('draw', self.paint)
+        body.add(self.area)
+        foot = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        label = line(title, 'main' if active else 'normal')
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+        label.set_max_width_chars(24)
+        foot.add(label)
+        if active:
+            foot.add(line('●', 'accent'))
+        body.add(foot)
+        self.add(styled(body, 'card'))
+        self.get_accessible().set_name(title)
+
+    def show_shot(self, shot, note):
+        self.shot, self.note = shot, note
+        self.area.queue_draw()
+
+    def paint(self, area, cr):
+        width, height = area.get_allocated_width(), area.get_allocated_height()
+        if self.shot:
+            scale = self.shot.get_device_scale()[0]
+            w, h = self.shot.get_width() / scale, self.shot.get_height() / scale
+            x, y = round((width - w) / 2), round((height - h) / 2)
+            rounded(cr, x, y, w, h, self.radius)
+            cr.set_source_surface(self.shot, x, y)
+            cr.fill()
+            return
+        rounded(cr, 0, 0, width, height, self.radius)
+        cr.set_source_rgba(1, 1, 1, .09)
+        cr.fill()
+        emblem(cr, self.icon, (width - 64) / 2, (height - 84) / 2 if self.note else
+               (height - 64) / 2, 64)
+        if self.note:
+            text = area.create_pango_layout(self.note)
+            w, h = text.get_pixel_size()
+            Gtk.render_layout(area.get_style_context(), cr, (width - w) / 2, height - h - 18, text)
 
 
 class Overview(Panel):
@@ -12,6 +80,11 @@ class Overview(Panel):
         self.kind = 'janela'
         self.digest = None
         self.close_timer = None
+        self.previews = apps.prefs['previews']
+        self.awaiting = bool(anchor.family and apps.prefs['tabs'] and apps.prefs['titles'])
+        self.capture_timer = self.capture_idle = self.camera = self.icon = None
+        self.shots, self.queue = {}, []
+        self.columns = 1
         self.box = column(8)
         head = Gtk.Box(spacing=10)
         head.pack_start(line(anchor.display_name, 'heading', 24), True, True, 0)
@@ -24,13 +97,19 @@ class Overview(Panel):
         self.search.connect('button-press-event', self.interact)
         self.search.connect('activate', lambda *_: self.run_selected())
         self.box.add(self.search)
-        self.listing = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
-        self.listing.connect('row-activated', self.run_selected)
+        self.text_list = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
+        self.text_list.connect('row-activated', self.run_selected)
+        self.cards = styled(Cards(), 'cards')
+        self.cards.connect('child-activated', self.run_selected)
+        self.listing = self.text_list
+        holder = column(0)
+        holder.add(self.text_list)
+        holder.add(self.cards)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.scroll.set_size_request(352, -1)
         self.scroll.set_min_content_height(44)
-        self.scroll.add(self.listing)
+        self.scroll.add(holder)
         self.box.add(self.scroll)
         self.empty = line('Nenhum resultado. Tente outro título.', 'minor')
         self.box.add(self.empty)
@@ -43,14 +122,20 @@ class Overview(Panel):
         self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
                         | Gdk.EventMask.BUTTON_PRESS_MASK)
         self.render({})
-        if anchor.family and apps.prefs['tabs'] and apps.prefs['titles']:
+        if self.awaiting:  # The text list stays until the browser says whether it has tabs.
             self.provider = Query(apps.get_toplevel().get_application().get_dbus_connection(),
-                                  anchor.family, self.render)
+                                  anchor.family, self.answered)
+
+    def answered(self, groups):
+        self.awaiting = False
+        self.render(groups)
 
     def finish(self, *_):
         self.stay()
         if self.provider:
             self.provider.close()
+        self.stop_capture()
+        self.shots.clear()
         self.records.clear()
         self.digest = None
         if self.apps.overview is self:
@@ -107,15 +192,20 @@ class Overview(Panel):
                     title = 'Janela %d' % idx if private else win.get_name()
                 records.append(('' if tabs else str(idx), title, win.is_active(), False,
                                 win.get_xid()))
-        if self.digest == records:
+        cards = self.previews and not tabs and not self.awaiting
+        if self.digest == (cards, records):
             return
-        self.digest = records
+        self.digest = cards, records
         self.records = records.copy()
         selected = self.listing.get_selected_row()
         previous = selected.action if selected else None
         self.kind = 'guia' if tabs else 'janela'
-        for item in self.listing.get_children():
+        for item in self.text_list.get_children() + self.cards.get_children():
             item.destroy()
+        self.listing = self.cards if cards else self.text_list
+        if cards:
+            self.fill_cards(records)
+            records = []
         for label, title, active, audible, action in records:
             row = Gtk.ListBoxRow()
             row.action = action
@@ -130,10 +220,82 @@ class Overview(Panel):
             row.add(body)
             self.listing.add(row)
         self.listing.show_all()
-        self.search.set_visible(tabs or len(records) > 4 or bool(self.search.get_text()))
+        self.text_list.set_visible(not cards)
+        self.cards.set_visible(cards)
+        self.search.set_visible(tabs or len(self.records) > 4 or bool(self.search.get_text()))
         if self.search.get_visible() and not self.passive:
             self.search.grab_focus()
         self.filter_rows(preferred=previous)
+        if cards:
+            self.start_capture()
+        else:
+            self.stop_capture()
+
+    def fill_cards(self, records):
+        owner = self.anchor.get_toplevel()
+        if self.icon is None:
+            self.icon = texture(self.anchor.gicon, self.anchor.base, 64,
+                                self.anchor.get_scale_factor())
+        self.columns = card_columns(len(records), owner.workarea().width - 80)
+        self.cards.set_min_children_per_line(self.columns)
+        self.cards.set_max_children_per_line(self.columns)
+        radius = min(owner.prefs['corners'], 16)
+        for _, title, active, _, xid in records:
+            card = Card(title, active, self.icon, radius)
+            card.action, card.text = xid, title.casefold()
+            if xid in self.shots:  # A redraw must not blink back to the placeholder.
+                card.show_shot(*self.shots[xid])
+            self.cards.add(card)
+        self.shots = {xid: shot for xid, shot in self.shots.items()
+                      if any(xid == record[-1] for record in records)}
+
+    def start_capture(self):
+        if self.capture_timer is None:
+            self.capture_timer = GLib.timeout_add(1000, self.refresh_shots)
+        self.refresh_shots()
+
+    def stop_capture(self):
+        for source in (self.capture_timer, self.capture_idle):
+            if source is not None:
+                GLib.source_remove(source)
+        self.capture_timer = self.capture_idle = None
+        self.queue = []
+
+    def refresh_shots(self):
+        if self.capture_idle is None:
+            self.queue = [card.action for card in self.cards if card.get_visible()]
+            if self.queue:  # One window per idle turn, so many of them never stall the panel.
+                self.capture_idle = GLib.idle_add(self.capture_next)
+        return True
+
+    def capture_next(self):
+        if self.queue and self.get_visible():
+            self.shoot(self.queue.pop(0))
+            if self.queue:
+                return True
+        self.capture_idle = None
+        return False
+
+    def shoot(self, xid):
+        card = next((card for card in self.cards if card.action == xid), None)
+        window = next((w for w in self.apps.live(self.anchor) if w.get_xid() == xid), None)
+        if not card or not window or window.get_pid() == os.getpid():
+            return
+        workspace, active = window.get_workspace(), window.get_screen().get_active_workspace()
+        note = absence(window.is_minimized(),
+                       bool(workspace and active and workspace != active))
+        shot = None
+        if note is None:
+            if self.camera is None:
+                self.camera = Camera()
+            scale = self.get_scale_factor()
+            shot = self.camera.capture(xid, THUMBNAIL[0] * scale, THUMBNAIL[1] * scale)
+            if shot:
+                shot.set_device_scale(scale, scale)
+            else:
+                note = 'Sem prévia'
+        self.shots[xid] = shot, note
+        card.show_shot(shot, note)
 
     def filter_rows(self, *_, preferred=None):
         term = self.search.get_text().casefold().strip()
@@ -157,7 +319,17 @@ class Overview(Panel):
             self.scroll_to_selected()
         else:
             self.listing.unselect_all()
-        self.scroll.set_min_content_height(max(44, min(310, 41 * len(shown))))
+        self.scroll.set_min_content_height(self.content_height(shown))
+
+    def content_height(self, shown):
+        if self.listing is self.text_list:
+            return max(44, min(310, 41 * len(shown)))
+        if not shown:
+            return 44
+        row = shown[0].get_preferred_height()[1]
+        rows = (len(shown) + self.columns - 1) // self.columns
+        room = self.anchor.get_toplevel().workarea().height - 220
+        return max(44, min(rows * (row + 8) - 8, 2 * (row + 8) + 24, room))
 
     def scroll_to_selected(self):
         # Wait until GTK has allocated freshly filtered rows, even if search retains focus.
@@ -171,13 +343,26 @@ class Overview(Panel):
         return False
 
     def key(self, widget, event):
-        if event.keyval in (Gdk.KEY_Down, Gdk.KEY_Up):
+        grid = self.listing is self.cards
+        steps = {Gdk.KEY_Down: 1, Gdk.KEY_Up: -1}
+        # Sideways arrows belong to the cursor while a search term is being edited.
+        if grid and not (self.search.is_focus() and self.search.get_text()):
+            steps.update({Gdk.KEY_Right: 1, Gdk.KEY_Left: -1})
+        if event.keyval in steps:
             items = [item for item in self.listing if item.get_visible()]
             if items:
                 current = self.listing.get_selected_row()
                 i = items.index(current) if current in items else 0
-                target = items[(i + (1 if event.keyval == Gdk.KEY_Down else -1)) % len(items)]
-                self.listing.select_row(target)
+                step = steps[event.keyval]
+                vertical = event.keyval in (Gdk.KEY_Down, Gdk.KEY_Up)
+                if grid and vertical and len(items) > self.columns:  # A whole row at a time.
+                    j = i + step * self.columns
+                    j = j if 0 <= j < len(items) else i
+                else:
+                    j = (i + step) % len(items)
+                self.listing.select_row(items[j])
+                if grid and not self.search.is_focus():
+                    items[j].grab_focus()
                 self.scroll_to_selected()
             return True
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):

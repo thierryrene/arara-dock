@@ -14,6 +14,7 @@ from araradock.core import Process, validate
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
+from araradock.preview import Camera
 from araradock.glass import material, paint_icon, surface
 from .render import capture, glass_preview
 
@@ -777,6 +778,135 @@ class Components(unittest.TestCase):
             view.search.set_text('')
             view.render({'A': [(1, 2, 'Guia', True, False), (3, 4, 'Outra', False, False)]})
             self.assertEqual(len(view.records), 2)
+
+    def fake_windows(self, count):
+        def window(n):
+            return SimpleNamespace(
+                get_xid=lambda: n, get_name=lambda: 'Documento %d' % n, get_pid=lambda: 0,
+                is_active=lambda: n == 2, is_minimized=lambda: n == 3,
+                get_workspace=lambda: 'outro' if n == 4 else None,
+                get_screen=lambda: SimpleNamespace(get_active_workspace=lambda: 'este'))
+        return [window(n) for n in range(1, count+1)]
+
+    def thumbnail(self, *_):
+        shot = cairo.ImageSurface(cairo.FORMAT_ARGB32, 210, 132)
+        cr = cairo.Context(shot)
+        cr.set_source_rgb(.85, .9, .96)
+        cr.paint()
+        cr.set_source_rgb(.2, .42, .7)
+        cr.rectangle(0, 0, 210, 20)
+        cr.fill()
+        return shot
+
+    def test_preview_cards(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        button.display_name = 'Arquivos'
+        with patch.object(apps, 'live', return_value=self.fake_windows(6)), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail) as camera:
+            view = Overview(apps, button, False)
+            self.addCleanup(view.destroy)
+            settle(300)
+            cards = view.cards.get_children()
+            self.assertIs(view.listing, view.cards)
+            self.assertEqual([card.action for card in cards], [1, 2, 3, 4, 5, 6])
+            self.assertEqual(view.columns, 4)
+            self.assertEqual(cards[4].get_allocation().x, cards[0].get_allocation().x)
+            self.assertEqual(cards[3].get_allocation().y, cards[0].get_allocation().y)
+            self.assertTrue(view.search.get_visible())
+            self.assertEqual(view.count.get_text(), '6 janelas')
+            self.assertEqual([card.note for card in cards],
+                             [None, None, 'Minimizada', 'Em outro espaço', None, None])
+            self.assertEqual([bool(card.shot) for card in cards],
+                             [True, True, False, False, True, True])
+            self.assertEqual(sorted(call.args[0] for call in camera.call_args_list), [1, 2, 5, 6])
+            capture(view, 'previews-grid')
+
+            def press(key):
+                view.key(view, SimpleNamespace(keyval=key))
+                return view.listing.get_selected_row().action
+            view.listing.select_row(cards[0])
+            cards[0].grab_focus()
+            self.assertEqual(press(Gdk.KEY_Right), 2)
+            self.assertEqual(press(Gdk.KEY_Down), 6)
+            self.assertEqual(press(Gdk.KEY_Down), 6)  # No row below.
+            self.assertEqual(press(Gdk.KEY_Up), 2)
+            self.assertEqual(press(Gdk.KEY_Left), 1)
+            self.assertEqual(press(Gdk.KEY_Left), 6)
+
+            view.search.set_text('documento 5')
+            settle(250)
+            self.assertEqual(view.count.get_text(), '1 de 6 janelas')
+            self.assertEqual(view.listing.get_selected_row().action, 5)
+            with patch.object(apps, 'activate') as activate:
+                press_enter = SimpleNamespace(keyval=Gdk.KEY_Return)
+                view.key(view, press_enter)
+            activate.assert_called_once_with(5)
+            self.assertEqual((view.capture_timer, view.capture_idle, view.shots), (None, None, {}))
+
+    def test_preview_refresh_stops_with_the_panel(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail) as camera:
+            view = Overview(apps, button, True)
+            self.addCleanup(view.destroy)
+            settle(300)
+            self.assertEqual(camera.call_count, 2)
+            settle(1100)
+            self.assertEqual(camera.call_count, 4)
+            view.key(view, SimpleNamespace(keyval=Gdk.KEY_Escape))
+            settle(1200)
+            self.assertEqual(camera.call_count, 4)
+
+    def test_previews_off_is_the_text_list(self):
+        apps = self.dock.apps
+        apps.prefs['previews'] = False
+        button = apps.get_children()[0]
+        with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
+                patch('araradock.preview.Camera.capture') as camera:
+            view = Overview(apps, button, True)
+            self.addCleanup(view.destroy)
+            settle(200)
+            self.assertIs(view.listing, view.text_list)
+            self.assertFalse(view.cards.get_visible() or view.cards.get_children())
+            self.assertIsNone(view.capture_timer)
+            camera.assert_not_called()
+
+    def test_camera(self):
+        def paint(widget, cr):
+            cr.set_source_rgb(0, 1, 0)
+            cr.paint()
+            return True
+
+        def centre(shot):
+            data = bytes(shot.get_data())
+            at = shot.get_height()//2 * shot.get_stride() + shot.get_width()//2 * 4
+            return data[at+2], data[at+1], data[at]
+
+        camera = Camera()
+        window = Gtk.Window(title='Cor sólida')
+        self.addCleanup(window.destroy)
+        window.set_default_size(900, 500)
+        window.set_app_paintable(True)
+        window.connect('draw', paint)
+        window.show_all()
+        settle(500)
+        xid = window.get_window().get_xid()
+        shot = camera.capture(xid, 220, 140)
+        self.assertEqual(centre(shot), (0, 255, 0))
+        self.assertEqual((shot.get_width(), shot.get_height()), (220, 122))
+        window.resize(300, 600)  # The size must be read again, not remembered.
+        settle(500)
+        shot = camera.capture(xid, 220, 140)
+        self.assertEqual((shot.get_width(), shot.get_height()), (70, 140))
+        window.move(1300, 500)  # Partly off the screen.
+        settle(500)
+        self.assertEqual(centre(camera.capture(xid, 220, 140)), (0, 255, 0))
+        window.destroy()
+        settle(300)
+        self.assertIsNone(camera.capture(xid, 220, 140))
+        self.assertIsNone(camera.capture(0x1234567, 220, 140))
 
     def test_square_corners(self):
         def radius():

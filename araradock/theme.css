@@ -70,6 +70,12 @@ window.arara { background: transparent; }
 .arara .panel .results row:selected { background: alpha(#a7cfff,.30); box-shadow: inset 0 1px alpha(white,.16); }
 .arara .panel .results row:selected:hover { background: alpha(#a7cfff,.36); }
 .arara .panel .choice { padding: 9px 11px; min-height: 22px; }
+/* Window previews: the same selection as the rows, with a ring a thumbnail cannot hide. */
+.arara .panel .cards { background: transparent; color: #f8f8fc; }
+.arara .panel .cards flowboxchild { border-radius: 8px; padding: 0; border: 2px solid transparent; }
+.arara .panel .cards flowboxchild:hover { background: alpha(white,.08); }
+.arara .panel .cards flowboxchild:selected { background: alpha(#a7cfff,.30); border-color: #a4d4ff; }
+.arara .panel .card { padding: 6px; }
 .arara .accent { color: #64ebd6; }
 .arara .panel .search {
     border: 1px solid alpha(white,.14); background: alpha(#09172b,.23); color: white;
@@ -147,7 +153,7 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .corners-28 .media, .arara .corners-28 button.usage { border-radius: 18px; }
 .arara .corners-4 button.launcher, .arara .corners-4 button.tile, .arara .corners-4 button.config,
 .arara .corners-4 button.action:not(.play), .arara .corners-4 .search,
-.arara .corners-4 .results row { border-radius: 3px; }
+.arara .corners-4 .results row, .arara .corners-4 .cards flowboxchild { border-radius: 3px; }
 .arara .vidro button.usage:hover { background-color: alpha(#0b203b,.45); }
 
 .arara-header button.apply:disabled { background: #dce5ef; border-color: #d0dce9; box-shadow: none; }

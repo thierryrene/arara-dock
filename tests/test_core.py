@@ -9,6 +9,7 @@ from araradock.core import network_counters, network_rate, parse_stat, rank_proc
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
 from araradock.core import PALETTE, body_alpha
 from araradock.core import search
+from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from araradock.media import choose, Player
 
@@ -448,6 +449,27 @@ class Contrast(unittest.TestCase):
         self.assertEqual(body_alpha('vidro', 80, panel=True), .92)
         self.assertEqual(body_alpha('noite', 98, panel=True), .98)
         self.assertEqual(body_alpha('vidro', 65, composited=False), 1)
+
+    def test_preview_fit_keeps_proportions_and_never_enlarges(self):
+        self.assertEqual(fit(1920, 1080, 220, 140), (220, 124))
+        self.assertEqual(fit(600, 1200, 220, 140), (70, 140))
+        self.assertEqual(fit(1366, 768, 440, 280), (440, 247))  # Scale factor 2.
+        self.assertEqual(fit(100, 80, 220, 140), (100, 80))
+        self.assertEqual(fit(5000, 1, 220, 140), (220, 1))
+
+    def test_preview_layout_and_absence(self):
+        self.assertEqual([card_columns(n, 1286) for n in (0, 1, 3, 4, 9)], [1, 1, 3, 4, 4])
+        self.assertEqual(card_columns(6, 750), 3)
+        self.assertEqual(card_columns(6, 100), 1)
+        self.assertIsNone(absence(False, False))
+        self.assertEqual(absence(True, True), 'Minimizada')
+        self.assertEqual(absence(False, True), 'Em outro espaço')
+
+    def test_previews_preference(self):
+        self.assertIs(validate({})['previews'], True)
+        self.assertIs(validate({'previews': False})['previews'], False)
+        with self.assertRaises(ValueError):
+            validate({'previews': 1})
 
 
 if __name__ == '__main__':

@@ -474,6 +474,26 @@ def should_hide(mode, fullscreen, overlap, hovered, busy):
 CORNERS = {4: 'Quase retos', 12: 'Discretos', 20: 'Suaves', 28: 'Clássicos'}
 
 
+THUMBNAIL = (220, 140)  # logical pixels of a window preview
+CARD = THUMBNAIL[0] + 16  # with the card's padding
+
+
+def fit(width, height, box_width, box_height):
+    """Size inside the box with the same proportions; a small window is never enlarged."""
+    ratio = min(1, box_width / width, box_height / height)
+    return max(1, round(width * ratio)), max(1, round(height * ratio))
+
+
+def card_columns(count, available, gap=8):
+    """Up to four cards side by side, fewer where the screen is narrow."""
+    return max(1, min(4, count, (available + gap) // (CARD + gap)))
+
+
+def absence(minimized, elsewhere):
+    """Why a window has no contents to preview, or None if it should have."""
+    return 'Minimizada' if minimized else 'Em outro espaço' if elsewhere else None
+
+
 def dock_width(available):
     # Keep 12 logical pixels free on either side of the dock.
     return max(1, available - 24)
@@ -487,7 +507,8 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), edge=('top', 'bottom
 DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, media=True,
                 animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, hide='none', zoom=130, delay=350,
-                opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False)
+                opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
+                previews=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
 # Body, lower rim and reflected light, RGB.

@@ -1,6 +1,7 @@
 """Integration smoke test. ONLY under tests/check-ui.sh: never a real session."""
 import ctypes
 import os
+import signal
 import sys
 import subprocess
 from .render import capture, glass_preview
@@ -49,6 +50,13 @@ def change(status):
     props['PlaybackStatus'] = GLib.Variant('s', status)
     bus.emit_signal(None, PATH, 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
                     GLib.Variant('(sa{sv}as)', (PLAYER, {'PlaybackStatus': props['PlaybackStatus']}, [])))
+
+
+def centre(shot):
+    """RGB in the middle of a thumbnail."""
+    data, stride = bytes(shot.get_data()), shot.get_stride()
+    at = shot.get_height()//2 * stride + shot.get_width()//2 * 4
+    return data[at+2], data[at+1], data[at]
 
 
 class XTest:
@@ -232,6 +240,31 @@ def check():
             assert any(w.get_title() == 'Arara • Detalhes' and w.get_visible()
                        for w in Gtk.Window.list_toplevels())
             print('Mutter: 2 janelas agrupadas, seletor visível')
+            def cards():
+                return {card.get_accessible().get_name(): card
+                        for card in dock.apps.overview.cards}
+
+            def window(name):
+                return next(w for w in dock.apps.screen.get_windows()
+                            if w.get_pid() == fixture.pid and w.get_name() == name)
+
+            yield 1300
+            assert sorted(cards()) == ['Lago', 'Mar']
+            assert centre(cards()['Lago'].shot) == (255, 0, 0), centre(cards()['Lago'].shot)
+            assert centre(cards()['Mar'].shot) == (0, 0, 255), centre(cards()['Mar'].shot)
+            capture(dock.apps.overview, 'previews')
+            window('Lago').minimize()
+            yield 1500
+            assert window('Lago').is_minimized()
+            assert (cards()['Lago'].shot, cards()['Lago'].note) == (None, 'Minimizada')
+            assert centre(cards()['Mar'].shot) == (0, 0, 255)
+            capture(dock.apps.overview, 'previews-minimized')
+            window('Lago').unminimize(Gtk.get_current_event_time())
+            yield 600  # The restored window takes the focus, which closes a clicked panel.
+            dock.apps.open_list(grouped, False)
+            yield 900
+            assert centre(cards()['Lago'].shot) == (255, 0, 0)
+            print('Mutter: prévias com o conteúdo das janelas e aviso de minimizada')
             dock.apps.overview.destroy()
             from tests.provider import Browser
             providers = [Browser(), Browser()]
@@ -290,6 +323,16 @@ def check():
             assert dock.apps.overview is None
             fake.close()
             print('Mutter: clique dá o teclado ao painel e Esc fecha')
+            dock.apps.open_list(grouped, False)
+            yield 500
+            assert len(dock.apps.overview.cards.get_children()) == 2
+            fixture.send_signal(signal.SIGUSR1)  # One window closes under the open panel.
+            yield 1500
+            remaining = dock.apps.overview.cards.get_children()
+            assert [card.get_accessible().get_name() for card in remaining] == ['Lago']
+            assert centre(remaining[0].shot) == (255, 0, 0)
+            dock.apps.overview.destroy()
+            print('Mutter: janela fechada com o painel aberto')
         finally:
             fixture.terminate()
             fixture.wait(timeout=3)

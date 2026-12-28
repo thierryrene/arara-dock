@@ -110,11 +110,14 @@ class Settings(Gtk.Window):
         row('workspace', 'Só janelas do espaço atual')
         row('hover', 'Mostrar painel ao passar o mouse')
         row('delay', 'Tempo até mostrar o painel', {n: f'{n} ms' for n in (150, 350, 600, 1000)})
+        row('previews', 'Prévia das janelas no painel',
+            tip='O conteúdo das janelas é lido localmente, só enquanto o painel está aberto')
         row('titles', 'Exibir títulos de janelas e guias')
         row('tabs', 'Consultar extensão de guias')
         row('login', 'Iniciar ao entrar no sistema')
-        note = line('Guias exigem a extensão opcional. Sem títulos, o Arara não consulta\no navegador. Passe pela borda escolhida para revelar o dock.', 'minor')
-        grid.attach(note, 0, 7, 2, 1)
+        note = line('Guias exigem a extensão opcional. Sem títulos, o Arara não consulta\no navegador. Passe pela borda escolhida para revelar o dock.\n'
+                    'Prévias são lidas localmente, só com o painel aberto.', 'minor')
+        grid.attach(note, 0, 8, 2, 1)
         grid = page('widgets', 'Widgets')
         row('media', 'Mídia em reprodução')
         row('remote', 'Carregar capas HTTPS do Spotify', tip='Acessa apenas i.scdn.co e i.spotifycdn.com')
