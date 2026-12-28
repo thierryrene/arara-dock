@@ -44,6 +44,9 @@ def button(name, tip, action, size=18):
     return btn
 
 
+PANEL_GAP = 10  # between the bar and a panel: clear of the bar's shadow, on either edge
+
+
 class Panel(Gtk.Window):
     """A real transient: GTK 3 popovers can be clipped by a narrow dock."""
     def __init__(self, anchor, box, passive=False):
@@ -98,7 +101,8 @@ class Panel(Gtk.Window):
         dx, _ = self.anchor.translate_coordinates(owner, 0, 0) or (0, 0)
         x += dx + (self.anchor.get_allocated_width() - rect.width) // 2
         _, top, _, height = owner.bounds  # The visible bar, not its shadow margin.
-        y = top + height + 8 if owner.prefs['edge'] == 'top' else top - rect.height - 8
+        y = (top + height + PANEL_GAP if owner.prefs['edge'] == 'top'
+             else top - rect.height - PANEL_GAP)
         self.move(max(area.x, min(x, area.x + area.width - rect.width)),
                   max(area.y, min(y, area.y + area.height - rect.height)))
 

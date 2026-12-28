@@ -12,6 +12,7 @@ from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, 
     strut_values
 
 GAP = 10  # between the bar and the edge of the work area
+CLEARANCE = 6  # kept free between the bar and maximised windows, so they never touch it
 
 
 def rect_tuple(rect):
@@ -161,7 +162,8 @@ class Dock(Gtk.ApplicationWindow):
             monitor, _ = monitor_id(self.get_display(), self.prefs['monitor'])
             values = strut_values(rect_tuple(self.workarea()),
                                   [rect_tuple(m.get_geometry()) for m in self.monitors()],
-                                  self.prefs['edge'], height + GAP, monitor.get_scale_factor())
+                                  self.prefs['edge'], height + GAP + CLEARANCE,
+                                  monitor.get_scale_factor())
         if values is None:
             self.release_strut()
         elif values != self.strut.values:
