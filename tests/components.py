@@ -278,6 +278,64 @@ class Components(unittest.TestCase):
             reveal.assert_called_once_with()
         dock.hidden = False
 
+    def test_urgency_has_two_sources(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        window = self.urgent_window(7)
+        uri = 'application://' + button.desktop_id
+
+        def marked():
+            return button.get_style_context().has_class('urgent')
+
+        def ask(asking):
+            window.asking = asking
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+
+        with patch.object(dock, 'signal_attention') as announce:
+            dock.entries.update(':1.99', uri, {'urgent': True})
+            settle(250)
+            self.assertTrue(marked())
+            apps.mark_urgency()
+            announce.assert_called_once_with()
+            ask(True)
+            ask(False)  # The application still says so.
+            self.assertTrue(marked())
+            ask(True)
+            dock.entries.update(':1.99', uri, {'urgent': False})
+            settle(250)
+            self.assertTrue(marked())  # So does the window manager.
+            ask(False)
+            self.assertFalse(marked())
+
+    def test_separators_have_no_menu_or_urgency(self):
+        a, b = self.icons[:2]
+        self.dock.saved = dict(self.dock.saved, pins=[a, 'separator_1', b])
+        self.dock.prefs['pins'] = self.dock.saved['pins']
+        apps = self.dock.apps
+        apps.reload()
+        line = apps.get_children()[1]
+        apps.mark_urgency()
+        apps.focus_changed()
+        self.assertFalse(line.get_style_context().has_class('urgent'))
+        self.assertFalse(line.get_events() & Gdk.EventMask.SCROLL_MASK)
+        self.assertEqual(Gtk.Menu.get_for_attach_widget(line), [])
+        apps.run_item(None, SimpleNamespace(kind='pin', arg=None), 'separator_1')
+        self.assertEqual(self.dock.saved['pins'], [a, 'separator_1', b])
+
+    def test_locked_icons_disable_pinning_in_the_menu(self):
+        apps = self.dock.apps
+        apps.prefs['locked'] = True
+        button = apps.get_children()[0]
+        apps.open_menu(button, None)
+        rows = {row.get_label(): row for row in apps.menu.get_children()}
+        self.assertFalse(rows['Desafixar'].get_sensitive())
+        self.assertTrue(rows['Abrir'].get_sensitive())
+        with patch.object(self.dock, 'reorder') as reorder:
+            apps.run_item(None, SimpleNamespace(kind='unpin', arg=None), button.group_key)
+        reorder.assert_not_called()
+        apps.close_menu()
+
     def test_window_signals(self):
         class Window(GObject.Object):
             __gsignals__ = {
