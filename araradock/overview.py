@@ -5,13 +5,16 @@ from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
 from .glass import cross, emblem, glyph, rounded, texture
 from .preview import Camera
+from .peek import SETTLE, Peek
+
+GAP = 8  # between two cards
 
 
 class Cards(Gtk.FlowBox):
     """A grid that answers to the same names as the text list, so both are driven alike."""
     def __init__(self):
         super().__init__(selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True,
-                         row_spacing=8, column_spacing=8, halign=Gtk.Align.CENTER,
+                         row_spacing=GAP, column_spacing=GAP, halign=Gtk.Align.CENTER,
                          valign=Gtk.Align.START)
 
     def get_selected_row(self):
@@ -22,6 +25,14 @@ class Cards(Gtk.FlowBox):
 
     def get_row_at_index(self, index):
         return self.get_child_at_index(index)
+
+    def card_at(self, x, y):
+        """The card at a point; half of the gap around a card counts as that card."""
+        def under(card):
+            rect, margin = card.get_allocation(), GAP / 2
+            return (rect.x - margin <= x < rect.x + rect.width + margin
+                    and rect.y - margin <= y < rect.y + rect.height + margin)
+        return next((card for card in self if card.get_visible() and under(card)), None)
 
 
 class Card(Gtk.FlowBoxChild):
@@ -95,6 +106,8 @@ class Overview(Panel):
         self.awaiting = bool(anchor.family and apps.prefs['tabs'] and apps.prefs['titles'])
         self.capture_timer = self.capture_idle = self.camera = self.icon = None
         self.shots, self.queue = {}, []
+        self.peek = Peek(self, apps.prefs['highlight'])
+        self.pointer = None  # where it was last seen, in screen coordinates
         self.columns = 1
         self.box = column(8)
         head = Gtk.Box(spacing=10)
@@ -112,6 +125,8 @@ class Overview(Panel):
         self.text_list.connect('row-activated', self.run_selected)
         self.cards = styled(Cards(), 'cards')
         self.cards.connect('child-activated', self.run_selected)
+        for signal in ('enter', 'leave', 'motion'):
+            self.cards.connect(signal + '-notify-event', self.point)
         self.listing = self.text_list
         holder = column(0)
         holder.add(self.text_list)
@@ -143,6 +158,7 @@ class Overview(Panel):
 
     def finish(self, *_):
         self.stay()
+        self.peek.end()
         if self.provider:
             self.provider.close()
         self.stop_capture()
@@ -261,6 +277,7 @@ class Overview(Panel):
                       if any(xid == record[-1] for record in records)}
 
     def close_window(self, xid):
+        self.peek.end()  # The window may answer with a question, which must be in sight.
         # The panel shrinks and may leave the pointer outside: keep it, as after any click.
         self.interact()
         self.apps.close_window(xid)
@@ -292,20 +309,63 @@ class Overview(Panel):
         self.capture_idle = None
         return False
 
+    def point(self, widget, event):
+        """Follow the pointer over the cards, whichever of their parts reports it."""
+        _, left, top = self.get_window().get_origin()
+        x, y = event.x_root - left, event.y_root - top
+        at, port = self.scroll.translate_coordinates(self, 0, 0), self.scroll.get_allocation()
+        card = None
+        if at and 0 <= x - at[0] < port.width and 0 <= y - at[1] < port.height:
+            card = self.cards.card_at(*self.translate_coordinates(self.cards, int(x), int(y)))
+        seen = event.x_root, event.y_root
+        moved, self.pointer = self.pointer != seen, seen
+        for other in self.cards:  # GTK does not do it for the children of a flow box.
+            if other is card:
+                other.set_state_flags(Gtk.StateFlags.PRELIGHT, False)
+            else:
+                other.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+        if card is None:
+            self.peek.end()
+        elif moved and self.peek.enabled:
+            # Cards scrolled under a still pointer by the arrow keys do not count.
+            self.peek.aim(card.action)
+            # Enter and Delete must act on the window that is shown, not on another one.
+            if self.cards.get_selected_row() is not card:
+                self.cards.select_row(card)
+                if isinstance(self.get_focus(), (Card, Gtk.Button)):  # Or a close button.
+                    card.grab_focus()
+        return False
+
+    def spared(self):
+        """What a highlight must leave in sight: the bar and this panel, with their corners."""
+        dock, corners = self.get_transient_for(), self.anchor.get_toplevel().prefs['corners']
+        _, x, y = self.get_window().get_origin()
+        panel = x, y, self.get_allocated_width(), self.get_allocated_height()
+        return [(dock.bounds, min(corners, dock.bounds[3] / 2)), (panel, min(corners, 16))]
+
+    def find(self, xid):
+        window = next((w for w in self.apps.live(self.anchor) if w.get_xid() == xid), None)
+        return None if window is None or window.get_pid() == os.getpid() else window
+
+    def missing(self, window):
+        workspace, active = window.get_workspace(), window.get_screen().get_active_workspace()
+        return absence(window.is_minimized(),
+                       bool(workspace and active and workspace != active))
+
+    def lens(self):
+        self.camera = self.camera or Camera()
+        return self.camera
+
     def shoot(self, xid):
         card = next((card for card in self.cards if card.action == xid), None)
-        window = next((w for w in self.apps.live(self.anchor) if w.get_xid() == xid), None)
-        if not card or not window or window.get_pid() == os.getpid():
+        window = self.find(xid)
+        if not card or not window:
             return
-        workspace, active = window.get_workspace(), window.get_screen().get_active_workspace()
-        note = absence(window.is_minimized(),
-                       bool(workspace and active and workspace != active))
+        note = self.missing(window)
         shot = None
         if note is None:
-            if self.camera is None:
-                self.camera = Camera()
             scale = self.get_scale_factor()
-            shot = self.camera.capture(xid, THUMBNAIL[0] * scale, THUMBNAIL[1] * scale)
+            shot = self.lens().capture(xid, THUMBNAIL[0] * scale, THUMBNAIL[1] * scale)
             if shot:
                 shot.set_device_scale(scale, scale)
             else:
@@ -321,6 +381,7 @@ class Overview(Panel):
             item.set_visible(visible)
             if visible:
                 shown.append(item)
+        self.peek.keep([item.action for item in shown] if self.listing is self.cards else [])
         self.scroll.set_visible(bool(shown))
         self.empty.set_visible(not shown)
         # With tabs listed, the extra window rows are not counted as tabs.
@@ -380,6 +441,8 @@ class Overview(Panel):
                 if grid and not self.search.is_focus():
                     items[j].grab_focus()
                 self.scroll_to_selected()
+                if grid:
+                    self.peek.aim(items[j].action, SETTLE)
             return True
         if event.keyval in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete) and grid and not (
                 self.search.is_focus() and self.search.get_text()):

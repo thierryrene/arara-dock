@@ -732,7 +732,8 @@ DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget
                 bounce=True, pins=None, folders=[], hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
-                monitor_windows=False, badges=True, locked=False, previews=True)
+                monitor_windows=False, badges=True, locked=False, previews=True,
+                highlight=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
 def body_alpha(theme, opacity, composited=True, panel=False):

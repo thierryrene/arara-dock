@@ -1,4 +1,5 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
+import ctypes
 import gc
 import json
 import os
@@ -25,7 +26,7 @@ from araradock.batterytile import Battery
 from araradock.clocktile import Clock, until_next_minute
 from araradock.showdesktop import ShowDesktop
 from araradock.workspaces import Workspaces
-from araradock.core import MAX_FOLDERS, Process, Traffic, bit_rate, dock_width, validate
+from araradock.core import MAX_FOLDERS, Process, Traffic, bit_rate, dock_width, overlaps, validate
 from araradock.widgets import column, line, popup, system_lines
 from araradock.registry import KEYS
 from araradock.settings import monitor_id
@@ -34,7 +35,8 @@ from araradock.history import SECRET
 from araradock.stacks import FolderTile
 from araradock.overview import Overview
 from araradock.apps import desktop
-from araradock.preview import Camera
+from araradock.preview import Camera, Image, duplicate
+from araradock.peek import Veil
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
 from araradock.appearance import Appearance
@@ -3688,6 +3690,284 @@ class Components(unittest.TestCase):
             view.key(view, SimpleNamespace(keyval=Gdk.KEY_Escape))
             settle(1200)
             self.assertEqual(camera.call_count, 4)
+
+    def until(self, condition, limit=5000):
+        for _ in range(limit // 20):
+            if condition():
+                return
+            settle(20)
+        self.fail('Tempo esgotado')
+
+    def watched_windows(self, count, **states):
+        """Windows that can be watched for changes, as the ones of Wnck are."""
+        owner = Mock()
+        owner.get_active_workspace.return_value = None
+        windows = []
+        for n in range(1, count + 1):
+            window = Mock(**{'get_xid.return_value': n, 'get_name.return_value': 'Documento %d' % n,
+                             'get_pid.return_value': 0, 'is_active.return_value': False,
+                             'is_minimized.return_value': n == states.get('minimized'),
+                             'get_workspace.return_value': None,
+                             'get_screen.return_value': owner,
+                             'get_geometry.return_value': (300, 400, 500, 300)})
+            windows.append(window)
+        return windows
+
+    def peeking(self, windows, passive=True, place=(300, 400, 500, 300)):
+        """An open panel over simulated windows, and the calls that read one at full size."""
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = tuple(window.get_xid() for window in windows)
+        self.dock.get_display().get_default_seat().get_pointer().warp(
+            self.dock.get_screen(), 5, 1000)  # The real pointer must not take part.
+
+        def picture(_):
+            return cairo.ImageSurface(cairo.FORMAT_ARGB32, place[2], place[3]), place
+        for target in (patch.object(apps, 'live', side_effect=lambda _: windows),
+                       patch('araradock.preview.Camera.capture', side_effect=self.thumbnail)):
+            target.start()
+            self.addCleanup(target.stop)
+        portraits = patch('araradock.preview.Camera.portrait', side_effect=picture)
+        calls = portraits.start()
+        self.addCleanup(portraits.stop)
+        apps.overview = view = Overview(apps, button, passive)
+        self.addCleanup(view.destroy)
+        self.until(lambda: view.cards.get_children()
+                   and view.cards.get_children()[-1].get_allocated_width() > 100)
+        settle(150)
+        return view, calls
+
+    def aim(self, view, number, dx=.5, dy=.5):
+        """What the pointer reports over a card; dx and dy are fractions of its size."""
+        card = view.cards.get_children()[number]
+        _, left, top = view.get_window().get_origin()
+        x, y = card.translate_coordinates(view, 0, 0)
+        view.point(view.cards, SimpleNamespace(
+            x_root=left + x + card.get_allocated_width() * dx,
+            y_root=top + y + card.get_allocated_height() * dy))
+
+    def assertQuiet(self, view):
+        peek = view.peek
+        self.assertEqual((peek.veil, peek.timer, peek.refresher, peek.handlers),
+                         (None, None, None, []))
+        self.assertFalse([w for w in Gtk.Window.list_toplevels() if isinstance(w, Veil)])
+
+    def test_highlight_starts_switches_and_ends(self):
+        view, portrait = self.peeking(self.watched_windows(3))
+        peek = view.peek
+        self.assertQuiet(view)  # Opening the panel highlights nothing.
+        began = time.monotonic()
+        self.aim(view, 0)
+        self.assertIsNone(peek.veil)
+        self.until(lambda: peek.veil)
+        self.assertGreaterEqual(time.monotonic() - began, .24)
+        portrait.assert_called_once_with(1)
+        veil, shot = peek.veil, peek.veil.shot
+        self.assertEqual(veil.get_window_type(), Gtk.WindowType.POPUP)
+        self.assertFalse(veil.get_accept_focus() or veil.is_active() or view.is_active())
+        self.assertFalse(view.get_accept_focus())
+        self.assertEqual(veil.place, (300, 400, 500, 300))
+        bar, panel = view.spared()
+        for rect, _ in (bar, panel):
+            middle = rect[0] + rect[2] / 2, rect[1] + rect[3] / 2, 1, 1
+            self.assertFalse(any(overlaps(row, middle) for row in veil.shape))
+        settle(100)
+        capture(veil, 'peek')
+
+        self.aim(view, 0, dx=1.01)  # The gap next to a card still belongs to it.
+        self.assertEqual((peek.target, peek.timer), (1, None))
+        self.aim(view, 1)
+        self.assertIs(peek.veil, veil)  # No blink on the way to the next card.
+        self.until(lambda: portrait.call_count == 2)
+        self.assertEqual((portrait.call_args[0], peek.target), ((2,), 2))
+        self.assertIs(peek.veil, veil)
+        self.assertEqual(view.cards.get_selected_row().action, 2)  # What Enter would open.
+        with self.assertRaises(cairo.Error):  # The picture shown before holds no pixels.
+            cairo.Context(shot)
+        shot = veil.shot
+        self.aim(view, 1, dy=3)
+        self.assertQuiet(view)
+        with self.assertRaises(cairo.Error):
+            cairo.Context(shot)
+        settle(400)
+        self.assertEqual(portrait.call_count, 2)
+        self.assertQuiet(view)
+
+    def test_highlight_needs_a_pause_on_the_card(self):
+        view, portrait = self.peeking(self.watched_windows(3))
+        for number in (0, 1, 2):
+            self.aim(view, number)
+        self.aim(view, 2, dy=3)
+        self.assertQuiet(view)
+        settle(400)
+        portrait.assert_not_called()
+
+    def test_highlight_ends_with_the_panel(self):
+        def escape(view):
+            view.key(view, SimpleNamespace(keyval=Gdk.KEY_Escape))
+
+        def click(view):
+            view.cards.emit('child-activated', view.cards.get_selected_row())
+
+        with patch.object(self.dock.apps, 'activate') as activate:
+            for leave in (escape, click, lambda view: view.destroy()):
+                view, _ = self.peeking(self.watched_windows(2))
+                self.aim(view, 1)
+                self.until(lambda: view.peek.veil)
+                leave(view)
+                self.assertQuiet(view)
+                self.assertIsNone(self.dock.apps.overview)
+            activate.assert_called_once_with(2)
+            view, portrait = self.peeking(self.watched_windows(2))
+            self.aim(view, 1)
+            escape(view)  # Before the highlight had started.
+            self.assertQuiet(view)
+            settle(350)
+            portrait.assert_not_called()
+
+    def test_highlight_is_read_once_per_second(self):
+        view, portrait = self.peeking(self.watched_windows(2))
+        self.aim(view, 0)
+        self.until(lambda: view.peek.veil)
+        began = time.monotonic()
+        self.assertEqual(portrait.call_count, 1)
+        self.until(lambda: portrait.call_count == 3)
+        self.assertGreaterEqual(time.monotonic() - began, 1.8)
+        portrait.side_effect = lambda _: None  # The window has nothing to give any more.
+        self.until(lambda: not view.peek.veil)
+        self.assertQuiet(view)
+
+    def test_highlight_follows_what_happens_to_the_window(self):
+        windows = self.watched_windows(3, minimized=3)
+        view, portrait = self.peeking(windows)
+        peek = view.peek
+
+        def handler(source, signal):
+            return next(call[0][1] for call in reversed(source.connect.call_args_list)
+                        if call[0][0] == signal)
+        self.aim(view, 0)
+        self.until(lambda: peek.veil)
+        windows[0].get_geometry.return_value = (300, 400, 700, 300)
+        handler(windows[0], 'geometry-changed')(windows[0])
+        self.assertIsNone(peek.veil)  # Gone at once, and back when the window has settled.
+        self.until(lambda: peek.veil)
+        self.assertEqual(portrait.call_count, 2)
+        windows[0].is_minimized.return_value = True
+        handler(windows[0], 'state-changed')(windows[0])
+        self.assertQuiet(view)
+        self.aim(view, 1)
+        self.until(lambda: peek.veil)
+        handler(windows[1].get_screen(), 'window-closed')(None, windows[1])
+        self.assertQuiet(view)
+        self.aim(view, 0, dy=3)
+        self.aim(view, 1)
+        self.until(lambda: peek.veil)
+        del windows[1]
+        view.render(view.groups)
+        self.assertQuiet(view)
+        self.aim(view, 1)  # Minimized: it has no place on the screen.
+        self.until(lambda: peek.timer is None)
+        self.assertQuiet(view)
+        self.assertEqual(portrait.call_count, 4)
+
+    def test_highlight_with_the_keyboard(self):
+        view, portrait = self.peeking(self.watched_windows(3), passive=False)
+        view.listing.select_row(view.cards.get_children()[0])
+        settle(300)
+        self.assertQuiet(view)
+
+        def press(key):
+            return view.key(view, SimpleNamespace(keyval=key))
+        press(Gdk.KEY_Right)
+        self.until(lambda: view.peek.veil)
+        portrait.assert_called_once_with(2)
+        with patch.object(self.dock.apps, 'close_window') as close:
+            self.assertTrue(press(Gdk.KEY_Delete))
+            close.assert_called_once_with(2)
+        self.assertQuiet(view)  # A question about unsaved work must not be under it.
+        self.assertTrue(view.get_visible())
+        view.cards.get_children()[1].grab_focus()
+        self.aim(view, 2)  # The keyboard follows the pointer: Enter opens what is shown.
+        self.assertIs(view.get_focus(), view.cards.get_children()[2])
+        self.assertIs(view.listing.get_selected_row(), view.cards.get_children()[2])
+
+    def test_highlight_off(self):
+        self.dock.apps.prefs['highlight'] = False
+        view, portrait = self.peeking(self.watched_windows(2))
+        self.aim(view, 1)
+        view.key(view, SimpleNamespace(keyval=Gdk.KEY_Right))
+        settle(400)
+        portrait.assert_not_called()
+        self.assertQuiet(view)
+
+    def test_highlight_covers_the_monitors_of_the_window(self):
+        left, right = (0, 0, 700, 600), (700, 0, 600, 500)
+        with patch('araradock.peek.monitors', return_value=[left, right]):
+            for place, screens, box in (
+                    ((750, 200, 200, 100), [right], right),
+                    ((650, 200, 200, 100), [left, right], (0, 0, 1300, 600)),
+                    ((100, 200, 200, 100), [left], left)):
+                view, _ = self.peeking(self.watched_windows(2), place=place)
+                self.aim(view, 0)
+                self.until(lambda: view.peek.veil and view.peek.veil.get_mapped())
+                veil = view.peek.veil
+                self.assertEqual((veil.screens, veil.area), (screens, box))
+                settle(100)
+                origin = veil.get_window().get_origin()[1:]
+                self.assertEqual((*origin, *veil.get_size()), box)
+                view.destroy()
+            view, _ = self.peeking(self.watched_windows(2), place=(100, 700, 200, 100))
+            self.aim(view, 0)
+            self.until(lambda: view.peek.timer is None)
+            self.assertQuiet(view)  # On no monitor at all.
+
+    def test_portrait_is_the_window_where_it_is(self):
+        def paint(widget, cr):
+            cr.set_source_rgb(0, 1, 0)
+            cr.paint()
+            return True
+        window = Gtk.Window(title='Cor sólida')
+        self.addCleanup(window.destroy)
+        window.set_default_size(500, 300)
+        window.set_app_paintable(True)
+        window.connect('draw', paint)
+        window.move(200, 250)
+        window.show_all()
+        settle(500)
+        xid = window.get_window().get_xid()
+        shot, (x, y, width, height) = Camera().portrait(xid)
+        frame = window.get_window().get_frame_extents()
+        _, left, top = window.get_window().get_origin()
+        self.assertEqual((shot.get_width(), shot.get_height()), (width, height))
+        self.assertTrue(frame.x <= x <= left and frame.y <= y <= top)
+        self.assertEqual((x + width >= left + 500, y + height >= top + 300), (True, True))
+
+        def pixel(px, py):
+            at = (py - y) * shot.get_stride() + (px - x) * 4
+            blue, green, red, alpha = bytes(shot.get_data()[at:at + 4])
+            return red, green, blue, alpha
+        for px, py in ((left, top), (left + 499, top + 299), (left + 250, top + 150)):
+            self.assertEqual(pixel(px, py), (0, 255, 0, 255))
+        if os.environ.get('ARARA_WM') == 'yes':  # The title bar comes along.
+            self.assertGreater(top - y, 10)
+            self.assertEqual(pixel(left + 100, top - 5)[3], 255)
+        window.destroy()
+        settle(300)
+        self.assertIsNone(Camera().portrait(xid))
+
+    def test_opaque_window_inside_a_translucent_frame(self):
+        """The window has no alpha of its own: what its pixels hold there means nothing."""
+        width, height = 8, 6
+        pixels = (ctypes.c_uint32 * (width * height))(*[0x00336699] * (width * height))
+        image = Image(width=width, height=height, stride=width * 4, bits=32, depth=32,
+                      data=ctypes.cast(pixels, ctypes.c_void_p))
+
+        def alphas(solid):
+            shot = duplicate(image, solid)
+            data, stride = bytes(shot.get_data()), shot.get_stride()
+            return [data[y * stride + x * 4 + 3] for x, y in ((0, 0), (1, 2), (7, 5))]
+        self.assertEqual(alphas(None), [0, 0, 0])
+        self.assertEqual(alphas((1, 2, 7, 4)), [0, 255, 255])
 
     def test_previews_off_is_the_text_list(self):
         apps = self.dock.apps

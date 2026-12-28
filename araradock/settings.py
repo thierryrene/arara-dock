@@ -136,6 +136,9 @@ class Settings(Gtk.Window):
         row('delay', 'Tempo até mostrar o painel', {n: f'{n} ms' for n in (150, 350, 600, 1000)})
         row('previews', 'Prévia das janelas no painel',
             tip='O conteúdo das janelas é lido localmente, só enquanto o painel está aberto')
+        row('highlight', 'Destacar a janela na tela ao passar pelo cartão',
+            tip='Escurece o resto da tela enquanto o ponteiro está sobre uma prévia ou ela é '
+                'escolhida com as setas')
         row('titles', 'Exibir títulos de janelas e guias')
         row('tabs', 'Consultar extensão de guias')
         row('login', 'Iniciar ao entrar no sistema')
@@ -174,8 +177,8 @@ class Settings(Gtk.Window):
         for spec in WIDGETS:
             self.fields[spec.key].connect('notify::active', self.order_list.refresh)
         for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
-                               ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom'),
-                               ('animations', 'bounce')]:
+                               ('titles', 'tabs'), ('hover', 'delay'), ('previews', 'highlight'),
+                               ('animations', 'zoom'), ('animations', 'bounce')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
         for target, flags in [('theme', 6), ('theme_light', 2), ('theme_dark', 2)]:  # 6 inverts.
             self.fields['follow_system'].bind_property('active', self.fields[target], 'sensitive', flags)

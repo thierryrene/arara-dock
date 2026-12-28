@@ -115,6 +115,8 @@ window.arara { background: transparent; }
 .arara .panel .cards flowboxchild button.shut:hover, .arara .panel .cards flowboxchild button.shut:focus {
     background-color: #c2403b;
 }
+/* The highlighted window on the screen: the colour of its outline, and what dims the rest. */
+window.arara.peek { color: @arara_accent; background-color: alpha(black,.45); }
 /* As specific as the inherited colour of the panel labels, or the dot would stay white. */
 .arara .panel label.accent, .arara .panel label.accent:backdrop { color: @arara_mark; }
 .arara .panel .search {
