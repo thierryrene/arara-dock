@@ -12,6 +12,7 @@ from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
 from .entries import LauncherEntries
 from .settings import Settings, monitor_id
+from .placement import Watch, dodged, on_monitor
 from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
     strut_values
 
@@ -65,6 +66,7 @@ class Dock(Gtk.ApplicationWindow):
         self.hidden = False
         self.visibility_timer = self.visibility_idle = self.layout_timer = None
         self.reread_timer = None
+        self.watch = None  # Window signals, only in the dodge mode.
         # base holds each work area as it was before our own strut shrank it.
         self.strut = Strut(self.get_display().get_name())
         self.base, self.released = {}, float('-inf')
@@ -95,7 +97,8 @@ class Dock(Gtk.ApplicationWindow):
         self.followed = None
 
     def queue_visibility(self, *_):
-        if self.visibility_timer is not None and self.visibility_idle is None:
+        watching = self.visibility_timer is not None or self.watch is not None
+        if watching and self.visibility_idle is None:
             self.visibility_idle = GLib.idle_add(self.check_visibility)
 
     def check_visibility(self):
@@ -107,11 +110,29 @@ class Dock(Gtk.ApplicationWindow):
         if self.visibility_timer is not None:
             GLib.source_remove(self.visibility_timer)
             self.visibility_timer = None
-        if self.prefs['hide'] != 'none':
+        self.unwatch()
+        if self.prefs['hide'] == 'dodge':
+            # Signals say when something covers the dock; visibility() polls only while it does.
+            self.watch = Watch(self.apps.screen, self.queue_visibility, os.getpid())
+            self.queue_visibility()
+        elif self.prefs['hide'] != 'none':
             self.visibility_timer = GLib.timeout_add(180, self.visibility)
         elif self.prefs['fullscreen']:
             # Share the GLib heartbeat with Metrics; no pointer polling in this mode.
             self.visibility_timer = GLib.timeout_add_seconds(1, self.visibility)
+
+    def unwatch(self):
+        if self.watch:
+            self.watch.stop()
+            self.watch = None
+
+    def poll_visibility(self, needed):
+        """The pointer has no signal: follow it only while a window covers the dock."""
+        if needed and self.visibility_timer is None:
+            self.visibility_timer = GLib.timeout_add(180, self.visibility)
+        elif not needed and self.visibility_timer is not None:
+            GLib.source_remove(self.visibility_timer)
+            self.visibility_timer = None
 
     def save_traffic(self):
         if self.traffic:
@@ -133,6 +154,7 @@ class Dock(Gtk.ApplicationWindow):
         self.themes.close()
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
+        self.unwatch()
         self.get_screen().disconnect(self.monitor_change)
         if self.panel:
             self.panel.destroy()
@@ -251,6 +273,8 @@ class Dock(Gtk.ApplicationWindow):
             full = self.prefs['fullscreen'] and active.is_fullscreen() and overlap
         if mode == 'smart':
             overlap = self.any_window_over_dock()
+        elif mode == 'dodge':
+            overlap = self.any_window_over_dock(self.dodges)
         hover = False
         if mode != 'none' and (mode == 'auto' or overlap or self.hidden):
             pointer = self.get_display().get_default_seat().get_pointer()
@@ -272,18 +296,36 @@ class Dock(Gtk.ApplicationWindow):
             self.hide()
         elif not hide and self.hidden:
             self.reveal()
+        if mode == 'dodge':
+            self.poll_visibility(overlap or full or self.hidden)
         return True
 
-    def covered_by(self, window):
-        scale = self.get_scale_factor()
-        return overlaps(self.bounds, tuple(int(n / scale) for n in window.get_geometry()))
+    def window_rect(self, window):
+        scale = self.get_scale_factor()  # Wnck reports device pixels.
+        return tuple(int(n / scale) for n in window.get_geometry())
 
-    def any_window_over_dock(self):
+    def covered_by(self, window):
+        return overlaps(self.bounds, self.window_rect(window))
+
+    def dodges(self, window):
+        return dodged(self.window_rect(window), window.is_maximized(), window.is_fullscreen(),
+                      window.is_minimized(), self.bounds)
+
+    def on_this_monitor(self, window):
+        if not self.get_display().get_n_monitors():
+            return True
+        here, _ = monitor_id(self.get_display(), self.prefs['monitor'])
+        return on_monitor(self.window_rect(window),
+                          [rect_tuple(m.get_geometry()) for m in self.monitors()],
+                          rect_tuple(here.get_geometry()))
+
+    def any_window_over_dock(self, covers=None):
+        covers = covers or self.covered_by
         workspace = self.wnck.get_active_workspace()
         return any(win.get_window_type() in (Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG)
                    and not win.is_minimized() and win.get_pid() != os.getpid()
                    and (workspace is None or win.is_visible_on_workspace(workspace))
-                   and self.covered_by(win) for win in self.wnck.get_windows())
+                   and covers(win) for win in self.wnck.get_windows())
 
     def monitors_changed(self, *_):
         signature = self.screen_signature()
@@ -331,7 +373,8 @@ class Dock(Gtk.ApplicationWindow):
             self.build()
             return
         self.prefs.update(prefs)
-        if changed:  # New pins only need the launchers to be reconciled.
+        # New pins only need the launchers to be reconciled; so do monitors that moved.
+        if changed or self.prefs['monitor_windows']:
             self.apps.schedule(self.apps.screen, None)
         self.bounds = None
         self.place(self, self.get_allocation())
@@ -353,7 +396,10 @@ class Dock(Gtk.ApplicationWindow):
         bounds = x, y, width, height
         if getattr(self, 'bounds', None) != bounds or not self.get_mapped():
             self.move(x - margin, y - margin)
+        moved = getattr(self, 'bounds', None) != bounds
         self.bounds = bounds
+        if moved and self.watch:  # The bar itself changed: no window signal will say so.
+            self.queue_visibility()
         self.input_shape_combine_region(  # Clicks on the shadow reach what is behind.
             cairo.Region(cairo.RectangleInt(margin, margin, width, height)))
         self.reserve()
@@ -380,7 +426,7 @@ class Dock(Gtk.ApplicationWindow):
         elif self.entries:
             self.entries.close()
             self.entries = None
-        self.apps = Apps(self.prefs, self.error, self.entries)
+        self.apps = Apps(self.prefs, self.error, self.entries, self.on_this_monitor)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
         scroll.set_propagate_natural_width(True)

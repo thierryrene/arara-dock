@@ -114,12 +114,15 @@ class Settings(Gtk.Window):
         row('corners', 'Cantos da barra', {v: f'{name} · {v} px' for v, name in CORNERS.items()})
         row('opacity', 'Opacidade do fundo', {i: f'{i}%' for i in (65, 80, 90, 98)})
         row('zoom', 'Ampliação ao passar o mouse', {100: 'Desligada', 115: '115%', 130: '130%', 150: '150%'})
-        row('hide', 'Ocultar o dock', {'none': 'Nunca', 'smart': 'Quando sobreposto', 'auto': 'Automaticamente'})
+        row('hide', 'Ocultar o dock', {'none': 'Nunca', 'smart': 'Quando sobreposto',
+                                     'dodge': 'Com janela maximizada', 'auto': 'Automaticamente'})
         row('animations', 'Animações e ampliação')
         self.fields['monitor'].connect('changed', self.profile_changed)
         grid = page('behavior', 'Interação')
         row('fullscreen', 'Ocultar em tela cheia')
         row('workspace', 'Só janelas do espaço atual')
+        row('monitor_windows', 'Só janelas deste monitor',
+            tip='Indicadores, listas e prévias consideram só o monitor em que o dock está')
         row('badges', 'Contadores e progresso nos ícones',
             tip='Mostra o que os aplicativos publicam pelo barramento de sessão')
         row('locked', 'Travar ícones',

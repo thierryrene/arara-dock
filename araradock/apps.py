@@ -74,12 +74,14 @@ def describe(mark):
 
 
 class Apps(Gtk.Box):
-    def __init__(self, prefs, error, entries=None):
+    def __init__(self, prefs, error, entries=None, on_this_monitor=None):
         super().__init__(spacing=3, valign=Gtk.Align.CENTER)
         self.prefs, self.error = prefs, error
         self.entries = entries  # Owned by the dock, which outlives this list.
         if entries:
             entries.listener = self.show_marks
+        self.on_this_monitor = on_this_monitor
+        self.sides = {}  # xid -> was it on the dock's monitor, for the monitor filter
         self.screen = Wnck.Screen.get_default()
         self.screen.force_update()
         self.icons = Gtk.IconTheme.get_default()
@@ -154,12 +156,28 @@ class Apps(Gtk.Box):
                     win.connect('name-changed', self.title_changed)]
         if self.prefs['workspace']:
             handlers.append(win.connect('workspace-changed', self.window_changed))
+        if self.prefs['monitor_windows']:
+            self.sides[xid] = self.here(win)
+            handlers.append(win.connect('geometry-changed', self.window_moved))
         self.watched[xid] = win, handlers
 
     def unwatch(self, xid):
+        self.sides.pop(xid, None)
         win, handlers = self.watched.pop(xid, (None, ()))
         for handler in handlers:
             win.disconnect(handler)
+
+    def here(self, win):
+        """Does the monitor filter let this window through?"""
+        return (not self.prefs['monitor_windows'] or self.on_this_monitor is None
+                or self.on_this_monitor(win))
+
+    def window_moved(self, win):
+        # A dragged window reports every step: only crossing to another monitor matters.
+        here = self.here(win)
+        if self.sides.get(win.get_xid()) != here:
+            self.sides[win.get_xid()] = here
+            self.window_changed(win)
 
     def window_opened(self, screen, win):
         self.watch(win)
@@ -262,6 +280,10 @@ class Apps(Gtk.Box):
                 continue
             if win.get_pid() == os.getpid():
                 continue
+            if self.prefs['monitor_windows']:
+                here = self.sides[win.get_xid()] = self.here(win)
+                if not here:
+                    continue
             key = window_group(win.get_class_group_name(), win.get_class_instance_name(),
                                pins, catalog) or str(win.get_xid())
             groups.setdefault(key, (None, installed.get(key), []))[2].append(win)
