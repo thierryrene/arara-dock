@@ -6,6 +6,7 @@ from gi.repository import Gio, GLib, Wnck
 from .widgets import Gtk, Gdk, styled
 from .overview import Overview
 from .tabs import family
+from .entries import place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .glass import paint_icon, texture
 
@@ -42,10 +43,23 @@ def entry(app):
                  app.get_executable(), app.should_show())
 
 
+def describe(mark):
+    """What a screen reader says about a tile's counter and progress."""
+    parts = []
+    if mark and mark.count:
+        parts.append('Contador: ' + mark.count)
+    if mark and mark.progress is not None:
+        parts.append('Progresso: %d%%' % mark.progress)
+    return ', '.join(parts)
+
+
 class Apps(Gtk.Box):
-    def __init__(self, prefs, error):
+    def __init__(self, prefs, error, entries=None):
         super().__init__(spacing=3, valign=Gtk.Align.CENTER)
         self.prefs, self.error = prefs, error
+        self.entries = entries  # Owned by the dock, which outlives this list.
+        if entries:
+            entries.listener = self.show_marks
         self.screen = Wnck.Screen.get_default()
         self.screen.force_update()
         self.icons = Gtk.IconTheme.get_default()
@@ -83,6 +97,8 @@ class Apps(Gtk.Box):
         self.moving.clear()
 
     def closed(self, *_):
+        if self.entries:
+            self.entries.listener = None
         self.stop_zoom()
         self.icons.disconnect(self.icon_handler)
         self.cancel_hover()
@@ -209,9 +225,28 @@ class Apps(Gtk.Box):
             self.reorder_child(btn, index)
         for obsolete in existing.values():
             self.discard(obsolete)
+        self.show_marks()
         self.show_all()
         if self.hovered and self.get_mapped() and self.get_children() != before:
             self.zoom(self.hovered)
+
+    def show_marks(self):
+        """Counters and progress on the tiles; only the ones that changed are redrawn."""
+        if not self.entries:
+            return
+        buttons = self.get_children()
+        marks = {}
+        if self.entries.marks:
+            installed, catalog, ambiguous = self.catalog()
+            tiles = {b.group_key: entry(installed[b.group_key])
+                     if b.group_key in installed else None for b in buttons}
+            marks = place(self.entries.marks, tiles, installed, catalog, ambiguous)
+        for btn in buttons:
+            value = marks.get(btn.group_key)
+            if value != btn.mark:
+                btn.mark = value
+                btn.get_accessible().set_description(describe(value))
+                btn.image.queue_draw()
 
     def discard(self, btn):
         # A destroyed tile sends no leave or drag-end: drop every reference to it.
@@ -283,6 +318,7 @@ class Apps(Gtk.Box):
         btn.image.connect('draw', paint_icon, btn, self.prefs['theme'] == 'neve', self.prefs['edge'])
         btn.add(btn.image)
         btn.xids, btn.gicon, btn.base = (), None, None
+        btn.mark = None
         self.refresh(btn, app, info, windows)
         self.load_icon(btn)
         if btn.desktop_id in self.launching and not windows:
