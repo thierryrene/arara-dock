@@ -13,7 +13,8 @@ if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'me
 
 from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
 from gi.repository import GObject, Wnck  # Versions were pinned by araradock.
-from araradock.core import Process, Traffic, dock_width, validate
+from araradock.core import Process, Traffic, bit_rate, dock_width, validate
+from araradock.widgets import system_lines
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
@@ -475,8 +476,11 @@ class Components(unittest.TestCase):
                          [value.get_visible() for _, value in metrics.system])
         metrics.pop.destroy()
 
-    def fake_traffic(self):
-        """A real Traffic over a folder of counters that the test moves by hand."""
+    def fake_traffic(self, **prefs):
+        """A real Traffic over a folder of counters that the test moves by hand.
+
+        docker0 is a virtual interface carrying as much as the physical one.
+        """
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = Path(folder.name)
@@ -486,7 +490,8 @@ class Components(unittest.TestCase):
 
         def feed(received, sent):
             now[0] += 1
-            (root / 'proc/net/dev').write_text(f'enp3s0: {received} 0 0 0 0 0 0 0 {sent}\n')
+            (root / 'proc/net/dev').write_text(''.join(
+                f'{name}: {received} 0 0 0 0 0 0 0 {sent}\n' for name in ('enp3s0', 'docker0')))
 
         feed(0, 0)
         traffic = Traffic(root / 'traffic.json', root / 'proc', root / 'sys',
@@ -494,6 +499,7 @@ class Components(unittest.TestCase):
         traffic.days = {'2026-12-01': (3 * 2**30, 2**30), '2026-12-28': (2**20, 0)}
         traffic.since = '2026-12-01'
         self.dock.traffic = traffic
+        self.dock.saved = dict(self.prefs, **prefs)
         self.dock.build()
         network = self.dock.network
         GLib.source_remove(network.timer)  # The test decides when a second passes.
@@ -559,6 +565,102 @@ class Components(unittest.TestCase):
             for label in network.compact + network.period_totals:
                 self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
 
+    def test_network_tile_in_bits(self):
+        network, tick = self.fake_traffic(netunit='bits')
+        rates = lambda: [label.get_text() for label in network.compact]
+        totals = lambda: [label.get_text() for label in network.period_totals]
+        self.assertEqual(rates(), ['—', '—'])
+        self.assertEqual(totals(), ['0.00 b', '8.39 mb', '34.37 gb'])
+        settle()
+        width = network.get_allocated_width()
+        tick(200_000, 187_500)
+        self.assertEqual(rates(), ['1.6 mb/s', '1.5 mb/s'])
+        settle()
+        capture(self.dock, 'network-bits')
+        self.assertIn('divida por 8', network.get_tooltip_text())
+        # Each row reads number, unit, arrow.
+        for label, arrow in zip(network.compact, ('↓', '↑')):
+            row = label.get_parent().get_parent()
+            self.assertEqual(row.get_children()[1].get_text(), arrow)
+        seen = []
+        for size in (0, 10**5, 10**9, 10**12):  # Up to terabytes, written in gb.
+            network.traffic.days = {'2026-12-30': (size, 0)}
+            network.refresh()
+            network.traffic.rate = (size / 10**3, 124_990)
+            network.compact[0].set_text(bit_rate(network.traffic.rate[0]))
+            network.compact[1].set_text('999.9 mb/s')
+            settle()
+            seen.append((network.get_allocated_width(), self.dock.shelf.get_preferred_width()))
+            for label in network.compact + network.period_totals:
+                self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
+                self.assertGreaterEqual(label.get_allocated_width(),
+                                        label.get_layout().get_pixel_size()[0], label.get_text())
+        self.assertEqual(seen, seen[:1] * len(seen))
+        self.assertEqual(seen[0][0], width)
+        self.assertEqual(network.get_allocated_height(), self.dock.metrics.get_allocated_height())
+        network.refresh()
+        with patch.object(Gtk.Label, 'set_text') as changed:
+            network.refresh()
+            changed.assert_not_called()
+
+    def test_network_panel_in_bits(self):
+        network, tick = self.fake_traffic(netunit='bits', netscope='all')
+        network.clicked()
+        settle()
+        tick(200_000, 187_500)
+        rows = lambda cells: [[label.get_text() for label in row] for row in cells]
+        self.assertEqual(rows(network.now), [['3.2 mb/s', '3.2 mb/s'], ['3.0 mb/s', '3.0 mb/s']])
+        self.assertEqual(rows(network.totals)[0], ['3.20 mb', '3.00 mb', '6.20 mb'])
+        self.assertEqual(network.ceiling.get_text(), 'Topo dos gráficos: 3.2 mb/s')
+        texts = [child.get_text() for child in network.since.get_parent().get_children()
+                 if isinstance(child, Gtk.Label)]
+        self.assertIn('Valores em bits (base 1000): divida por 8 para obter bytes.', texts)
+        self.assertIn('Modo: todas, exceto loopback (inclui Docker)', texts)
+        self.assertEqual(network.interfaces.get_text(), 'Interfaces contadas: docker0, enp3s0')
+        self.assertFalse(any(label.get_layout().is_ellipsized()
+                             for row in network.now + network.totals for label in row))
+        capture(network.pop, 'network-bits-panel')
+        network.pop.destroy()
+        self.dock.metrics.clicked()  # The network line of this panel follows the same style.
+        settle()
+        self.dock.usage_history.network = (200_000, 0)
+        self.assertIn('↓ 1.6 mb/s', system_lines(self.dock.usage_history,
+                                                 self.dock.metrics.rate_text)[4])
+        self.dock.metrics.pop.destroy()
+
+    def test_network_preferences_switch_while_running(self):
+        network, tick = self.fake_traffic()
+        dock, traffic = self.dock, self.dock.traffic
+        tick(1000, 1000)
+        today = traffic.totals()[0]
+        self.assertEqual(today, (1000, 1000))
+
+        def apply(**choice):
+            dock.settings()
+            for key, value in choice.items():
+                dock.panel.fields[key].set_active_id(value)
+            with patch('araradock.settings.save'):
+                dock.panel.apply()
+            network = dock.network
+            GLib.source_remove(network.timer)
+            network.timer = GLib.timeout_add_seconds(60, lambda: True)
+            settle()
+            return network
+
+        network = apply(netunit='bits', netscope='all')
+        self.assertIsNone(network.room)
+        self.assertTrue(dock.usage_history.every)
+        self.assertEqual(traffic.interfaces, ('docker0', 'enp3s0'))
+        self.assertEqual(traffic.totals()[0], today)  # A new baseline, not a jump.
+        self.assertEqual([label.get_text() for label in network.compact], ['—', '—'])
+        self.assertEqual(network.period_totals[0].get_text(), '16.00 kb')
+
+        network = apply(netunit='bytes', netscope='physical')
+        self.assertIsNotNone(network.room)
+        self.assertFalse(dock.usage_history.every)
+        self.assertEqual(traffic.interfaces, ('enp3s0',))
+        self.assertEqual(traffic.totals()[0], today)
+
     def rates_only_width(self):
         """Width of the network tile as it was before the totals: an arrow and ten digits."""
         tile = Gtk.Button()
@@ -592,6 +694,9 @@ class Components(unittest.TestCase):
                                                 ['6 MiB', '2 KiB', '6 MiB'],
                                                 ['3.0 GiB', '1.0 GiB', '4.0 GiB']])
         self.assertEqual(network.interfaces.get_text(), 'Interfaces contadas: enp3s0')
+        self.assertIn('Modo: somente interfaces físicas',
+                      [child.get_text() for child in network.since.get_parent().get_children()
+                       if isinstance(child, Gtk.Label)])
         self.assertEqual(network.since.get_text(), 'Registros desde 01/12/2026')
         self.assertFalse(any(label.get_layout().is_ellipsized()
                              for row in network.now + network.totals for label in row))
@@ -645,6 +750,29 @@ class Components(unittest.TestCase):
                                          dock_width(dock.workarea().width))
                     # The totals took no width from the dock and no height from the band.
                     self.assertEqual(network.get_preferred_width()[1], self.rates_only_width())
+                    narrow = network.get_preferred_width()[1]
+                    dock.saved = dict(dock.saved, netunit='bits', netscope='all')
+                    dock.build()
+                    dock.music.registry.players = {'demo': self.fake_player()}
+                    dock.music.refresh()
+                    settle(20)
+                    wide = dock.network
+                    wide.compact[0].set_text('999.9 mb/s')
+                    settle(20)
+                    print(f'network tile at {size}px {edge}: bytes {narrow}px, '
+                          f'bits {wide.get_preferred_width()[1]}px; shelf '
+                          f'{dock.shelf.get_preferred_width()[1]} of '
+                          f'{dock_width(dock.workarea().width)}px')
+                    self.assertLessEqual(dock.shelf.get_preferred_width()[1],
+                                         dock_width(dock.workarea().width))
+                    self.assertEqual(wide.get_allocated_height(),
+                                     dock.metrics.get_allocated_height())
+                    for label in wide.compact + wide.period_totals:
+                        self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
+                    dock.saved = dict(dock.saved, netunit='bytes', netscope='physical')
+                    dock.build()
+                    settle(20)
+                    network = dock.network
                     self.assertEqual(network.get_allocated_height(),
                                      dock.metrics.get_allocated_height())
                     for label in network.compact + network.period_totals:

@@ -8,7 +8,7 @@ import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
-from .core import TOP_PROCESSES
+from .core import TOP_PROCESSES, bit_rate, bit_total
 from .glass import surface, rounded
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
@@ -165,7 +165,7 @@ def fixed(chars, xalign=0, kind='figures'):
     return label
 
 
-def system_lines(m):
+def system_lines(m, rate_text=speed):
     """Text of each optional system line; None hides the line."""
     load = m.load and ' · '.join(f'{value:.2f}' for value in m.load)
     if load and m.cores:
@@ -179,16 +179,17 @@ def system_lines(m):
             None if m.uptime is None else span(m.uptime),
             None if m.temperature is None else f'{m.temperature:.0f} °C',
             disk,
-            m.network and f'↓ {speed(m.network[0])}   ↑ {speed(m.network[1])}',
+            m.network and f'↓ {rate_text(m.network[0])}   ↑ {rate_text(m.network[1])}',
             battery]
 
 
 class Metrics(Gtk.Button):
-    def __init__(self, monitor, alerts=()):
+    def __init__(self, monitor, alerts=(), bits=False):
         """monitor and alerts outlive this widget, so a rebuild keeps history and arming."""
         super().__init__(tooltip_text='Desempenho • últimos 60 registros')
         styled(self, 'tile', 'usage')
         self.monitor, self.alerts = monitor, alerts
+        self.rate_text = bit_rate if bits else speed  # The style of the network widget.
         self.set_valign(Gtk.Align.CENTER)  # Same band as the music tile.
         self.pop = None
         self.rows = [('CPU', self.monitor.cpu, (.33, .93, .78)),
@@ -323,7 +324,7 @@ class Metrics(Gtk.Button):
             name.set_tooltip_text(title or None)
             cpu.set_text('' if item is None else '—' if item.cpu is None else f'{item.cpu:.1f}%')
             size.set_text('' if item is None else amount(item.memory))
-        for (title, value), text in zip(self.system, system_lines(self.monitor)):
+        for (title, value), text in zip(self.system, system_lines(self.monitor, self.rate_text)):
             value.set_text(text or '')
             title.set_visible(bool(text))
             value.set_visible(bool(text))
@@ -407,13 +408,33 @@ DIRECTIONS = (('↓', 'Download', 'download', (.33, .93, .78)),
               ('↑', 'Upload', 'upload', (.44, .74, 1)))
 
 
+def reserved(value, template):
+    """value in a cell as wide as template, measured by GTK with the same style."""
+    cell = Gtk.Stack()
+    cell.add(value)
+    ghost = Gtk.Label(label=template)  # Never the visible child, so never drawn.
+    for name in value.get_style_context().list_classes():
+        ghost.get_style_context().add_class(name)
+    cell.add(ghost)
+    return cell
+
+
+def put(label, text):
+    """Only a new text is worth a redraw."""
+    if label.get_text() != text:
+        label.set_text(text)
+
+
 class Network(Gtk.Button):
-    def __init__(self, traffic):
+    def __init__(self, traffic, bits=False):
         """traffic outlives this widget, so a rebuild keeps the history."""
         super().__init__(tooltip_text='H hoje, S semana, M mês: download + upload desde o início dos registros')
         styled(self, 'tile', 'usage', 'network')
         self.get_accessible().set_name('Rede')
-        self.traffic = traffic
+        self.traffic, self.bits = traffic, bits
+        self.rate_text, self.total_text = (bit_rate, bit_total) if bits else (speed, volume)
+        if bits:
+            self.set_tooltip_text(self.get_tooltip_text() + '\nEm bits: divida por 8 para bytes')
         self.set_valign(Gtk.Align.CENTER)  # Same band as the other tiles.
         self.pop = None
         self.detail = False
@@ -421,10 +442,16 @@ class Network(Gtk.Button):
         rates.set_homogeneous(True)
         self.compact = []
         for arrow, _, kind, _ in DIRECTIONS:
-            row = Gtk.Box()
-            row.add(line(arrow, kind))
-            value = fixed(6, 0, 'rate')  # Fits "999M/s".
-            row.add(value)
+            if bits:  # "1.6 mb/s ↓": the number and unit, then the arrow.
+                row = Gtk.Box(spacing=3)
+                value = styled(Gtk.Label(xalign=1), 'rate')
+                row.add(reserved(value, '999.9 mb/s'))
+                row.add(line(arrow, kind))
+            else:
+                row = Gtk.Box()
+                row.add(line(arrow, kind))
+                value = fixed(6, 0, 'rate')  # Fits "999M/s".
+                row.add(value)
             rates.add(row)
             self.compact.append(value)
         totals = column(0)  # Download plus upload, in the small print beside the rates.
@@ -436,23 +463,28 @@ class Network(Gtk.Button):
             name.set_size_request(8, -1)
             name.set_xalign(.5)
             row.add(name)
-            value = fixed(5, 1, 'total')  # Fits "999M".
-            row.pack_end(value, False, False, 0)
+            if bits:  # Room for terabytes written in gb, the largest unit of this style.
+                value = styled(Gtk.Label(xalign=1), 'total')
+                row.pack_end(reserved(value, '99999.99 gb'), False, False, 0)
+            else:
+                value = fixed(5, 1, 'total')  # Fits "999M".
+                row.pack_end(value, False, False, 0)
             totals.add(row)
             self.period_totals.append(value)
-        self.face = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER)
+        self.face = Gtk.Box(spacing=6 if bits else 2, halign=Gtk.Align.CENTER)
         self.face.add(rates)
         self.face.add(totals)
-        # Never drawn: its size is what the tile had with the rates alone, and the stack keeps
-        # it, so the totals did not widen the dock on any font.
-        room = Gtk.Box(spacing=4)
-        room.add(line(DIRECTIONS[0][0], 'download'))
-        room.add(fixed(10, 0, 'number'))
         stack = Gtk.Stack(valign=Gtk.Align.CENTER)
         stack.set_size_request(-1, 38)  # The height of the dial beside it.
         stack.add(self.face)
-        stack.add(room)
-        self.room = room
+        self.room = None
+        if not bits:  # The longer strings of the bits style need the width they need.
+            # Never drawn: its size is what the tile had with the rates alone, and the stack
+            # keeps it, so the totals did not widen the dock on any font.
+            self.room = Gtk.Box(spacing=4)
+            self.room.add(line(DIRECTIONS[0][0], 'download'))
+            self.room.add(fixed(10, 0, 'number'))
+            stack.add(self.room)
         self.add(stack)
         self.connect('clicked', self.expand)
         self.timer = GLib.timeout_add_seconds(1, self.tick)
@@ -469,20 +501,20 @@ class Network(Gtk.Button):
     def refresh(self):
         rate = self.traffic.rate
         for i, label in enumerate(self.compact):
-            text = '—' if rate is None else compact(rate[i]) + '/s'
-            if label.get_text() != text:
-                label.set_text(text)
+            if rate is None:
+                put(label, '—')
+            else:
+                put(label, bit_rate(rate[i]) if self.bits else compact(rate[i]) + '/s')
         # Days already in memory; the history file is not read again.
         for label, (down, up) in zip(self.period_totals, self.traffic.totals()):
-            text = compact(down + up, smallest=2)  # From MiB: not every packet.
-            if label.get_text() != text:
-                label.set_text(text)
+            # Bytes start at MiB, so that not every packet redraws the tile.
+            put(label, bit_total(down + up) if self.bits else compact(down + up, smallest=2))
         if self.detail:
             self.refresh_panel()
 
     def scale(self):
-        """Top of both graphs: the peak of either direction, never less than 1 KiB/s."""
-        return max([1024] + [v for series in (self.traffic.down, self.traffic.up)
+        """Top of both graphs: the peak of either direction, never less than 1 KiB/s or kb/s."""
+        return max([125 if self.bits else 1024] + [v for series in (self.traffic.down, self.traffic.up)
                              for v in series if v is not None])
 
     def curve(self, area, cr, series, color):
@@ -497,6 +529,8 @@ class Network(Gtk.Button):
         box = column(10)
         box.add(line('Rede', 'heading'))
         box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
+        if self.bits:
+            box.add(line('Valores em bits (base 1000): divida por 8 para obter bytes.', 'minor'))
         self.curves = []
         for (arrow, title, kind, color), series in zip(DIRECTIONS, (traffic.down, traffic.up)):
             row = Gtk.Box(spacing=8)
@@ -531,7 +565,9 @@ class Network(Gtk.Button):
         title.set_margin_top(4)
         box.add(title)
         self.totals = table(('Período', 'Download', 'Upload', 'Total'),
-                            ('Hoje', 'Esta semana', 'Este mês'), 9)
+                            ('Hoje', 'Esta semana', 'Este mês'), 11 if self.bits else 9)
+        box.add(line('Modo: todas, exceto loopback (inclui Docker)' if traffic.every
+                     else 'Modo: somente interfaces físicas', 'minor'))
         self.interfaces = fixed(40, kind='minor')
         box.add(self.interfaces)
         self.since = line('', 'minor')
@@ -551,17 +587,17 @@ class Network(Gtk.Button):
         traffic = self.traffic
         for i, (cells, series) in enumerate(zip(self.now, (traffic.down, traffic.up))):
             peak = max((v for v in series if v is not None), default=None)
-            cells[0].set_text('—' if traffic.rate is None else speed(traffic.rate[i]))
-            cells[1].set_text('—' if peak is None else speed(peak))
-        self.ceiling.set_text('Topo dos gráficos: ' + speed(self.scale()))
+            put(cells[0], '—' if traffic.rate is None else self.rate_text(traffic.rate[i]))
+            put(cells[1], '—' if peak is None else self.rate_text(peak))
+        put(self.ceiling, 'Topo dos gráficos: ' + self.rate_text(self.scale()))
         for cells, (down, up) in zip(self.totals, traffic.totals()):
             for label, size in zip(cells, (down, up, down + up)):
-                label.set_text(volume(size))
+                put(label, self.total_text(size))
         names = ', '.join(traffic.interfaces) or 'nenhuma'
-        self.interfaces.set_text('Interfaces contadas: ' + names)
+        put(self.interfaces, 'Interfaces contadas: ' + names)
         self.interfaces.set_tooltip_text(names)
         since = traffic.since and '/'.join(traffic.since.split('-')[::-1])
-        self.since.set_text('Registros desde ' + since if since else 'Sem registros ainda')
+        put(self.since, 'Registros desde ' + since if since else 'Sem registros ainda')
         for area in self.curves:
             area.queue_draw()
 

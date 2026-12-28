@@ -365,13 +365,17 @@ class Dock(Gtk.ApplicationWindow):
                 print('MPRIS indisponível nesta sessão.', file=sys.stderr)
         if self.prefs['metrics'] or self.prefs['network']:
             shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        bits, every = self.prefs['netunit'] == 'bits', self.prefs['netscope'] == 'all'
+        self.usage_history.every = every
         if self.prefs['metrics']:
-            self.metrics = Metrics(self.usage_history, self.alerts if self.prefs['alerts'] else ())
+            self.metrics = Metrics(self.usage_history, self.alerts if self.prefs['alerts'] else (),
+                                   bits)
             shelf.add(self.metrics)
         if self.prefs['network']:
             self.traffic = self.traffic or Traffic(
                 Path(GLib.get_user_data_dir()) / 'arara-dock' / 'traffic.json')
-            self.network = Network(self.traffic)
+            self.traffic.count(every)
+            self.network = Network(self.traffic, bits)
             shelf.add(self.network)
         else:
             self.save_traffic()  # Turned off: nothing of it keeps running.
