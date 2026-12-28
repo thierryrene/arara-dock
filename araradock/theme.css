@@ -1,9 +1,15 @@
 /* Layered RGBA materials live in glass.py, not in the user's GTK theme. */
+/* Selection and active marks; appearance.py redefines them with the chosen accent. */
+@define-color arara_accent #a7cfff;
+@define-color arara_mark #64ebd6;
+/* The same on the bar, which can be light while the panels are always dark. */
+@define-color arara_bar #ffffff;
+@define-color arara_bar_ink #000000;
 window.arara { background: transparent; }
 .arara, .preferences { font-family: "Lato", "Ubuntu", sans-serif; font-size: 14px; }
 .shelf, .panel { color: #f7fbff; background: transparent; }
 .shelf { padding: 5px 12px; }
-.shelf.neve { color: #112641; }
+.shelf.light { color: #112641; }
 .shelf separator { background: alpha(currentColor,.26); margin: 10px 3px; min-width: 1px; }
 .arara button.action, .arara button.tile, .arara button.launcher, .arara button.config {
     color: inherit; border: 0; box-shadow: none; text-shadow: none;
@@ -20,7 +26,7 @@ window.arara { background: transparent; }
     font-size: 10px; font-weight: 800;
 }
 .arara button.space:hover { background: alpha(currentColor,.24); }
-.arara button.space.current { background: alpha(currentColor,.42); }
+.arara button.space.current { background: @arara_bar; color: @arara_bar_ink; }
 .arara .motion button { transition: background-color 130ms ease; }
 .arara button.action:hover, .arara button.tile:hover, .arara button.config:hover {
     background-color: alpha(currentColor,.13);
@@ -32,14 +38,15 @@ window.arara { background: transparent; }
 .arara button.launcher.urgent {
     background-color: alpha(#ffb454,.30); box-shadow: inset 0 0 0 2px #ffb454;
 }
-.arara .neve button.launcher.urgent { box-shadow: inset 0 0 0 2px #b35c00; }
+.arara .light button.launcher.urgent { box-shadow: inset 0 0 0 2px #b35c00; }
+.arara .shelf button:drop(active) { box-shadow: inset 0 0 0 2px @arara_bar; }
 @keyframes arara-urgent { from { background-color: alpha(#ffb454,.9); }
                           to { background-color: alpha(#ffb454,.30); } }
 .arara .motion button.launcher.urgent { animation: arara-urgent 900ms ease-out 1; }
 .arara .still button.launcher:hover { background-color: alpha(currentColor,.13); }
 .arara .still button.launcher:active { background-color: alpha(currentColor,.22); }
 .arara button.action:disabled { opacity: .38; }
-.arara button:focus { outline-color: #97d5ff; }
+.arara button:focus { outline-color: @arara_accent; }
 .arara .minor, .preferences .minor { font-size: 12px; font-weight: 500; opacity: .88; }
 .arara .muted { font-size: 12px; opacity: .85; }
 .arara .main, .preferences .main { font-weight: 700; }
@@ -58,7 +65,7 @@ window.arara { background: transparent; }
     background: alpha(#051224,.14);
     box-shadow: inset 0 0 0 1px alpha(white,.10);
 }
-.arara .neve .media { background: alpha(white,.4); }
+.arara .light .media { background: alpha(white,.4); }
 .arara button.play {
     border-radius: 50%;
     padding: 8px;
@@ -88,31 +95,31 @@ window.arara { background: transparent; }
 .arara .panel .results row { border-radius: 6px; color: #f5f6fb; padding: 0; }
 /* Enter opens the selected row, so it must stay stronger than the hovered one. */
 .arara .panel .results row:hover { background: alpha(white,.08); }
-.arara .panel .results row:selected { background: alpha(#a7cfff,.30); box-shadow: inset 0 1px alpha(white,.16); }
-.arara .panel .results row:selected:hover { background: alpha(#a7cfff,.36); }
+.arara .panel .results row:selected { background: alpha(@arara_accent,.30); box-shadow: inset 0 1px alpha(white,.16); }
+.arara .panel .results row:selected:hover { background: alpha(@arara_accent,.36); }
 .arara .panel .choice { padding: 9px 11px; min-height: 22px; }
 /* Window previews: the same selection as the rows, with a ring a thumbnail cannot hide. */
 .arara .panel .cards { background: transparent; color: #f8f8fc; }
 .arara .panel .cards flowboxchild { border-radius: 8px; padding: 0; border: 2px solid transparent; }
 .arara .panel .cards flowboxchild:hover { background: alpha(white,.08); }
-.arara .panel .cards flowboxchild:selected { background: alpha(#a7cfff,.30); border-color: #a4d4ff; }
+.arara .panel .cards flowboxchild:selected { background: alpha(@arara_accent,.30); border-color: @arara_accent; }
 .arara .panel .card { padding: 6px; }
 .arara .panel .cards button.shut {
     padding: 4px; margin: 3px; border-radius: 50%; color: white;
     background-color: alpha(#09172b,.66);
 }
 .arara .panel .cards button.shut:hover { background-color: #c2403b; }
-.arara .accent { color: #64ebd6; }
+/* As specific as the inherited colour of the panel labels, or the dot would stay white. */
+.arara .panel label.accent, .arara .panel label.accent:backdrop { color: @arara_mark; }
 .arara .panel .search {
     border: 1px solid alpha(white,.14); background: alpha(#09172b,.23); color: white;
     box-shadow: inset 0 1px 3px alpha(#071424,.28); border-radius: 7px; padding: 3px 12px;
 }
 .arara .panel .search image { color: alpha(white,.72); }
-.arara .panel .search:focus { border-color: #a4d4ff; }
+.arara .panel .search:focus { border-color: @arara_accent; }
 .arara .shelf label, .arara .panel label, .arara image { color: inherit; }
-.arara .shelf label:backdrop, .arara .shelf image:backdrop, .arara .panel label:backdrop,
-.arara .panel image:backdrop { color: #f5f9ff; }
-.arara .neve label:backdrop, .arara .neve image:backdrop { color: #112641; }
+.arara .shelf label:backdrop, .arara .shelf image:backdrop { color: inherit; }
+.arara .panel label:backdrop, .arara .panel image:backdrop { color: #f5f9ff; }
 
 /* Preferences: quiet light chrome and a segmented page selector. */
 window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
@@ -168,7 +175,7 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .preferences .minor { color: #385875; }
 .preferences button:focus { outline-color: #337ccc; outline-offset: -3px; }
 
-.arara .vidro button.usage {
+.arara .clear button.usage {
     background-color: alpha(#0b203b,.24);
     border-radius: 7px;
     padding: 7px 10px;
@@ -180,7 +187,7 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .corners-4 button.launcher, .arara .corners-4 button.tile, .arara .corners-4 button.config,
 .arara .corners-4 button.action:not(.play), .arara .corners-4 .search,
 .arara .corners-4 .results row, .arara .corners-4 .cards flowboxchild { border-radius: 3px; }
-.arara .vidro button.usage:hover { background-color: alpha(#0b203b,.45); }
+.arara .clear button.usage:hover { background-color: alpha(#0b203b,.45); }
 /* Network arrows share the colours of the panel graphs, darker on the light theme. */
 .arara .shelf label.download, .arara .panel label.download,
 .arara .shelf label.download:backdrop, .arara .panel label.download:backdrop {
@@ -194,8 +201,8 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .shelf label.rate { font-size: 11.5px; font-weight: 700; font-feature-settings: "tnum"; }
 .arara .shelf label.total { font-size: 10px; font-weight: 700; font-feature-settings: "tnum"; }
 .arara .shelf label.period { font-size: 10px; font-weight: 500; opacity: .75; }
-.arara .neve label.download, .arara .neve label.download:backdrop { color: #0d7a62; }
-.arara .neve label.upload, .arara .neve label.upload:backdrop { color: #1462a8; }
+.arara .light label.download, .arara .light label.download:backdrop { color: #0d7a62; }
+.arara .light label.upload, .arara .light label.upload:backdrop { color: #1462a8; }
 
 .arara-header button.apply:disabled { background: #dce5ef; border-color: #d0dce9; box-shadow: none; }
 .arara-header button.apply:disabled label, .preferences button.quit:disabled label,

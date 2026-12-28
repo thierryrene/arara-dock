@@ -1,7 +1,9 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
+import json
 import os
 import tempfile
 import unittest
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -18,13 +20,15 @@ from araradock.clocktile import Clock, until_next_minute
 from araradock.showdesktop import ShowDesktop
 from araradock.workspaces import Workspaces
 from araradock.core import Process, Traffic, bit_rate, dock_width, validate
-from araradock.widgets import system_lines
+from araradock.widgets import column, line, popup, system_lines
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
 from araradock.preview import Camera
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
+from araradock.appearance import Appearance
+from araradock.themes import SHIPPED, contrast, highlights, indicator, progress
 from .render import capture, glass_preview
 
 
@@ -513,7 +517,7 @@ class Components(unittest.TestCase):
         # Bottom: icon at (6, 8) and dash on rows 58-60. Top mirrors it.
         for edge, top, dash, empty in (('bottom', 8, 59, 3), ('top', 13, 3, 59)):
             canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 55, 63)
-            paint_icon(area, cairo.Context(canvas), btn, False, edge)
+            paint_icon(area, cairo.Context(canvas), btn, (255, 255, 255), edge)
             canvas.flush()
             data, stride = bytes(canvas.get_data()), canvas.get_stride()
             pixel = lambda x, y: data[y*stride + x*4:y*stride + x*4 + 4]
@@ -528,6 +532,7 @@ class Components(unittest.TestCase):
         uri = 'application://' + tile.desktop_id
 
         def pixels(widget):
+            fill = progress(dock.prefs['look'])
             width, height = widget.get_allocated_width(), widget.get_allocated_height()
             canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
             widget.draw(cairo.Context(canvas))
@@ -535,10 +540,10 @@ class Components(unittest.TestCase):
             data = bytes(canvas.get_data())
             found = [tuple(data[i:i+3][::-1]) for i in range(0, len(data), 4) if data[i+3] > 250]
             red = sum(r > 180 and g < 80 and b < 100 for r, g, b in found)
-            teal = sum(abs(r-89) < 8 and abs(g-229) < 8 and abs(b-204) < 8 for r, g, b in found)
-            return red, teal
+            filled = sum(all(abs(a-b) < 8 for a, b in zip(rgb, fill)) for rgb in found)
+            return red, filled
 
-        for theme in ('noite', 'neve'):
+        for theme in ('noite', 'neve', 'areia'):  # The last one has an accent.
             for size in (42, 52):
                 with self.subTest(theme=theme, size=size):
                     dock.saved = dict(self.prefs, theme=theme, size=size)
@@ -552,9 +557,9 @@ class Components(unittest.TestCase):
                     self.assertEqual(tile.mark, ('12', 75, False))
                     self.assertEqual(tile.get_accessible().get_description(),
                                      'Contador: 12, Progresso: 75%')
-                    red, teal = pixels(tile.image)
+                    red, filled = pixels(tile.image)
                     self.assertGreater(red, plain[0] + 60)
-                    self.assertGreater(teal, plain[1] + 40)
+                    self.assertGreater(filled, plain[1] + 40)
                     dock.apps.enter(tile, SimpleNamespace(detail=Gdk.NotifyType.ANCESTOR))
                     settle(250)
                     self.assertGreater(pixels(tile.image)[0], red)  # The badge grows with the lens.
@@ -1515,6 +1520,174 @@ class Components(unittest.TestCase):
                 taken += [(x, y) for x in range(left, left + width) for y in range(top, top + height)]
             self.assertEqual(len(taken), len(set(taken)))
         self.dock.panel.destroy()
+
+    def follow_themes(self):
+        """A dock of its own themes folder, so tests never share files."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dock.themes.close()
+        self.dock.themes = Appearance(Path(folder.name), self.dock.appearance_changed)
+        return Path(folder.name)
+
+    def bar(self):
+        settle(600)  # Past the debounce of the folder monitor.
+        context = self.dock.shelf.get_style_context()
+        return self.dock.prefs['look'].theme, context.has_class('light'), context
+
+    def test_theme_files_are_reloaded_while_running(self):
+        folder = self.follow_themes()
+        data = dict(name='Teste', body='#101010', rim='#000000', reflection='#ffffff')
+        (folder / 'meu.json').write_text(json.dumps(data))
+        self.dock.saved = dict(self.prefs, theme='user:meu')
+        self.dock.settings()  # The list in an open window follows the folder too.
+        theme, light, _ = self.bar()
+        self.assertEqual((theme.id, theme.body, light), ('user:meu', (16, 16, 16), False))
+        panel = self.dock.panel
+        (folder / 'novo.tmp').write_text(json.dumps(dict(
+            data, mode='light', body='#f0f0f0', rim='#e0e0e0', text='#220000')))
+        (folder / 'novo.tmp').rename(folder / 'meu.json')  # How editors save.
+        theme, light, context = self.bar()
+        self.assertEqual((theme.body, light), ((240, 240, 240), True))
+        colour = context.get_color(Gtk.StateFlags.NORMAL)
+        self.assertEqual((round(colour.red * 255), colour.green, colour.blue), (34, 0, 0))
+        self.assertEqual(panel.fields['theme'].get_active_text(), 'Teste · seu')
+        (folder / 'meu.json').write_text('{')  # Half written: keep what worked.
+        with patch('sys.stderr'):
+            self.assertEqual(self.bar()[0].body, (240, 240, 240))
+        (folder / 'meu.json').unlink()
+        self.assertEqual(self.bar()[0].id, 'noite')
+        self.assertEqual(self.dock.saved['theme'], 'user:meu')
+        self.assertEqual(panel.read('theme'), 'user:meu')
+        self.assertFalse(panel.apply_btn.get_sensitive())
+        panel.destroy()
+
+    def test_follows_the_system(self):
+        desktop_settings = Gio.Settings.new('org.gnome.desktop.interface')
+        self.addCleanup(desktop_settings.reset, 'gtk-theme')
+        desktop_settings.set_string('gtk-theme', 'Adwaita')
+        self.assertIsNone(self.dock.themes.desktop)  # Off: nothing is connected.
+        self.dock.saved = dict(self.prefs, follow_system=True, theme_light='areia',
+                               theme_dark='mata')
+        self.dock.build()
+        self.assertEqual(self.bar()[0].id, 'areia')
+        desktop_settings.set_string('gtk-theme', 'Adwaita-dark')
+        self.assertEqual(self.bar()[0].id, 'mata')
+        desktop_settings.set_string('gtk-theme', 'Yaru')
+        theme, light, _ = self.bar()
+        self.assertEqual((theme.id, light), ('areia', True))
+        self.dock.saved = dict(self.dock.saved, follow_system=False)
+        self.dock.update_layout()
+        self.assertIsNone(self.dock.themes.desktop)
+        self.assertEqual(self.bar()[0].id, 'noite')
+
+    def test_accent(self):
+        def accent(name='arara_accent'):
+            found, colour = self.dock.shelf.get_style_context().lookup_color(name)
+            self.assertTrue(found)
+            return tuple(round(n * 255) for n in (colour.red, colour.green, colour.blue))
+
+        def mark():
+            """The indicator colour the launchers are really painted with."""
+            with patch('araradock.apps.paint_icon', return_value=False) as paint:
+                self.dock.build()
+                settle()
+            return paint.call_args[0][3]
+
+        self.assertEqual((accent(), mark()), ((167, 207, 255), (255, 255, 255)))
+        self.dock.settings()
+        panel = self.dock.panel
+        panel.fields['accent'].set_active_id('orange')
+        with patch('araradock.settings.save'), patch('araradock.settings.shortcut'):
+            panel.apply()
+        settle()
+        self.assertEqual((accent(), mark()), ((255, 164, 82), (255, 164, 82)))
+        self.dock.saved = dict(self.prefs, theme='mata')  # The theme's own accent.
+        self.dock.update_layout()
+        settle()
+        self.assertEqual(accent(), (138, 226, 159))
+        self.dock.saved = dict(self.prefs, theme='lavanda')  # A light bar over dark panels.
+        self.dock.update_layout()
+        settle()
+        look = self.dock.prefs['look']
+        self.assertEqual((accent('arara_bar'), accent()), (indicator(look), highlights(look)[0]))
+        self.assertNotEqual(accent('arara_bar'), accent())
+        box, dot = column(), line('●', 'accent')  # What marks the active window in the panels.
+        box.add(dot)
+        panel = popup(self.dock.shelf, box)
+        self.addCleanup(panel.destroy)
+        settle()
+        colour = dot.get_style_context().get_color(dot.get_state_flags())
+        self.assertEqual(tuple(round(n * 255) for n in (colour.red, colour.green, colour.blue)),
+                         accent('arara_mark'))
+
+    def test_every_tile_shows_on_every_theme(self):
+        """The real bar over the worst backdrop, for the tiles that bring no colour of their own."""
+        dock = self.dock
+        self.switch(True)
+        pins = self.icons[:1] + ['separator_1'] + self.icons[1:]
+        for key, theme in SHIPPED.items():
+            with self.subTest(theme=key):
+                # Without animations the urgent mark skips its flash and is steady at once.
+                dock.saved = dict(dock.saved, theme=key, pins=pins, animations=False)
+                dock.build()
+                tile, other = dock.apps.launchers()[:2]
+                dock.entries.update(':1.99', 'application://' + tile.desktop_id, {
+                    'count': 12, 'count-visible': True, 'progress': .75, 'progress-visible': True})
+                dock.entries.update(':1.99', 'application://' + other.desktop_id, {'urgent': True})
+                settle(250)
+                dock.widgets['battery'].present((55, 'Discharging'))
+                settle(50)
+                pixels = self.bar_pixels()
+                for name, ratio in (('clock', 4.5), ('battery', 3), ('trash', 3), ('desktop', 3)):
+                    found = Counter(pixels(dock.widgets[name]))
+                    ground = found.most_common(1)[0][0]
+                    seen = max(contrast(rgb, ground) for rgb in found)
+                    self.assertGreaterEqual(seen, ratio, name)
+                look = dock.prefs['look']
+                current = next(cell for cell in dock.widgets['workspaces'].cells
+                               if cell.get_style_context().has_class('current'))
+                found = Counter(pixels(current))
+                mark = found.most_common(1)[0][0]
+                self.assertEqual(mark, indicator(look))
+                self.assertGreaterEqual(max(contrast(rgb, mark) for rgb in found), 4.5)
+                self.assertIn(progress(look), pixels(tile.image))
+                self.assertTrue(other.get_style_context().has_class('urgent'))
+                ring = (179, 92, 0) if theme.mode == 'light' else (255, 180, 84)
+                self.assertIn(ring, pixels(other))
+                capture(dock, 'theme-' + key)
+                dock.entries.forget(':1.99')
+
+    def bar_pixels(self):
+        """A reader of the RGB pixels under a widget, with the bar over the opposite of its text."""
+        dock = self.dock
+        width, height = dock.get_allocated_width(), dock.get_allocated_height()
+        canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
+        cr = cairo.Context(canvas)
+        cr.set_source_rgb(*[dock.prefs['look'].theme.mode == 'dark'] * 3)
+        cr.paint()
+        dock.draw(cr)
+        canvas.flush()
+        data, stride = bytes(canvas.get_data()), canvas.get_stride()
+
+        def read(widget):
+            left, top = widget.translate_coordinates(dock, 0, 0)
+            return [tuple(data[at:at+3][::-1])
+                    for y in range(top, top + widget.get_allocated_height())
+                    for at in range(y*stride + left*4,
+                                    y*stride + (left + widget.get_allocated_width())*4, 4)]
+        return read
+
+    def test_follow_system_controls(self):
+        self.dock.settings()
+        panel = self.dock.panel
+        fields = panel.fields
+        states = lambda: [fields[k].get_sensitive() for k in ('theme', 'theme_light', 'theme_dark')]
+        self.assertEqual(states(), [True, False, False])
+        fields['follow_system'].set_active(True)
+        self.assertEqual(states(), [False, True, True])
+        self.assertIn(panel.look().theme.id, ('neve', 'noite'))
+        self.assertIsNone(self.dock.themes.desktop)  # A draft connects nothing.
+        panel.destroy()
 
     def test_monitor_drafts(self):
         _, key = monitor_id(self.dock.get_display(), 0)

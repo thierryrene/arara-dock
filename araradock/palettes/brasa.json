@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Brasa",
+  "mode": "dark",
+  "body": "#4b2d26",
+  "rim": "#22110f",
+  "reflection": "#ffd0a3",
+  "accent": "#ffae66"
+}

@@ -12,6 +12,7 @@ from tempfile import NamedTemporaryFile
 
 from .pins import is_separator
 from .registry import SWITCHES, arrange
+from .themes import ACCENTS, SHIPPED, USER_ID, find
 
 
 def normalize(name):
@@ -717,40 +718,34 @@ def dock_width(available):
     return max(1, available - 24)
 
 
-THEMES = {'noite': 'Noite', 'oceano': 'Oceano', 'neve': 'Neve', 'vidro': 'Vidro',
-          'ameixa': 'Ameixa'}
-OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), edge=('top', 'bottom'), size=(32, 42, 52),
+THEMES = {key: theme.name for key, theme in SHIPPED.items()}
+THEME_KEYS = ('theme', 'theme_light', 'theme_dark')  # These also accept a user theme id.
+OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(THEMES),
+               theme_dark=tuple(THEMES), accent=tuple(ACCENTS), edge=('top', 'bottom'), size=(32, 42, 52),
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
                hide=('none', 'smart', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
                 netunit='bytes', netscope='physical',
-                corners=12, theme='noite', edge='top', size=42, animations=True, pins=None, hover=True, titles=True, tabs=False,
+                corners=12, theme='noite', follow_system=False, theme_light='neve',
+                theme_dark='noite', accent='theme', edge='top', size=42, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 badges=True, locked=False, previews=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
-# Body, lower rim and reflected light, RGB.
-PALETTE = {
-    'noite': ((37, 47, 68), (17, 23, 40), (169, 211, 255)),
-    'oceano': ((17, 77, 99), (5, 39, 61), (122, 244, 240)),
-    'vidro': ((48, 68, 96), (24, 39, 62), (200, 245, 255)),
-    'ameixa': ((92, 54, 86), (44, 26, 57), (255, 190, 199)),
-    'neve': ((248, 252, 255), (219, 230, 246), (255, 255, 255)),
-}
-
-
 def body_alpha(theme, opacity, composited=True, panel=False):
     if not composited:
         return 1
     alpha = opacity / 100
-    if theme == 'vidro':
-        alpha *= .85
+    alpha *= 1 - find(theme).transparency
     return max(.92, alpha) if panel else alpha
 
 
 def valid_option(k, v):
+    # A user theme that is missing or broken for now must not reset the preference.
+    if k in THEME_KEYS and isinstance(v, str) and USER_ID.fullmatch(v):
+        return True
     return k in OPTIONS and type(v) is type(DEFAULTS[k]) and v in OPTIONS[k]
 
 

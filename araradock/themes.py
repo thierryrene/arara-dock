@@ -1,0 +1,250 @@
+"""Themes as small data files: reading, validation and the light or dark choice. No GTK here.
+
+A theme is one JSON object. body, rim and reflection are the three colours of the glass;
+everything else is optional. Nothing in a theme file can stop the dock from opening: a bad
+value falls back to the one of the plain dark or light theme.
+"""
+import json
+import math
+import re
+from collections import namedtuple
+from pathlib import Path
+
+BUILTIN = Path(__file__).with_name('palettes')
+SHIPPED_IDS = ('noite', 'oceano', 'neve', 'vidro', 'ameixa', 'mata', 'brasa', 'areia', 'lavanda')
+USER_ID = re.compile(r'user:[^/\x00-\x1f\x7f]{1,64}')  # The rest is the file name without .json.
+MAX_BYTES, MAX_USER, MAX_NAME = 64 * 1024, 64, 32
+RANGES = dict(transparency=(0, .35), shine=(0, .4))
+
+Theme = namedtuple('Theme', 'id name mode body rim reflection text accent panel transparency shine')
+# What a theme is drawn with: itself, the dark theme of its panels and the accent, if any.
+Look = namedtuple('Look', 'theme panel accent')
+
+# Last resort, and the source of whatever a file leaves out.
+BASE = dict(
+    dark=Theme('noite', 'Noite', 'dark', (37, 47, 68), (17, 23, 40), (169, 211, 255),
+               (247, 251, 255), None, None, 0, .12),
+    light=Theme('neve', 'Neve', 'light', (248, 252, 255), (219, 230, 246), (255, 255, 255),
+                (17, 38, 65), None, None, 0, .12))
+
+ACCENTS = dict(theme='Do tema', blue='Azul', teal='Turquesa', green='Verde', orange='Laranja',
+               pink='Rosa', purple='Roxo')
+ACCENT_RGB = dict(blue=(108, 182, 255), teal=(74, 222, 200), green=(126, 214, 110),
+                  orange=(255, 164, 82), pink=(255, 128, 180), purple=(182, 150, 255))
+SELECTION = (167, 207, 255)  # Selected rows and focus rings when nothing asks for an accent.
+MARK = (100, 235, 214)  # The dot beside the active window and the filled part of a progress bar.
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+# What the launchers draw on top of any icon brings its own background, the same on every theme.
+TRACK, TRACK_ALPHA = (8, 18, 36), .86
+BADGE = ((220, 48, 72), (196, 28, 58))  # Dark enough for the small white digits.
+DARK_NAME = re.compile(r'dark(?!er)|black(?:$|[-_])|inverse$', re.IGNORECASE)
+
+
+def colour(value):
+    if isinstance(value, str) and re.fullmatch('#[0-9a-fA-F]{6}', value):
+        return tuple(int(value[i:i+2], 16) for i in (1, 3, 5))
+    return None
+
+
+def hexadecimal(rgb):
+    return '#%02x%02x%02x' % tuple(rgb)
+
+
+def mix(under, over, alpha):
+    return tuple(u*(1-alpha) + o*alpha for u, o in zip(under, over))
+
+
+def contrast(first, second):
+    """WCAG contrast ratio of two 0-255 colours."""
+    def luminance(rgb):
+        linear = [n/255/12.92 if n/255 <= .04045 else ((n/255+.055)/1.055)**2.4 for n in rgb]
+        return .2126*linear[0] + .7152*linear[1] + .0722*linear[2]
+    low, high = sorted((luminance(first), luminance(second)))
+    return (high+.05) / (low+.05)
+
+
+def middle(theme):
+    """The body halfway down the bar, between the gradient stops at 0 and .68."""
+    return mix(theme.body, theme.rim, .5/.68)
+
+
+def shift(rgb, ground, towards, ratio=3):
+    """rgb, moved towards another colour only as far as needed to show on the ground."""
+    for step in range(11):
+        shade = tuple(map(round, mix(rgb, towards, step / 10)))
+        if contrast(shade, ground) >= ratio:
+            break
+    return shade
+
+
+def legible(rgb, theme):
+    """rgb, moved towards white or black only as far as needed to show on the theme."""
+    return shift(rgb, middle(theme), BLACK if theme.mode == 'light' else WHITE)
+
+
+def ink(rgb):
+    """Black or white, whichever reads better on a mark filled with rgb."""
+    return max((BLACK, WHITE), key=lambda tone: contrast(tone, rgb))
+
+
+def parse(data, theme_id, default_name):
+    """(theme or None, problems). Only a file that is not a version 1 object is refused."""
+    if not isinstance(data, dict):
+        return None, ['não é um objeto JSON']
+    if data.get('version', 1) != 1:
+        return None, ['versão de formato desconhecida']
+    problems = []
+    mode = data.get('mode', 'dark')
+    if mode not in ('dark', 'light'):
+        problems.append('mode: use "dark" ou "light"')
+        mode = 'dark'
+    base = BASE[mode]
+    values = dict(id=theme_id, mode=mode)
+    name = data.get('name', default_name)
+    if not isinstance(name, str) or not name.strip() or not name.isprintable():
+        problems.append('name: texto inválido')
+        name = default_name
+    values['name'] = name.strip()[:MAX_NAME]
+    for key in ('body', 'rim', 'reflection', 'text', 'accent'):
+        values[key] = colour(data.get(key))
+        required = key in ('body', 'rim', 'reflection')
+        if values[key] is None:
+            if key in data or required:
+                problems.append(key + ': use uma cor #rrggbb')
+            values[key] = getattr(base, key)
+    values['panel'] = data.get('panel')
+    if not (values['panel'] is None or isinstance(values['panel'], str)):
+        problems.append('panel: use o identificador de um tema escuro')
+        values['panel'] = None
+    for key, (low, high) in RANGES.items():
+        value = data.get(key, getattr(base, key))
+        if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+            problems.append('%s: use um número de %s a %s' % (key, low, high))
+            value = getattr(base, key)
+        values[key] = value
+    theme = Theme(**values)
+    if contrast(theme.text, middle(theme)) < 4.5:
+        problems.append('text: contraste com o fundo abaixo de 4,5:1')
+    known = set(Theme._fields) - {'id'} | {'version'}
+    problems += ['%s: chave desconhecida' % key for key in sorted(set(data) - known)]
+    return theme, problems
+
+
+def read_theme(path, theme_id, default_name):
+    try:
+        if not path.is_file():  # Opening a pipe would block the dock.
+            return None, ['não é um arquivo']
+        with path.open('rb') as source:
+            raw = source.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            return None, ['arquivo grande demais']
+        data = json.loads(raw.decode('utf8'))
+    except OSError as exc:
+        return None, [exc.strerror or 'ilegível']
+    except (ValueError, RecursionError):
+        return None, ['JSON inválido']
+    return parse(data, theme_id, default_name)
+
+
+def shipped(folder=BUILTIN):
+    found = {}
+    for key in SHIPPED_IDS:
+        theme = read_theme(folder / (key + '.json'), key, key.capitalize())[0]
+        found[key] = theme or BASE['dark']._replace(id=key, name=key.capitalize())
+    return found
+
+
+SHIPPED = shipped()
+
+
+class Library:
+    """The shipped themes plus whatever the user keeps in one folder."""
+    def __init__(self, folder=None):
+        self.folder, self.user = folder, {}
+
+    def reload(self):
+        """Read the folder again; returns the lines worth telling the user about.
+
+        A file that no longer parses keeps its last good version, so a theme that is being
+        edited does not flash back to the default on every save.
+        """
+        try:
+            paths = sorted(p for p in self.folder.iterdir()
+                           if p.suffix == '.json' and not p.name.startswith('.'))
+        except (AttributeError, OSError):
+            paths = []
+        found, report = {}, []
+        for path in paths[:MAX_USER]:
+            key = 'user:' + path.stem
+            if not USER_ID.fullmatch(key):
+                continue
+            theme, problems = read_theme(path, key, path.stem)
+            theme = theme or self.user.get(key)
+            if theme:
+                found[key] = theme
+            report += ['%s: %s' % (path.name, problem) for problem in problems]
+        self.user = found
+        return report
+
+    def find(self, key):
+        return SHIPPED.get(key) or self.user.get(key)
+
+    def names(self):
+        names = {key: theme.name for key, theme in SHIPPED.items()}
+        names.update((key, theme.name + ' · seu') for key, theme in self.user.items())
+        return names
+
+    def compose(self, prefs, dark=True):
+        """The look the preferences ask for; dark only matters while following the system."""
+        key = prefs['theme']
+        if prefs.get('follow_system'):
+            key = prefs['theme_dark' if dark else 'theme_light']
+        theme = self.find(key) or BASE['dark']
+        # Panel text is light, so a panel is only ever drawn with a dark theme.
+        panel = self.find(theme.panel)
+        if not panel or panel.mode != 'dark':
+            panel = theme if theme.mode == 'dark' else SHIPPED['noite']
+        choice = prefs.get('accent', 'theme')
+        return Look(theme, panel, ACCENT_RGB.get(choice, theme.accent))
+
+
+def look_of(prefs):
+    """The dock stores the composed look in its preferences; anything else has a shipped one."""
+    return prefs.get('look') or Library().compose(prefs)
+
+
+def find(theme):
+    """A Theme as given, or the shipped one of that id."""
+    return theme if isinstance(theme, Theme) else SHIPPED.get(theme, BASE['dark'])
+
+
+def indicator(look):
+    """Colour of the running and active marks under the icons."""
+    if look.accent:
+        return legible(look.accent, look.theme)
+    return (13, 31, 56) if look.theme.mode == 'light' else (255, 255, 255)
+
+
+def progress(look):
+    """Filled part of the progress bars. Its track is dark on light themes as well."""
+    if look.accent:
+        return shift(look.accent, mix(WHITE, TRACK, TRACK_ALPHA), WHITE)
+    return MARK
+
+
+def highlights(look):
+    """(selection, mark) colours used inside the panels."""
+    if look.accent:
+        shade = legible(look.accent, look.panel)
+        return shade, shade
+    return SELECTION, MARK
+
+
+def system_is_dark(scheme, gtk_theme):
+    """color-scheme decides when the desktop has it and states a preference.
+
+    GNOME 3.36 has no such key, so there the name of the GTK theme is all there is.
+    """
+    if scheme in ('prefer-dark', 'prefer-light'):
+        return scheme == 'prefer-dark'
+    return bool(DARK_NAME.search(gtk_theme or ''))

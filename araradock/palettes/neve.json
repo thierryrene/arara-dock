@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Neve",
+  "mode": "light",
+  "body": "#f8fcff",
+  "rim": "#dbe6f6",
+  "reflection": "#ffffff",
+  "text": "#112641",
+  "panel": "noite"
+}

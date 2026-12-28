@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Vidro",
+  "mode": "dark",
+  "body": "#304460",
+  "rim": "#18273e",
+  "reflection": "#c8f5ff",
+  "transparency": 0.15,
+  "shine": 0.21
+}
