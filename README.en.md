@@ -351,7 +351,7 @@ flowchart LR
 | --- | --- | --- |
 | Unit, 76 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 44 tests, about 40 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 105 tests, about 100 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
