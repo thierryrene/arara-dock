@@ -75,6 +75,20 @@ def provider(browser, extension, remove=False):
     write(manifest, json.dumps(doc, indent=2), 0o600)
 
 
+def uninstall():
+    """Remove all of Arara's files; a foreign or damaged one is reported, not a stop."""
+    errors = []
+    steps = [(p.name, lambda p=p: shortcut(p, False)) for p in (MENU, LOGIN)]
+    steps += [(name, lambda name=name: provider(name, None, True)) for name in BROWSERS]
+    for label, step in steps:
+        try:
+            step()
+        except (OSError, ValueError, AttributeError) as exc:  # AttributeError: not an object
+            errors.append(f'{label}: {exc}')
+    if errors:
+        raise ValueError('\n'.join(errors))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['menu', 'login', 'no-login', 'uninstall', *BROWSERS])
@@ -84,10 +98,7 @@ if __name__ == '__main__':
         if args.action in BROWSERS:
             provider(args.action, args.id)
         elif args.action == 'uninstall':
-            for p in (MENU, LOGIN):
-                shortcut(p, False)
-            for name in BROWSERS:
-                provider(name, None, True)
+            uninstall()
         else:
             shortcut(MENU if args.action == 'menu' else LOGIN, args.action != 'no-login')
     except (OSError, ValueError) as exc:
