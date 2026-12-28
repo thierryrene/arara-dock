@@ -6,6 +6,7 @@ from gi.repository import Gio, GLib, Wnck
 from .widgets import Gtk, Gdk, styled
 from .overview import Overview
 from .tabs import family
+from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .glass import paint_icon, texture
 
 
@@ -27,8 +28,18 @@ def initial_pins():
                         'spotify_spotify.desktop') if desktop(i)]
 
 
-def normalize(name):
-    return (name or '').lower().replace('_', '-')
+def toggle(widget, name, on):
+    context = widget.get_style_context()
+    (context.add_class if on else context.remove_class)(name)
+
+
+def same_icon(a, b):
+    return a.equal(b) if a and b else a is b
+
+
+def entry(app):
+    return Entry(app.get_id(), app.get_startup_wm_class(), app.get_name(),
+                 app.get_executable(), app.should_show())
 
 
 class Apps(Gtk.Box):
@@ -40,20 +51,32 @@ class Apps(Gtk.Box):
         self.icons = Gtk.IconTheme.get_default()
         self.icon_handler = self.icons.connect('changed', self.refresh_icons)
         self.connect('notify::scale-factor', self.refresh_icons)
-        self.handlers = [self.screen.connect(signal, self.schedule) for signal in
-                         ('window-opened', 'window-closed')]
+        self.handlers = [self.screen.connect('window-opened', self.window_opened),
+                         self.screen.connect('window-closed', self.window_closed)]
         self.handlers.append(self.screen.connect('active-window-changed', self.focus_changed))
         self.pending = self.hover_timer = self.overview = None
-        self.zoom_timer = None
+        self.zoom_timer = self.unzoom_timer = self.hovered = self.drag_source = None
         self.moving = []
         self.dragging = False
+        if not prefs['animations'] or prefs['zoom'] == 100:
+            styled(self, 'still')  # no lens: CSS marks the hovered launcher instead
+        self.launching = {}  # desktop id -> timeout that gives up waiting for a window
+        self.watched = {}  # xid -> (window, handler ids), released when the window closes
+        self.index = None
+        self.app_monitor = Gio.AppInfoMonitor.get()
+        self.monitor_handler = self.app_monitor.connect('changed', self.apps_changed)
         if prefs['workspace']:
             self.handlers.append(self.screen.connect('active-workspace-changed',
                                                       lambda *_: self.schedule(self.screen, None)))
         self.connect('destroy', self.closed)
+        for win in self.screen.get_windows():
+            self.watch(win)
         self.reload()
 
     def stop_zoom(self):
+        if self.unzoom_timer is not None:
+            GLib.source_remove(self.unzoom_timer)
+            self.unzoom_timer = None
         if self.zoom_timer is not None:
             self.remove_tick_callback(self.zoom_timer)
             self.zoom_timer = None
@@ -65,19 +88,74 @@ class Apps(Gtk.Box):
         self.cancel_hover()
         for handler in self.handlers:
             self.screen.disconnect(handler)
+        for xid in list(self.watched):
+            self.unwatch(xid)
+        self.app_monitor.disconnect(self.monitor_handler)
+        for timer in self.launching.values():
+            GLib.source_remove(timer)
+        self.launching.clear()
         if self.pending:
             GLib.source_remove(self.pending)
+            self.pending = None
+
+    def watch(self, win):
+        xid = win.get_xid()
+        if xid in self.watched or win.get_pid() == os.getpid():
+            return
+        # Some apps set WM_CLASS only after mapping; windows also move and hide from tasklists.
+        handlers = [win.connect('class-changed', self.window_changed),
+                    win.connect('state-changed', self.state_changed),
+                    win.connect('name-changed', self.title_changed)]
+        if self.prefs['workspace']:
+            handlers.append(win.connect('workspace-changed', self.window_changed))
+        self.watched[xid] = win, handlers
+
+    def unwatch(self, xid):
+        win, handlers = self.watched.pop(xid, (None, ()))
+        for handler in handlers:
+            win.disconnect(handler)
+
+    def window_opened(self, screen, win):
+        self.watch(win)
+        self.schedule(screen, win)
+
+    def window_closed(self, screen, win):
+        self.unwatch(win.get_xid())
+        self.schedule(screen, win)
+
+    def window_changed(self, win):
+        self.schedule(self.screen, win)
+
+    def title_changed(self, win):
+        # Only these tiles can be named after a title; other windows rename all the time.
+        if is_pwa(None, win.get_class_instance_name()) or not win.get_class_group_name():
+            self.window_changed(win)
+
+    def state_changed(self, win, changed, state):
+        if changed & Wnck.WindowState.SKIP_TASKLIST:
+            self.schedule(self.screen, win)
+
+    def apps_changed(self, *_):
+        self.index = None
+        self.schedule(self.screen, None)
+
+    def catalog(self):
+        """Every installed entry, read on first use and again after installs or removals."""
+        if self.index is None:
+            found = {a.get_id(): a for a in Gio.AppInfo.get_all()
+                     if isinstance(a, Gio.DesktopAppInfo) and a.get_id()}
+            entries = [entry(found[key]) for key in sorted(found)]
+            ambiguous = ambiguous_executables(entries)
+            self.index = found, Matcher(entries, ambiguous), ambiguous
+        return self.index
 
     def focus_changed(self, *_):
         active = self.screen.get_active_window()
         xid = active.get_xid() if active else None
         for button in self.get_children():
-            context = button.get_style_context()
-            if (xid in button.xids) != context.has_class('focused'):
-                if xid in button.xids:
-                    context.add_class('focused')
-                else:
-                    context.remove_class('focused')
+            focused = xid in button.xids
+            if focused != button.get_style_context().has_class('focused'):
+                toggle(button, 'focused', focused)
                 button.image.queue_draw()
 
     def schedule(self, screen, window):
@@ -87,21 +165,17 @@ class Apps(Gtk.Box):
             self.pending = GLib.timeout_add(80, self.reload)
 
     def reload(self):
-        self.stop_zoom()
         self.pending = None
-        self.cancel_hover()
-        # Preserve unchanged launcher widgets, including their decoded icon.
+        # Launcher widgets outlive window changes: their icon, zoom, hover and panel stay.
+        before = self.get_children()
         existing = {btn.group_key: btn for btn in self.get_children()}
-        groups, lookup = {}, {}
+        installed, catalog, ambiguous = self.catalog()
+        groups = {}  # key -> (pinned entry, entry that names the tile, windows)
         for key in self.prefs['pins']:
             app = desktop(key)
-            if not app:
-                continue
-            groups[key] = (app, [])
-            for alias in (key[:-8], app.get_startup_wm_class(), app.get_name(),
-                          key[:-8].split('.')[-1], key[:-8].split('_')[-1]):
-                if alias:
-                    lookup.setdefault(normalize(alias), key)
+            if app:
+                groups[key] = (app, app, [])
+        pins = Matcher([entry(group[0]) for group in groups.values()], ambiguous, loose=True)
         for win in self.screen.get_windows():
             if win.is_skip_tasklist() or win.get_window_type() not in (
                     Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG):
@@ -109,58 +183,110 @@ class Apps(Gtk.Box):
             if (self.prefs['workspace'] and win.get_workspace()
                     and win.get_workspace() != self.screen.get_active_workspace()):
                 continue
-            wm = normalize(win.get_class_group_name())
-            instance = normalize(win.get_class_instance_name())
             if win.get_pid() == os.getpid():
                 continue
-            key = lookup.get(wm) or lookup.get(instance) or wm or str(win.get_xid())
-            groups.setdefault(key, (None, []))[1].append(win)
-        for index, (key, (app, windows)) in enumerate(groups.items()):
-            xids = tuple(w.get_xid() for w in windows)
+            key = window_group(win.get_class_group_name(), win.get_class_instance_name(),
+                               pins, catalog) or str(win.get_xid())
+            groups.setdefault(key, (None, installed.get(key), []))[2].append(win)
+        for index, (key, (app, info, windows)) in enumerate(groups.items()):
+            if windows:
+                self.end_launch(key)
             btn = existing.pop(key, None)
-            if btn is not None and (btn.xids != xids or
-                                    btn.desktop_id != (app.get_id() if app else None)):
-                btn.destroy()
+            if btn is not None and btn.desktop_id != (app.get_id() if app else None):
+                self.discard(btn)
                 btn = None
             if btn is None:
-                btn = self.tile(app, windows)
+                btn = self.tile(app, windows, info)
                 btn.group_key = key
                 self.add(btn)
-            elif btn.icon_size != self.prefs['size']:
-                btn.icon_size = self.prefs['size']
-                btn.image.queue_draw()
+            else:
+                self.refresh(btn, app, info, windows)
+                if self.overview and self.overview.anchor is btn:
+                    if windows:
+                        self.overview.render(self.overview.groups)
+                    else:
+                        self.overview.destroy()
             self.reorder_child(btn, index)
         for obsolete in existing.values():
-            obsolete.destroy()
+            self.discard(obsolete)
         self.show_all()
+        if self.hovered and self.get_mapped() and self.get_children() != before:
+            self.zoom(self.hovered)
+
+    def discard(self, btn):
+        # A destroyed tile sends no leave or drag-end: drop every reference to it.
+        btn.destroy()
+        self.moving = [move for move in self.moving if move[0] is not btn]
+        if btn is self.drag_source:
+            self.drag_source, self.dragging = None, False
+        if btn is self.hovered:
+            self.hovered = None
+            self.cancel_hover()
+            self.zoom(None)
 
     def refresh_icons(self, *_):
         for btn in self.get_children():
-            btn.texture = texture(btn.gicon, btn.base, btn.limit, self.get_scale_factor())
+            self.load_icon(btn)
+
+    def load_icon(self, btn):
+        scale = self.get_scale_factor()
+        btn.texture = texture(btn.gicon, btn.base, btn.limit, scale)
+        # At rest the icon is copied pixel for pixel, not resampled from the zoom texture.
+        btn.rest_texture = (btn.texture if btn.limit == btn.rest
+                            else texture(btn.gicon, btn.base, btn.rest, scale))
+        btn.image.queue_draw()
+
+    def refresh(self, btn, app, info, windows):
+        """Bring a tile up to date with its entry and windows, keeping the widget."""
+        # info only names an unpinned tile; launching and dragging stay tied to pins.
+        info = app or info
+        gicon = info.get_icon() if info else None
+        if app and not gicon:
+            gicon = Gio.ThemedIcon.new('application-x-executable')
+        # Wnck's stand-in is a 32 px bitmap: the themed generic icon stays sharp at any size.
+        base = None if app or windows[0].get_icon_is_fallback() else windows[0].get_icon()
+        new_art = base != btn.base or not same_icon(gicon, btn.gicon)
+        btn.gicon, btn.base, btn.app = gicon, base, app
+        wm = windows[0].get_class_group_name() if windows else None
+        instance = windows[0].get_class_instance_name() if windows else None
+        pwa = is_pwa(info.get_id() if info else None, instance)
+        if info:
+            name = info.get_display_name()
+        else:  # An unknown web app carries the browser's class: its title says more.
+            name = (None if pwa else wm) or (windows[0].get_name() if self.prefs['titles']
+                                             else 'Aplicativo web' if pwa else 'Aplicativo')
+        # A web app window is not the browser: it must not list the browser's tabs.
+        btn.family = None if pwa else family(info.get_id() if info else None, wm)
+        btn.display_name = name
+        btn.get_accessible().set_name(name)
+        # Wnck owns window lifetimes. Never hold wrappers in closures after close.
+        xids = tuple(w.get_xid() for w in windows)
+        focused = any(w.is_active() for w in windows)
+        redraw = xids != btn.xids or focused != btn.get_style_context().has_class('focused')
+        btn.xids = xids
+        toggle(btn, 'running', bool(windows))
+        toggle(btn, 'focused', focused)
+        btn.set_has_tooltip(not (windows and self.prefs['hover']))
+        if new_art:
+            self.load_icon(btn)
+        elif redraw:
             btn.image.queue_draw()
 
-    def tile(self, app, windows):
+    def tile(self, app, windows, info=None):
         btn = styled(Gtk.Button(), 'launcher')
-        # Wnck owns window lifetimes. Never hold wrappers in closures after close.
-        btn.xids = tuple(w.get_xid() for w in windows)
-        if windows:
-            styled(btn, 'running')
-        if any(w.is_active() for w in windows):
-            styled(btn, 'focused')
         size = self.prefs['size']
-        btn.gicon = (app.get_icon() or Gio.ThemedIcon.new('application-x-executable')) if app else None
-        btn.base = None if app else windows[0].get_icon()
-        name = app.get_display_name() if app else windows[0].get_class_group_name() or windows[0].get_name()
         btn.desktop_id = app.get_id() if app else None
-        btn.family = family(btn.desktop_id, windows[0].get_class_group_name() if windows else None)
-        btn.display_name = name
         btn.icon_size = btn.rest = size
         btn.limit = round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
-        btn.texture = texture(btn.gicon, btn.base, btn.limit, self.get_scale_factor())
         btn.image = Gtk.DrawingArea()
         btn.image.set_size_request(max(size+8, btn.limit), max(size+14, btn.limit+8))
-        btn.image.connect('draw', paint_icon, btn, self.prefs['theme'] == 'neve')
+        btn.image.connect('draw', paint_icon, btn, self.prefs['theme'] == 'neve', self.prefs['edge'])
         btn.add(btn.image)
+        btn.xids, btn.gicon, btn.base = (), None, None
+        self.refresh(btn, app, info, windows)
+        self.load_icon(btn)
+        if btn.desktop_id in self.launching and not windows:
+            styled(btn, 'launching')
         btn.connect('enter-notify-event', self.enter)
         btn.connect('leave-notify-event', self.leave)
         if app:
@@ -171,11 +297,8 @@ class Apps(Gtk.Box):
             btn.connect('drag-end', self.end_drag)
             btn.connect('drag-data-get', self.encode_drag)
             btn.connect('drag-data-received', self.receive_drag)
-        btn.get_accessible().set_name(name)
-
-        btn.set_has_tooltip(not (windows and self.prefs['hover']))
-        btn.connect('query-tooltip', self.tooltip, name)
-        btn.connect('clicked', self.clicked, app, name)
+        btn.connect('query-tooltip', lambda b, *args: self.tooltip(b, *args, b.display_name))
+        btn.connect('clicked', lambda b: self.clicked(b, b.app, b.display_name))
         return btn
 
     def tooltip(self, widget, x, y, keyboard, tip, name):
@@ -198,11 +321,16 @@ class Apps(Gtk.Box):
             self.overview.destroy()
         windows = self.live(btn)
         if not windows:
-            if not app:
+            # Slow starters take seconds to map: a second click must not open a second copy.
+            if not app or btn.desktop_id in self.launching:
                 return
+            key = btn.desktop_id
+            self.launching[key] = GLib.timeout_add(4000, self.launch_expired, key)
+            styled(btn, 'launching')
             try:
                 app.launch([], Gdk.Display.get_default().get_app_launch_context())
             except GLib.Error as exc:
+                self.end_launch(key)
                 self.error(exc.message)
         elif len(windows) == 1:
             win = windows[0]
@@ -212,6 +340,22 @@ class Apps(Gtk.Box):
                 self.activate(win.get_xid())
         else:
             self.open_list(btn, False)
+
+    def launch_expired(self, key):
+        del self.launching[key]
+        self.unmark_launch(key)
+        return False
+
+    def end_launch(self, key):
+        timer = self.launching.pop(key, None)
+        if timer:
+            GLib.source_remove(timer)
+            self.unmark_launch(key)
+
+    def unmark_launch(self, key):
+        for btn in self.get_children():
+            if btn.desktop_id == key:
+                btn.get_style_context().remove_class('launching')
 
     def open_list(self, btn, passive):
         self.cancel_hover()
@@ -266,8 +410,9 @@ class Apps(Gtk.Box):
     def enter(self, btn, event):
         if self.dragging or event.detail == Gdk.NotifyType.INFERIOR:
             return
+        self.hovered = btn
         self.cancel_hover()
-        self.zoom(btn)
+        self.zoom(btn)  # also drops a pending unzoom
         if self.overview and self.overview.anchor == btn:
             self.overview.stay()
         elif self.prefs['hover'] and btn.xids:
@@ -279,20 +424,29 @@ class Apps(Gtk.Box):
 
     def leave(self, btn, event):
         if event.detail != Gdk.NotifyType.INFERIOR:
+            self.hovered = None
             self.cancel_hover()
-            self.zoom(None)
+            # Crossing the gap to a neighbour must not start the lens shrinking.
+            self.stop_zoom()
+            self.unzoom_timer = GLib.timeout_add(60, self.unzoom)
             if self.overview:
                 self.overview.leave()
 
+    def unzoom(self):
+        self.unzoom_timer = None
+        self.zoom(None)
+        return False
+
     def start_drag(self, btn, context):
-        self.dragging = True
+        self.dragging, self.drag_source = True, btn
+        self.hovered = None
         self.cancel_hover()
         if self.overview:
             self.overview.destroy()
         self.zoom(None)
 
     def end_drag(self, *_):
-        self.dragging = False
+        self.dragging, self.drag_source = False, None
 
     def encode_drag(self, btn, context, selection, info, timestamp):
         selection.set(selection.get_target(), 8, btn.desktop_id.encode())
