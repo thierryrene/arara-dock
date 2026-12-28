@@ -1,6 +1,6 @@
 """Interactive, transient window/tab list. The pointer alone never requests focus."""
 import os
-from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
+from .widgets import Panel, Gdk, Gtk, GLib, Pango, button, line, column, styled
 from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
 from .glass import emblem, rounded, texture
@@ -26,7 +26,7 @@ class Cards(Gtk.FlowBox):
 
 class Card(Gtk.FlowBoxChild):
     """One window: its thumbnail, or its app icon and why there is none, above the title."""
-    def __init__(self, title, active, icon, radius):
+    def __init__(self, title, active, icon, radius, close):
         super().__init__()
         self.icon, self.radius = icon, radius
         self.shot = self.note = None
@@ -34,7 +34,14 @@ class Card(Gtk.FlowBoxChild):
         self.area = Gtk.DrawingArea()
         self.area.set_size_request(*THUMBNAIL)
         self.area.connect('draw', self.paint)
-        body.add(self.area)
+        picture = Gtk.Overlay()
+        picture.add(self.area)
+        shut = styled(button('window-close', 'Fechar janela', lambda _: close(self.action), 14),
+                      'shut')
+        shut.set_halign(Gtk.Align.END)
+        shut.set_valign(Gtk.Align.START)
+        picture.add_overlay(shut)
+        body.add(picture)
         foot = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
         label = line(title, 'main' if active else 'normal')
         label.set_ellipsize(Pango.EllipsizeMode.END)
@@ -241,13 +248,18 @@ class Overview(Panel):
         self.cards.set_max_children_per_line(self.columns)
         radius = min(owner.prefs['corners'], 16)
         for _, title, active, _, xid in records:
-            card = Card(title, active, self.icon, radius)
+            card = Card(title, active, self.icon, radius, self.close_window)
             card.action, card.text = xid, title.casefold()
             if xid in self.shots:  # A redraw must not blink back to the placeholder.
                 card.show_shot(*self.shots[xid])
             self.cards.add(card)
         self.shots = {xid: shot for xid, shot in self.shots.items()
                       if any(xid == record[-1] for record in records)}
+
+    def close_window(self, xid):
+        # The panel shrinks and may leave the pointer outside: keep it, as after any click.
+        self.interact()
+        self.apps.close_window(xid)
 
     def start_capture(self):
         if self.capture_timer is None:
