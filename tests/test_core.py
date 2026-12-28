@@ -1,9 +1,12 @@
 import re
+import json
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from araradock.core import cpu_times, utilization, memory, Monitor, load, save, validate
+from araradock.core import TRAFFIC_DAYS, Traffic, add_traffic, traffic_totals
 from araradock.core import battery, cpu_temperature, disk_usage, load_average, uptime
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
@@ -276,6 +279,174 @@ class Metrics(unittest.TestCase):
         self.assertEqual((monitor.processes, monitor.scanned, monitor.storage), ([], None, None))
 
 
+class NetworkTraffic(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.proc, self.sys = self.root / 'proc', self.root / 'sys'
+        self.path = self.root / 'data/arara-dock/traffic.json'
+        self.now, self.day = 100.0, date(2026, 12, 28)  # A Monday.
+        self.boot('first')
+        put(self.sys, 'class/net/eth0/device', '')
+        self.count(1000, 500)
+
+    def boot(self, name):
+        put(self.proc, 'sys/kernel/random/boot_id', name + '\n')
+
+    def count(self, received, sent):
+        put(self.proc, 'net/dev', f'header\n  lo: 9 0 0 0 0 0 0 0 9\n'
+            f'eth0: {received} 0 0 0 0 0 0 0 {sent}\n'
+            f'veth1: {received * 7} 0 0 0 0 0 0 0 {sent * 7}\n')
+
+    def traffic(self):
+        return Traffic(self.path, self.proc, self.sys, clock=lambda: self.now,
+                       today=lambda: self.day)
+
+    def step(self, traffic, received, sent, seconds=1):
+        self.now += seconds
+        self.count(received, sent)
+        traffic.sample()
+
+    def test_rates_count_physical_interfaces_only(self):
+        traffic = self.traffic()
+        traffic.sample()
+        self.assertEqual((traffic.rate, traffic.days), (None, {}))  # Only a baseline.
+        self.step(traffic, 5000, 1500, seconds=2)
+        self.assertEqual(traffic.rate, (2000, 500))
+        self.assertEqual(traffic.days, {'2026-12-28': (4000, 1000)})
+        self.assertEqual((traffic.interfaces, traffic.since), (('eth0',), '2026-12-28'))
+        self.assertEqual((list(traffic.down), list(traffic.up)), ([None, 2000], [None, 500]))
+
+    def test_a_counter_that_goes_back_is_a_reset(self):
+        traffic = self.traffic()
+        traffic.sample()
+        self.step(traffic, 40, 700)
+        self.assertEqual(traffic.rate, (0, 200))
+        self.assertEqual(traffic.days['2026-12-28'], (0, 200))
+        self.step(traffic, 100, 700)  # Counting goes on from the new value.
+        self.assertEqual(traffic.days['2026-12-28'], (60, 200))
+
+    def test_a_failed_read_keeps_the_baseline(self):
+        traffic = self.traffic()
+        traffic.sample()
+        (self.proc / 'net/dev').unlink()
+        self.now += 1
+        traffic.sample()
+        self.assertEqual((traffic.rate, traffic.interfaces), (None, ()))
+        self.step(traffic, 3000, 500)
+        self.assertEqual(traffic.days['2026-12-28'], (2000, 0))
+        self.assertEqual(traffic.rate, (1000, 0))  # Averaged over both seconds.
+
+    def test_restart_within_the_same_boot_adds_what_passed(self):
+        traffic = self.traffic()
+        traffic.sample()
+        self.step(traffic, 2000, 600)
+        traffic.save()
+        self.day += timedelta(days=1)
+        self.count(9000, 900)
+        self.now = 3.0
+        again = self.traffic()
+        again.sample()
+        self.assertIsNone(again.rate)  # Not a speed: nobody knows when it passed.
+        self.assertEqual(again.days, {'2026-12-28': (1000, 100), '2026-12-29': (7000, 300)})
+
+    def test_reboot_starts_a_new_baseline(self):
+        traffic = self.traffic()
+        traffic.sample()
+        self.step(traffic, 2000, 600)
+        traffic.save()
+        self.boot('second')
+        self.count(50000, 40000)
+        again = self.traffic()
+        again.sample()
+        self.assertEqual(again.days, {'2026-12-28': (1000, 100)})
+        self.step(again, 50010, 40000)
+        self.assertEqual(again.days['2026-12-28'], (1010, 100))
+        self.assertEqual(again.since, '2026-12-28')
+
+    def test_midnight_starts_another_day(self):
+        traffic = self.traffic()
+        traffic.sample()
+        self.step(traffic, 1100, 500)
+        self.day += timedelta(days=1)
+        self.step(traffic, 1300, 550)
+        self.assertEqual(traffic.days, {'2026-12-28': (100, 0), '2026-12-29': (200, 50)})
+        self.assertEqual(traffic.totals()[0], (200, 50))
+
+    def test_saves_once_a_minute_and_privately(self):
+        traffic = self.traffic()
+        traffic.sample()
+        self.step(traffic, 2000, 600, seconds=58)
+        self.assertFalse(self.path.exists())
+        self.step(traffic, 3000, 700, seconds=2)
+        stored = json.loads(self.path.read_text())
+        self.assertEqual(stored['days'], {'2026-12-28': [2000, 200]})
+        self.assertEqual((stored['boot'], stored['counters']), ('first', {'eth0': [3000, 700]}))
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        self.path.unlink()
+        self.step(traffic, 3000, 700, seconds=61)  # Nothing changed, nothing written.
+        self.assertFalse(self.path.exists())
+
+    def test_week_and_month_boundaries(self):
+        days = {'2026-11-30': (1, 0), '2026-12-01': (2, 0), '2026-12-27': (4, 0),
+                '2026-12-28': (8, 0), '2026-12-31': (16, 0), '2027-01-01': (32, 1),
+                '2027-01-02': (64, 0)}
+        received = lambda day: [total[0] for total in traffic_totals(days, day)]
+        self.assertEqual(received(date(2026, 12, 27)), [4, 4, 6])  # Sunday ends its week.
+        self.assertEqual(received(date(2026, 12, 28)), [8, 8, 14])
+        # The week crosses the year; the month does not.
+        self.assertEqual(received(date(2027, 1, 1)), [32, 8 + 16 + 32, 32])
+        self.assertEqual(traffic_totals(days, date(2027, 1, 1))[0], (32, 1))
+
+    def test_pruning_keeps_the_newest_days(self):
+        days, first = {}, date(2025, 1, 1)
+        for i in range(TRAFFIC_DAYS + 30):
+            add_traffic(days, (first + timedelta(days=i)).isoformat(), 1, 1)
+        self.assertEqual(len(days), TRAFFIC_DAYS)
+        self.assertEqual(min(days), (first + timedelta(days=30)).isoformat())
+        add_traffic(days, '2099-01-01', 1, 1)  # A wrong clock costs one day, not the history.
+        self.assertEqual(len(days), TRAFFIC_DAYS)
+
+    def test_damaged_file_starts_again_and_is_kept(self):
+        self.path.parent.mkdir(parents=True)
+        backup = self.path.with_name('traffic.json.bak')
+        for content in (b'{ cut', b'\xff\xfe', b'[1]', b'{"version": 9}', b'[' * 100000):
+            self.path.write_bytes(content)
+            traffic = self.traffic()
+            self.assertEqual((traffic.days, traffic.damaged), ({}, True))
+            self.assertEqual(backup.read_bytes(), content)
+        traffic.sample()
+        self.step(traffic, 2000, 600, seconds=60)
+        self.assertEqual(json.loads(self.path.read_text())['days'], {'2026-12-28': [1000, 100]})
+
+    def test_good_days_survive_bad_ones(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps(dict(version=1, boot='first', counters={'eth0': [-1, 2]},
+            since='2026-12-01', days={'2026-12-01': [5, 6], 'ontem': [1, 1],
+                                      '2026-12-02': [1.5, 2], '2026-12-03': [True, 1]})))
+        traffic = self.traffic()
+        self.assertEqual((traffic.days, traffic.since), ({'2026-12-01': (5, 6)}, '2026-12-01'))
+        self.assertEqual((traffic.counters, traffic.damaged), ({}, True))
+
+    def test_unreadable_file_is_set_aside(self):
+        self.path.mkdir(parents=True)  # Reading a folder fails even for root.
+        traffic = self.traffic()
+        self.assertTrue(traffic.damaged)
+        self.assertTrue(self.path.with_name('traffic.json.bak').is_dir())
+        traffic.sample()
+        traffic.save()
+        self.assertTrue(self.path.is_file())
+
+    def test_unwritable_folder_never_raises(self):
+        self.path.parent.parent.mkdir(parents=True)
+        self.path.parent.write_text('a file where the folder should be')
+        traffic = self.traffic()
+        traffic.sample()
+        traffic.save()
+        self.assertTrue(traffic.dirty)  # Tried again later.
+
+
 class Playback(unittest.TestCase):
     def test_priority(self):
         a = SimpleNamespace(status='Playing', changed=11)
@@ -308,7 +479,7 @@ class Playback(unittest.TestCase):
 
 class Config(unittest.TestCase):
     def test_bad_values(self):
-        for opts in ({'theme': 'other'}, {'metrics': 1}, {'size': 22}, {'pins': ['../x.desktop']}):
+        for opts in ({'theme': 'other'}, {'metrics': 1}, {'network': 'yes'}, {'size': 22}, {'pins': ['../x.desktop']}):
             with self.assertRaises(ValueError):
                 validate(opts)
 

@@ -89,7 +89,7 @@ def measure(cmd):
 config = Path(os.environ['XDG_CONFIG_HOME']) / 'arara-dock' / 'settings.json'  # Sandboxed.
 config.parent.mkdir(parents=True, exist_ok=True)
 for name, prefs in [('padrão', {}), ('metrics=false', {'metrics': False}),
-                    ('fullscreen=false', {'fullscreen': False})]:
+                    ('network=false', {'network': False}), ('fullscreen=false', {'fullscreen': False})]:
     config.write_text(json.dumps(prefs))
     print('configuração:', name)
     for _ in range(int(os.getenv('ARARA_RUNS', '1'))):

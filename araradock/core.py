@@ -6,6 +6,7 @@ import threading
 import time
 import unicodedata
 from collections import Counter, deque, namedtuple
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -279,11 +280,12 @@ def disk_usage(path):
                  (info.f_blocks - info.f_bfree, info.f_blocks, info.f_bavail))
 
 
-def network_counters(root, system):
+def network_counters(root, system, known=None):
     """{interface: (received, sent)} bytes, without the loopback.
 
     Containers, bridges and tunnels repeat traffic, several times over between containers,
-    so when there are physical interfaces only they are counted.
+    so when there are physical interfaces only they are counted. A caller that samples all
+    the time passes a dict as known, so /sys is only asked about interfaces that are new.
     """
     counters = {}
     for row in (read_text(root / 'net/dev') or '').splitlines():
@@ -294,8 +296,13 @@ def network_counters(root, system):
                 counters[name.strip()] = int(fields[0]), int(fields[8])
             except ValueError:
                 continue
-    physical = {name: value for name, value in counters.items()
-                if (system / 'class/net' / name / 'device').exists()}
+    known = {} if known is None else known
+    for name in [name for name in known if name not in counters]:
+        del known[name]  # The name may come back as another device.
+    for name in counters:
+        if name not in known:
+            known[name] = (system / 'class/net' / name / 'device').exists()
+    physical = {name: value for name, value in counters.items() if known[name]}
     return physical or counters
 
 
@@ -308,6 +315,170 @@ def network_rate(previous, current, seconds):
         return None
     return tuple(sum(max(0, current[name][i] - previous[name][i]) for name in shared) / seconds
                  for i in (0, 1))
+
+
+TRAFFIC_DAYS = 400  # A year to compare months with, and some slack.
+TRAFFIC_SAVE = 60  # seconds between writes of the history
+TRAFFIC_STALE = 5  # seconds without samples after which there is no rate to show
+
+
+def byte_pair(value):
+    """(received, sent) from stored JSON; raises ValueError for anything else."""
+    if (not isinstance(value, list) or len(value) != 2
+            or not all(type(n) is int and 0 <= n < 2**63 for n in value)):
+        raise ValueError('Contadores inválidos')
+    return tuple(value)
+
+
+def iso_day(text):
+    """The text of a YYYY-MM-DD day; raises ValueError for anything else."""
+    if not isinstance(text, str) or len(text) != 10:
+        raise ValueError('Data inválida')
+    date(int(text[:4]), int(text[5:7]), int(text[8:]))
+    if text[4] + text[7] != '--':
+        raise ValueError('Data inválida')
+    return text
+
+
+def parse_traffic(data):
+    """(record, complete): every usable part of a stored history."""
+    record = dict(since=None, boot='', counters={}, days={})
+    if not isinstance(data, dict) or data.get('version') != 1:
+        return record, False
+    complete = True
+    for key, parse in (('days', iso_day), ('counters', str)):
+        stored = data.get(key)
+        if not isinstance(stored, dict):
+            complete = False
+            continue
+        for name, value in stored.items():
+            try:
+                record[key][parse(name)] = byte_pair(value)
+            except ValueError:
+                complete = False
+    if isinstance(data.get('boot'), str):
+        record['boot'] = data['boot']
+    try:
+        record['since'] = None if data.get('since') is None else iso_day(data['since'])
+    except ValueError:
+        complete = False
+    record['since'] = record['since'] or min(record['days'], default=None)
+    return record, complete
+
+
+def load_traffic(path):
+    """(record, damaged, writable). Never raises: what cannot be used is kept as .bak.
+
+    writable is False when that copy could not be made, so the original is left alone.
+    """
+    backup = path.with_name(path.name + '.bak')
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return parse_traffic({'version': 1, 'days': {}, 'counters': {}})[0], False, True
+    except OSError:
+        try:
+            path.replace(backup)  # It cannot be copied, only set aside.
+            writable = True
+        except OSError:
+            writable = False
+        return parse_traffic(None)[0], True, writable
+    try:
+        data = json.loads(raw.decode('utf8'))
+    except (ValueError, RecursionError):
+        data = None
+    record, complete = parse_traffic(data)
+    writable = True
+    if not complete:
+        try:
+            replace_private(backup, raw)
+        except OSError:
+            writable = False
+    return record, not complete, writable
+
+
+def save_traffic(path, record):
+    payload = json.dumps(dict(record, version=1), separators=(',', ':'), sort_keys=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    replace_private(path, (payload + '\n').encode('utf8'))
+
+
+def add_traffic(days, day, received, sent):
+    """Add to one day, keeping only the newest TRAFFIC_DAYS days recorded.
+
+    Counted in records and not from today's date: a clock set far ahead must not erase all.
+    """
+    before = days.get(day, (0, 0))
+    days[day] = before[0] + received, before[1] + sent
+    for old in sorted(days)[:-TRAFFIC_DAYS]:
+        del days[old]
+
+
+def traffic_totals(days, today):
+    """(received, sent) of today, of this week (from Monday) and of this calendar month."""
+    end = today.isoformat()
+    totals = []
+    for start in (today, today - timedelta(days=today.weekday()), today.replace(day=1)):
+        first = start.isoformat()
+        rows = [pair for day, pair in days.items() if first <= day <= end]
+        totals.append(tuple(sum(pair[i] for pair in rows) for i in (0, 1)))
+    return totals
+
+
+class Traffic:
+    """Network speed now and bytes per day, from counters that restart at every boot."""
+    def __init__(self, path, root=Path('/proc'), system=Path('/sys'), clock=time.monotonic,
+                 today=date.today):
+        self.path, self.root, self.system = path, root, system
+        self.clock, self.today = clock, today
+        record, self.damaged, self.writable = load_traffic(path)
+        self.days, self.since = record['days'], record['since']
+        self.boot = read_text(root / 'sys/kernel/random/boot_id') or ''
+        # Within the same boot the stored counters still hold, so what passed while the dock
+        # was closed is added to today. After a reboot they mean nothing.
+        self.counters = record['counters'] if self.boot and record['boot'] == self.boot else {}
+        self.known = {}
+        self.then = self.rate = None
+        self.down, self.up = deque(maxlen=60), deque(maxlen=60)
+        self.interfaces = ()
+        self.saved_at, self.dirty = clock(), False
+
+    def sample(self):
+        current = network_counters(self.root, self.system, self.known)
+        now, day = self.clock(), self.today().isoformat()
+        self.rate = None
+        self.interfaces = tuple(sorted(current))
+        if current:  # A failed read keeps the last counters as the baseline.
+            # network_rate ignores new interfaces and counts a counter that went back as zero.
+            delta = network_rate(self.counters, current, 1)
+            if delta and any(delta):
+                add_traffic(self.days, day, *map(int, delta))
+                self.since = max(self.since or day, min(self.days))  # Pruning moves it.
+            if self.then is not None and now - self.then <= TRAFFIC_STALE:
+                self.rate = network_rate(self.counters, current, now - self.then)
+            if current != self.counters or self.since is None:
+                self.since = self.since or day
+                self.counters, self.dirty = current, True
+            self.then = now
+        self.down.append(self.rate and self.rate[0])
+        self.up.append(self.rate and self.rate[1])
+        if now - self.saved_at >= TRAFFIC_SAVE:
+            self.save()
+
+    def totals(self):
+        return traffic_totals(self.days, self.today())
+
+    def save(self):
+        """Write if anything changed; a failure is retried a minute later."""
+        if not self.dirty or not self.writable:
+            return
+        self.saved_at = self.clock()
+        try:
+            save_traffic(self.path, dict(since=self.since, boot=self.boot,
+                                         counters=self.counters, days=self.days))
+        except OSError:
+            return
+        self.dirty = False
 
 
 def battery(system):
@@ -504,8 +675,8 @@ THEMES = {'noite': 'Noite', 'oceano': 'Oceano', 'neve': 'Neve', 'vidro': 'Vidro'
 OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), edge=('top', 'bottom'), size=(32, 42, 52),
                hide=('none', 'smart', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
-DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, media=True,
-                animations=True, pins=None, hover=True, titles=True, tabs=False,
+DEFAULTS = dict(corners=12, theme='noite', edge='top', size=42, metrics=True, network=True,
+                media=True, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 previews=True)

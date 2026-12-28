@@ -77,7 +77,7 @@ export XDG_CACHE_HOME="$sandbox/cache" XDG_CONFIG_HOME="$sandbox/config"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=memory GIO_USE_VFS=local GDK_BACKEND=x11 ARARA_ISOLATED=yes
 unset DBUS_SESSION_BUS_ADDRESS XAUTHORITY SESSION_MANAGER
 limit=45
-[ "${ARARA_BENCH:-no}" = yes ] && limit=180  # Three configurations, two states each.
+[ "${ARARA_BENCH:-no}" = yes ] && limit=180  # Four configurations, two states each.
 set -- dbus-run-session --config-file=tests/bus.conf -- timeout "${ARARA_TIMEOUT:-$limit}" sh tests/isolated.sh
 if [ "$mode" = xvfb ]; then
     xvfb-run -a -s '-screen 0 1366x768x24 -nolisten tcp' "$@"

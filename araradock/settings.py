@@ -125,6 +125,8 @@ class Settings(Gtk.Window):
             tip='Envia título, artista, álbum e duração para lrclib.net com o painel do player aberto')
         row('metrics', 'CPU e memória em tempo real')
         row('alerts', 'Alertas de uso elevado')
+        row('network', 'Rede: velocidade e consumo',
+            tip='Totais por dia, guardados só neste computador')
         grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
                          'As capas externas ficam só em memória. A rede do provedor\n'
                          'recebe seu IP e o identificador da imagem solicitada.\n'

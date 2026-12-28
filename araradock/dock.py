@@ -1,14 +1,15 @@
 import os
+import signal
 import sys
 import time
 from pathlib import Path
 import cairo
-from .widgets import Gtk, Gdk, GLib, Music, Metrics, styled, Panel
+from .widgets import Gtk, Gdk, GLib, Music, Metrics, Network, styled, Panel
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
 from .apps import Apps, Wnck, initial_pins
 from .settings import Settings, monitor_id
-from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
+from .core import Monitor, Traffic, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
     strut_values
 
 GAP = 10  # between the bar and the edge of the work area
@@ -40,6 +41,7 @@ class Dock(Gtk.ApplicationWindow):
         if self.saved['pins'] is None:
             self.saved['pins'] = initial_pins()
         self.usage_history, self.alerts = Monitor(), (Alert(95), Alert(90))
+        self.traffic = None  # Created only while the network tile is enabled.
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -105,7 +107,12 @@ class Dock(Gtk.ApplicationWindow):
             # Share the GLib heartbeat with Metrics; no pointer polling in this mode.
             self.visibility_timer = GLib.timeout_add_seconds(1, self.visibility)
 
+    def save_traffic(self):
+        if self.traffic:
+            self.traffic.save()
+
     def closed(self, *_):
+        self.save_traffic()
         for source in (self.visibility_timer, self.visibility_idle, self.layout_timer,
                        self.reread_timer):
             if source is not None:
@@ -349,17 +356,25 @@ class Dock(Gtk.ApplicationWindow):
         scroll.set_overlay_scrolling(True)
         scroll.add(self.apps)
         shelf.add(scroll)
-        self.music = self.metrics = None
+        self.music = self.metrics = self.network = None
         if self.prefs['media']:
             try:
                 self.music = Music(self.error, self.prefs['remote'], self.prefs['lyrics'])
                 shelf.add(self.music)
             except GLib.Error:
                 print('MPRIS indisponível nesta sessão.', file=sys.stderr)
-        if self.prefs['metrics']:
+        if self.prefs['metrics'] or self.prefs['network']:
             shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        if self.prefs['metrics']:
             self.metrics = Metrics(self.usage_history, self.alerts if self.prefs['alerts'] else ())
             shelf.add(self.metrics)
+        if self.prefs['network']:
+            self.traffic = self.traffic or Traffic(
+                Path(GLib.get_user_data_dir()) / 'arara-dock' / 'traffic.json')
+            self.network = Network(self.traffic)
+            shelf.add(self.network)
+        else:
+            self.save_traffic()  # Turned off: nothing of it keeps running.
         shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         config = styled(Gtk.Button(tooltip_text='Preferências do Arara'), 'config')
         config.get_accessible().set_name('Preferências do Arara')
@@ -381,6 +396,15 @@ class Application(Gtk.Application):
         super().__init__(application_id='io.github.thierryrene.AraraDock')
         self.dock = None
 
+    def do_shutdown(self):
+        if self.dock:  # Quitting without closing the window still keeps the traffic.
+            self.dock.save_traffic()
+        Gtk.Application.do_shutdown(self)
+
+    def stop(self):
+        self.quit()
+        return False
+
     def do_activate(self):
         if self.dock:
             self.dock.settings()
@@ -393,6 +417,8 @@ class Application(Gtk.Application):
         css.load_from_path(str(Path(__file__).with_name('theme.css')))
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        for number in (signal.SIGTERM, signal.SIGHUP):  # End of session, `kill`.
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, self.stop)
         try:
             self.dock = Dock(self)
         except (OSError, ValueError) as exc:
