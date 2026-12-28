@@ -1291,6 +1291,23 @@ class Components(unittest.TestCase):
             refuse.assert_called_once_with('senha')
         self.assertEqual(watch.history.entries, ['curto'])
 
+    def test_clipboard_rows_tell_similar_texts_apart(self):
+        dock = self.dock
+        dock.saved = dict(self.prefs, clipboard=True)
+        dock.build()
+        link = 'https://example.org/relatorios/2026/dezembro/vendas/'
+        for text in (link + 'a', link + 'b', 'x' * 5000):
+            dock.clipboard.history.add(text)
+        settle()
+        tile = dock.widgets['clipboard']
+        tile.clicked()
+        rows = tile.pop.listing.get_children()
+        self.assertEqual([row.get_tooltip_text() for row in rows],
+                         ['x' * 500, link + 'b', link + 'a'])
+        names = [row.get_accessible().get_name() for row in rows]
+        self.assertEqual((names[1], len(names[0])), (link + 'b', 64))
+        tile.pop.destroy()
+
     def test_clipboard_preference(self):
         dock = self.dock
         dock.settings()

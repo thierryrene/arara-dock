@@ -9,6 +9,7 @@ from .widgets import Gtk, Gdk, Panel, column, icon, line, styled
 from .history import MAX_BYTES, History, secret, shorten, wanted
 
 LONG = struct.calcsize('l')  # what a 32 bit item of a selection takes in memory
+EXCERPT = 500  # characters of a text in the tooltip of its row
 
 
 def announced_length(data):
@@ -140,6 +141,9 @@ class HistoryPanel(Panel):
             row = Gtk.ListBoxRow()
             row.text = text
             row.add(styled(line(shorten(text), 'normal', 42), 'choice'))
+            # Two texts may differ only past the end of the row.
+            row.set_tooltip_text(text.strip()[:EXCERPT])
+            row.get_accessible().set_name(shorten(text))
             self.listing.add(row)
         self.listing.show_all()
         self.empty.set_visible(not entries)
