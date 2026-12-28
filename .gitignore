@@ -3,3 +3,4 @@ __pycache__/
 core
 core.*
 !araradock/core.py
+dist/
