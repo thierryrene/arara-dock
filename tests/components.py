@@ -39,6 +39,7 @@ from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
 from araradock.appearance import Appearance
 from araradock.themes import SHIPPED, contrast, highlights, indicator, progress
+from araradock.bounce import PERIOD
 from .render import capture, glass_preview
 
 
@@ -407,6 +408,240 @@ class Components(unittest.TestCase):
             self.assertTrue(marked())  # So does the window manager.
             ask(False)
             self.assertFalse(marked())
+
+    def until(self, condition, ms=8000):
+        for _ in range(ms // 20):
+            if condition():
+                return
+            settle(20)
+        self.fail('condition not met')
+
+    def frame(self, bounces):
+        """One frame at that many bounces since the first one, without waiting for it."""
+        clock = SimpleNamespace(get_frame_time=lambda: (1000 + bounces * PERIOD) * 1e6)
+        self.dock.apps.bouncer.step(self.dock.apps, clock)
+
+    def app_window(self, xid, name='firefox'):
+        return SimpleNamespace(
+            get_xid=lambda: xid, is_active=lambda: False, is_skip_tasklist=lambda: False,
+            get_window_type=lambda: Wnck.WindowType.NORMAL, get_workspace=lambda: None,
+            get_pid=lambda: 0, get_class_group_name=lambda: name,
+            get_class_instance_name=lambda: name, get_icon=lambda: None,
+            get_icon_is_fallback=lambda: True, get_name=lambda: 'Janela %d' % xid)
+
+    def at_rest(self):
+        bouncer = self.dock.apps.bouncer
+        self.assertEqual((bouncer.tick, bouncer.painter, bouncer.bounces), (None, None, {}))
+        self.assertEqual({tile.rise for tile in self.dock.apps.launchers()}, {None})
+
+    def test_bounce_runs_only_while_opening(self):
+        dock, apps = self.dock, self.dock.apps
+        self.at_rest()
+        geometry = lambda: (tuple(dock.get_size()), tuple(dock.get_position()), dock.bounds,
+                            dock.strut.values, [rect_tuple(b.get_allocation())
+                                                for b in apps.get_children()])
+        before = geometry()
+        tile = next(b for b in apps.launchers() if b.desktop_id == 'firefox.desktop')
+        apps.clicked(tile, Mock(), 'Teste')
+        self.assertIsNotNone(apps.bouncer.tick)
+        seen = set()
+
+        def landed():
+            seen.add(tile.rise)
+            self.assertEqual(geometry(), before)
+            return len(seen) > 8 and max(filter(None, seen)) > 15
+        self.until(landed)
+        screen = Mock()
+        screen.get_windows = lambda: [self.app_window(1)]
+        screen.get_active_window.return_value = None
+        with patch.object(apps, 'screen', screen):
+            apps.reload()
+            self.assertIn('firefox.desktop', apps.bouncer.bounces)  # Refreshed: it still lands.
+            self.until(lambda: apps.bouncer.tick is None, 1500)
+            self.at_rest()
+            # One more window of a running application, which the launch guard does not cover.
+            tile.info = self.fake_entry('new-window')
+            apps.open_new(tile, tile.info)
+            self.assertFalse(apps.launching)
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(tile.rise, 15)
+            apps.reload()
+            self.frame(1.5)
+            self.assertGreater(tile.rise, 15)  # The window it had is not the one it waits for.
+            screen.get_windows = lambda: [self.app_window(1), self.app_window(2)]
+            apps.reload()
+            self.frame(1.9)
+            self.assertIsNotNone(tile.rise)
+            self.frame(2.01)
+            self.at_rest()
+        self.assertEqual(geometry(), before)
+
+    def test_bounce_ends_with_the_launch_guard(self):
+        apps = self.dock.apps
+        tile = apps.launchers()[0]
+        apps.clicked(tile, Mock(), 'Teste')
+        self.frame(0)
+        self.frame(1.5)
+        GLib.source_remove(apps.launching[tile.desktop_id])
+        apps.launch_expired(tile.desktop_id)
+        self.frame(1.9)
+        self.assertIsNotNone(tile.rise)
+        self.frame(2.01)
+        self.at_rest()
+        app = Mock()
+        app.launch.side_effect = GLib.Error('falhou')
+        apps.error = Mock()
+        apps.clicked(tile, app, 'Teste')
+        self.frame(0)
+        self.at_rest()
+
+    def test_attention_bounces_three_times(self):
+        apps = self.dock.apps
+        tile = apps.launchers()[0]
+        tile.xids = (7, 8)
+        first, second = self.urgent_window(7), self.urgent_window(8)
+
+        def ask(window, asking):
+            window.asking = asking
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+
+        ask(first, True)
+        self.frame(0)
+        self.frame(2.5)
+        self.assertGreater(tile.rise, 15)
+        apps.mark_urgency()  # The same request again changes nothing.
+        self.frame(3.01)
+        self.at_rest()
+        self.assertTrue(tile.get_style_context().has_class('urgent'))
+        ask(second, True)  # A new one while still marked.
+        self.frame(0)
+        self.frame(1.5)
+        self.assertGreater(tile.rise, 15)
+        ask(first, False)
+        ask(second, False)  # Answered: down at the next landing.
+        self.frame(1.9)
+        self.assertIsNotNone(tile.rise)
+        self.frame(2.01)
+        self.at_rest()
+        # The other source, and a dock that is hidden when the request arrives.
+        with patch.object(self.dock, 'signal_attention'):
+            self.dock.hide()
+            self.dock.entries.update(':1.99', 'application://' + tile.desktop_id, {'urgent': True})
+            self.until(lambda: apps.bouncer.bounces)
+            self.assertIsNone(apps.bouncer.tick)
+            self.dock.hidden = True
+            self.dock.reveal()
+            self.assertIsNotNone(apps.bouncer.tick)
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(tile.rise, 15)
+            self.dock.prefs['hide'] = 'auto'
+            self.dock.grace = 0
+            with patch('araradock.dock.reveal_hit', return_value=False), \
+                    patch.object(self.dock, 'get_application'), \
+                    patch.object(self.dock, 'bounds', (-900, -900, 1, 1)):
+                self.dock.get_application().get_windows.return_value = []
+                self.dock.visibility()
+            self.assertTrue(self.dock.hidden)
+            self.at_rest()
+        # Rebuilding the list repeats the mark, not the bounce.
+        self.dock.build()
+        self.assertTrue(self.dock.apps.launchers()[0].get_style_context().has_class('urgent'))
+        self.at_rest()
+
+    def test_bounce_of_a_destroyed_or_rebuilt_tile(self):
+        dock, apps = self.dock, self.dock.apps
+        tile = apps.launchers()[0]
+        apps.bouncer.open(tile.group_key)
+        self.frame(0)
+        self.frame(.4)
+        rise = tile.rise
+        apps.discard(tile)
+        apps.reload()  # The same application on another widget goes on from there.
+        rebuilt = next(b for b in apps.launchers() if b.group_key == tile.group_key)
+        self.assertIsNot(rebuilt, tile)
+        apps.get_preferred_size()
+        apps.size_allocate(apps.get_allocation())  # What the frame's layout phase does.
+        self.frame(.4)
+        self.assertAlmostEqual(rebuilt.rise, rise, delta=1)
+        dock.prefs['pins'] = self.icons[1:]
+        apps.reload()
+        self.until(lambda: apps.bouncer.tick is None, 1000)
+        self.at_rest()
+        apps.bouncer.open(apps.launchers()[0].group_key)
+        self.frame(0)
+        self.frame(.5)
+        dock.build()  # The whole list goes away in mid air.
+        self.assertIsNone(apps.bouncer.tick)
+        self.assertIsNone(apps.bouncer.painter)
+        settle(200)
+        self.at_rest()
+
+    def test_bounce_is_drawn_over_the_bar_and_keeps_the_zoom(self):
+        dock = self.dock
+
+        def pixels():
+            width, height = dock.get_size()
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+            dock.draw(cairo.Context(canvas))
+            canvas.flush()
+            return bytes(canvas.get_data()), canvas.get_stride()
+
+        for edge in ('top', 'bottom'):
+            for size, zoom in ((42, 100), (42, 130), (52, 100), (52, 130)):
+                with self.subTest(edge=edge, size=size, zoom=zoom):
+                    dock.saved = dict(self.prefs, edge=edge, size=size, zoom=zoom)
+                    dock.build()
+                    settle(200)
+                    apps, still = dock.apps, pixels()
+                    tile = apps.launchers()[0]
+                    apps.bouncer.open(tile.group_key)
+                    self.frame(0)
+                    self.assertEqual(pixels(), still)  # Drawn elsewhere, on the same pixels.
+                    self.frame(.5)
+                    self.assertGreaterEqual(tile.rise, min(size * .5, 19) - 2 * (not dock.margin))
+                    flying, stride = pixels()
+                    rows = [n // stride for n in range(0, len(flying), stride)
+                            if flying[n:n+stride] != still[0][n:n+stride]]
+                    bar = dock.shelf.get_allocation()
+                    if dock.margin:  # Past the bar, and never cut by the end of the window.
+                        past = rows[-1] >= bar.y + bar.height if edge == 'top' else rows[0] < bar.y
+                        self.assertTrue(past, (rows[0], rows[-1], bar.y, bar.height))
+                    self.assertTrue(0 <= rows[0] and rows[-1] < dock.get_size()[1])
+                    rest = tile.rise
+                    apps.hovered = tile
+                    apps.zoom(tile)
+                    apps.stop_zoom()
+                    tile.icon_size = tile.limit
+                    self.frame(1.5)
+                    self.assertEqual(tile.icon_size, tile.limit)
+                    self.assertTrue(8 < tile.rise <= rest, tile.rise)
+                    tile.icon_size = tile.rest
+                    apps.bouncer.clear()
+                    self.at_rest()
+                    self.assertEqual(pixels(), still)
+
+    def test_bounce_can_be_turned_off(self):
+        for change in ({'bounce': False}, {'animations': False}):
+            self.dock.saved = dict(self.prefs, **change)
+            self.dock.build()
+            apps = self.dock.apps
+            tile = apps.launchers()[0]
+            apps.clicked(tile, Mock(), 'Teste')
+            tile.xids = (7,)
+            window = self.urgent_window(7)
+            window.asking = True
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+            self.at_rest()
+            for name in ('launching', 'urgent'):
+                self.assertTrue(tile.get_style_context().has_class(name))
+        self.dock.settings()
+        fields = self.dock.panel.fields
+        self.assertFalse(fields['bounce'].get_sensitive())  # Animations are off.
+        fields['animations'].set_active(True)
+        self.assertTrue(fields['bounce'].get_sensitive() and fields['bounce'].get_active())
+        self.dock.panel.destroy()
 
     def test_separators_have_no_menu_or_urgency(self):
         a, b = self.icons[:2]
