@@ -99,7 +99,8 @@ def check():
         yield 500
         base, (x, y, w, h) = dock.workarea(), dock.bounds
         assert dock.prefs['hide'] == 'none' and 'CARDINAL' in strut(), strut()
-        assert (y, live().y) == (base.y + 10, base.y + 10 + h), (y, base.y, live().y, h)
+        # 10 px from the screen edge to the bar, 6 px from the bar to maximised windows.
+        assert (y, live().y) == (base.y + 10, base.y + 10 + h + 6), (y, base.y, live().y, h)
         position = tuple(dock.get_position())
         assert position == (x - dock.margin, y - dock.margin), (position, dock.bounds)
         for _ in range(2):
@@ -147,7 +148,7 @@ def check():
 
     assert music.pop and music.bar.get_fraction() > .2
     print('player:', music.pop.get_window().get_origin(), music.pop.get_position())
-    assert music.pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
+    assert music.pop.get_position()[1] == dock.bounds[1] + dock.bounds[3] + 10  # Not glued.
     capture(music.pop, 'player')
     music.player.seek(.6)
     yield 150
@@ -212,7 +213,7 @@ def check():
     dock.metrics.clicked()
     yield 450
     pop = dock.metrics.usage.get_toplevel()
-    assert pop.get_position()[1] + pop.get_size()[1] <= dock.bounds[1]
+    assert pop.get_position()[1] + pop.get_size()[1] == dock.bounds[1] - 10  # Same below.
     pop.destroy()
     if os.environ.get('ARARA_WM') == 'yes':
         before = len(dock.apps.get_children())
