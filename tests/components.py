@@ -860,6 +860,33 @@ class Components(unittest.TestCase):
                     self.at_rest()
                     dock.entries.forget(':1.99')
 
+    def test_folders_and_separators_never_bounce(self):
+        dock = self.dock
+        pins = self.icons[:1] + ['separator_1'] + self.icons[1:]
+        dock.saved = dict(self.prefs, pins=pins, folders=['/usr', '/etc'])
+        dock.build()
+        settle(200)
+        apps, stacks = dock.apps, dock.widgets['stacks']
+        line = apps.get_children()[1]
+        still = [self.bar_pixels()(widget) for widget in [line] + stacks.get_children()]
+        with self.held():
+            for child in apps.get_children():
+                apps.bouncer.open(child.group_key)
+                apps.bouncer.call(child.group_key)
+        self.frame(0)
+        self.frame(.5)
+        self.assertEqual(set(apps.bouncer.bounces), {b.group_key for b in apps.launchers()})
+        self.assertGreater(min(tile.rise for tile in apps.launchers()), 15)
+        self.assertEqual([self.bar_pixels()(widget) for widget in [line] + stacks.get_children()],
+                         still)
+        apps.bouncer.clear()
+        self.drop(line, ['file:///usr/lib'])
+        for tile in stacks.get_children():
+            tile.clicked()
+            self.at_rest()
+            tile.clicked()
+        self.at_rest()
+
     def test_bounce_can_be_turned_off(self):
         for change in ({'bounce': False}, {'animations': False}):
             self.dock.saved = dict(self.prefs, **change)
@@ -1381,6 +1408,57 @@ class Components(unittest.TestCase):
             window.fullscreen = False
             check(False)
             self.assertIsNone(dock.visibility_timer)
+
+    def test_dodging_dock_leaves_no_icon_in_mid_air(self):
+        self.two_monitors()
+        dock, apps = self.dock, self.dock.apps
+        dock.get_display().get_default_seat().get_pointer().warp(dock.get_screen(), 80, 400)
+        window = self.placed_window((0, 0, 1366, 768))
+        screen, alone = Mock(), SimpleNamespace(get_windows=lambda: [])
+        screen.get_windows.return_value = [window]
+        screen.get_active_window.return_value = None
+        screen.get_active_workspace.return_value = 'um'
+
+        def check(hidden):
+            dock.grace = 0
+            dock.visibility()
+            self.assertEqual(dock.hidden, hidden)
+
+        with patch.object(dock, 'wnck', screen), patch.object(apps, 'screen', screen), \
+                patch.object(dock, 'get_application', lambda: alone):
+            dock.prefs['hide'] = 'dodge'
+            dock.watch_visibility()
+            tile, other = apps.launchers()[:2]
+            apps.clicked(tile, Mock(), 'Teste')
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(tile.rise, 15)
+            window.maximized = True  # What was launched, or anything else, takes the whole screen.
+            check(True)
+            self.at_rest()
+            window.maximized = False
+            check(False)
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(tile.rise, 15)  # Still opening.
+            apps.end_launch(tile.desktop_id)
+            self.frame(1.01)
+            self.at_rest()
+
+            window.maximized, window.fullscreen = False, True
+            check(True)
+            dock.entries.update(':1.99', 'application://' + other.desktop_id, {'urgent': True})
+            self.until(lambda: other.group_key in apps.bouncer.bounces)
+            self.assertTrue(dock.hidden)
+            self.assertIsNone(apps.bouncer.tick)  # Nothing runs behind a full screen window.
+            window.fullscreen = False
+            with self.held():
+                check(False)
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(other.rise, 15)
+            self.frame(3.01)
+            self.at_rest()
 
     def test_launchers_keep_to_windows_on_this_monitor(self):
         chosen = self.two_monitors()
