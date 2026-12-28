@@ -13,6 +13,14 @@ window.arara { background: transparent; }
 .arara button.action { padding: 6px; border-radius: 6px; }
 .arara button.tile { padding: 4px 6px; }
 .arara button.config { padding: 2px 3px; }
+.arara .clock, .arara .battery { padding: 0 4px; }
+.arara button.space {
+    color: inherit; border: 0; box-shadow: none; text-shadow: none; background: alpha(currentColor,.12);
+    min-width: 17px; min-height: 17px; padding: 0; border-radius: 4px;
+    font-size: 10px; font-weight: 800;
+}
+.arara button.space:hover { background: alpha(currentColor,.24); }
+.arara button.space.current { background: alpha(currentColor,.42); }
 .arara .motion button { transition: background-color 130ms ease; }
 .arara button.action:hover, .arara button.tile:hover, .arara button.config:hover {
     background-color: alpha(currentColor,.13);
