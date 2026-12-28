@@ -37,7 +37,8 @@ class Parsing(unittest.TestCase):
         for key, value in [('mode', 'blue'), ('name', 7), ('name', 'a\nb'), ('body', 'red'),
                            ('rim', '#12'), ('reflection', None), ('text', [1]), ('accent', 'system'),
                            ('panel', 3), ('transparency', 2), ('transparency', True),
-                           ('shine', float('nan')), ('shine', '1'), ('FillColor', 1)]:
+                           ('shine', float('nan')), ('shine', float('inf')), ('shine', '1'),
+                           ('shine', 10**400), ('transparency', -10**400), ('FillColor', 1)]:
             with self.subTest(key=key, value=value):
                 theme, problems = parse(dict(GOOD, **{key: value}), 'user:a', 'a')
                 self.assertTrue(any(line.startswith(key) for line in problems), problems)
@@ -94,6 +95,19 @@ class Folder(unittest.TestCase):
         self.library.reload()
         self.assertIsNone(self.library.find('user:a'))
 
+    def test_one_bad_file_leaves_the_others_alone(self):
+        self.put('bom.json')
+        self.put('numero.json', shine=10**400)
+        (self.folder / 'x').write_text(json.dumps(GOOD))
+        os.rename(str(self.folder / 'x'), os.fsencode(str(self.folder)) + b'/caf\xe9.json')
+        self.put('y' * 65 + '.json')
+        report = self.library.reload()
+        self.assertEqual(set(self.library.user), {'user:bom', 'user:numero'})
+        self.assertEqual(self.library.find('user:numero').shine, BASE['dark'].shine)
+        self.assertEqual(len(report), 3, report)
+        for text in [part for item in self.library.names().items() for part in item]:
+            text.encode('utf8')  # GTK takes nothing else.
+
     def test_missing_folder(self):
         self.assertEqual(Library(self.folder / 'nada').reload(), [])
         self.assertEqual(Library(None).reload(), [])
@@ -147,7 +161,7 @@ class Preferences(unittest.TestCase):
         data = {'theme': 'user:x', 'theme_light': 'user:y y', 'theme_dark': 'user:z',
                 'profiles': {'a:b': {'theme': 'user:w'}}}
         self.assertEqual(recover(data)[1], False)
-        for bad in ('user:', 'user:a/b', 'user:' + 'x' * 65, 'nada', 3):
+        for bad in ('user:', 'user:a/b', 'user:' + 'x' * 65, 'user:caf' + chr(0xDCE9), 'nada', 3):
             prefs, incomplete = recover({'theme': bad, 'theme_dark': bad, 'accent': 'green'})
             self.assertEqual((prefs['theme'], prefs['theme_dark'], prefs['accent'], incomplete),
                              ('noite', 'noite', 'green', True), bad)

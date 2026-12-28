@@ -2107,6 +2107,24 @@ class Components(unittest.TestCase):
         self.assertFalse(panel.apply_btn.get_sensitive())
         panel.destroy()
 
+    def test_preferences_open_whatever_the_theme_files_are_called(self):
+        folder = self.follow_themes()
+        dock = self.dock
+        dock.settings()
+        usual = dock.panel.get_preferred_width()[0]
+        latin = os.fsencode(str(folder)) + b'/caf\xe9.json'  # As old archives name files.
+        with patch('sys.stderr'):
+            with open(latin, 'w') as theme:
+                json.dump(dict(body='#101010', rim='#000000', reflection='#ffffff'), theme)
+            settle(600)  # It arrives while the window is open.
+            self.assertEqual(dock.panel.read('theme'), 'noite')
+            dock.panel.destroy()
+            dock.saved = dict(self.prefs, theme_dark='user:' + 'w' * 60)
+            dock.settings()
+        self.assertEqual(dock.panel.read('theme_dark'), 'user:' + 'w' * 60)
+        self.assertLessEqual(dock.panel.get_preferred_width()[0], max(usual, 574))
+        dock.panel.destroy()
+
     def test_follows_the_system(self):
         desktop_settings = Gio.Settings.new('org.gnome.desktop.interface')
         self.addCleanup(desktop_settings.reset, 'gtk-theme')

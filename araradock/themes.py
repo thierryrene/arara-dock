@@ -5,14 +5,15 @@ everything else is optional. Nothing in a theme file can stop the dock from open
 value falls back to the one of the plain dark or light theme.
 """
 import json
-import math
 import re
 from collections import namedtuple
 from pathlib import Path
 
 BUILTIN = Path(__file__).with_name('palettes')
 SHIPPED_IDS = ('noite', 'oceano', 'neve', 'vidro', 'ameixa', 'mata', 'brasa', 'areia', 'lavanda')
-USER_ID = re.compile(r'user:[^/\x00-\x1f\x7f]{1,64}')  # The rest is the file name without .json.
+# The rest is the file name without .json. A surrogate stands for a byte that is not UTF-8, which
+# neither GTK nor the settings file can hold.
+USER_ID = re.compile(r'user:[^/\x00-\x1f\x7f\ud800-\udfff]{1,64}')
 MAX_BYTES, MAX_USER, MAX_NAME = 64 * 1024, 64, 32
 RANGES = dict(transparency=(0, .35), shine=(0, .4))
 
@@ -118,7 +119,8 @@ def parse(data, theme_id, default_name):
         values['panel'] = None
     for key, (low, high) in RANGES.items():
         value = data.get(key, getattr(base, key))
-        if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+        # Compared as they are: a long enough integer cannot be turned into a float.
+        if type(value) not in (int, float) or not low <= value <= high:
             problems.append('%s: use um número de %s a %s' % (key, low, high))
             value = getattr(base, key)
         values[key] = value
@@ -177,6 +179,7 @@ class Library:
         for path in paths[:MAX_USER]:
             key = 'user:' + path.stem
             if not USER_ID.fullmatch(key):
+                report.append(path.name + ': use um nome em UTF-8 com até 64 caracteres')
                 continue
             theme, problems = read_theme(path, key, path.stem)
             theme = theme or self.user.get(key)
@@ -206,6 +209,11 @@ class Library:
             panel = theme if theme.mode == 'dark' else SHIPPED['noite']
         choice = prefs.get('accent', 'theme')
         return Look(theme, panel, ACCENT_RGB.get(choice, theme.accent))
+
+
+def unavailable(key):
+    """Label of a theme the preferences name but no file provides, as short as the others."""
+    return key.partition(':')[2][:MAX_NAME] + ' · indisponível'
 
 
 def look_of(prefs):
