@@ -167,7 +167,8 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .preferences .sheet switch slider { background: white; box-shadow: 0 1px 3px rgba(11,45,81,.22); border: none; }
 .preferences .sheet switch:checked { background: #137ce6; }
 .preferences .sheet switch image { color: transparent; }
-.preferences .sheet :disabled { opacity: .62; }
+/* Only what sits in the sheet itself: on the parts of a control as well it would multiply. */
+.preferences .sheet > :disabled { opacity: .62; }
 .preferences button.quit { border: none; background: transparent; box-shadow: none; color: #365673; text-shadow: none; }
 .preferences button.quit:hover { background: #fce7e6; color: #a4322e; }
 .preferences button.secondary { border: none; background: transparent; box-shadow: none; color: #365673; text-shadow: none; }

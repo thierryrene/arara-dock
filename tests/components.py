@@ -2257,6 +2257,28 @@ class Components(unittest.TestCase):
         settings.destroy()
         self.assertEqual(self.dock.prefs['theme'], 'noite')
 
+    def test_disabled_choices_can_still_be_read(self):
+        self.dock.settings()
+        panel = self.dock.panel
+        settle(300)
+        for key, limit in (('theme', 7), ('theme_light', 3), ('theme_dark', 3)):
+            combo = panel.fields[key]
+            self.assertEqual(combo.get_sensitive(), key == 'theme')
+            width, height = combo.get_allocated_width(), combo.get_allocated_height()
+            canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
+            cr = cairo.Context(canvas)
+            cr.set_source_rgb(1, 1, 1)
+            cr.paint()
+            combo.draw(cr)
+            canvas.flush()
+            data, stride = bytes(canvas.get_data()), canvas.get_stride()
+            found = Counter(tuple(data[y*stride + x*4:y*stride + x*4 + 3][::-1])
+                            for y in range(height) for x in range(width * 2 // 3))  # No arrow.
+            ground = found.most_common(1)[0][0]
+            seen = max(contrast(rgb, ground) for rgb in found)
+            self.assertGreater(seen, limit, key)
+        panel.destroy()
+
     def test_preference_rows_never_share_a_cell(self):
         self.dock.settings()
         pending, grids = [self.dock.panel], []
