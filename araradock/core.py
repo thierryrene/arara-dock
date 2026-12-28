@@ -728,7 +728,8 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(TH
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
                 netunit='bytes', netscope='physical', clipboard=False,
                 corners=12, theme='noite', follow_system=False, theme_light='neve',
-                theme_dark='noite', accent='theme', edge='top', size=42, animations=True, pins=None, folders=[], hover=True, titles=True, tabs=False,
+                theme_dark='noite', accent='theme', edge='top', size=42, animations=True,
+                pins=None, folders=[], hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 monitor_windows=False, badges=True, locked=False, previews=True)
