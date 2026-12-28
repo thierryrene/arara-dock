@@ -275,9 +275,16 @@ class Components(unittest.TestCase):
             apps.mark_urgency()
             reveal.assert_called_once_with()
             change(False)
-            screen.get_active_window.return_value = SimpleNamespace(is_fullscreen=lambda: True)
+            film = SimpleNamespace(is_fullscreen=lambda: True, get_geometry=lambda: dock.bounds)
+            screen.get_active_window.return_value = film
             change(True)
             reveal.assert_called_once_with()
+            change(False)
+            film.get_geometry = lambda: (5000, 0, 1920, 1080)  # It covers another monitor.
+            change(True)
+            self.assertEqual(reveal.call_count, 2)
+            reveal.reset_mock()
+            reveal()
             change(False)
             # A window left out by the workspace filter has no tile to mark or announce.
             screen.get_active_window.return_value = None
@@ -687,6 +694,243 @@ class Components(unittest.TestCase):
                                      ([window(top=y + 500), window()], True)):
                 screen.get_windows.return_value = windows
                 self.assertEqual(dock.any_window_over_dock(), covered)
+
+    def two_monitors(self):
+        """A 1366x768 screen with the dock and a larger one to its right."""
+        def monitor(*rect):
+            area = Gdk.Rectangle()
+            area.x, area.y, area.width, area.height = rect
+            return SimpleNamespace(get_geometry=lambda: area, get_workarea=lambda: area,
+                                   get_scale_factor=lambda: 1, is_primary=lambda: rect[0] == 0,
+                                   get_manufacturer=lambda: 'Teste', get_model=lambda: str(rect[2]))
+        screens = [monitor(0, 0, 1366, 768), monitor(1366, 0, 1920, 1080)]
+        chosen = [0]
+        for mock in (patch.object(self.dock, 'monitors', lambda: screens),
+                     patch('araradock.dock.monitor_id',
+                           lambda display, index: (screens[chosen[0]], 'Teste:0'))):
+            mock.start()
+            self.addCleanup(mock.stop)
+        return chosen
+
+    def placed_window(self, rect, xid=1, name='firefox', workspace=None):
+        window = SimpleNamespace(rect=rect, maximized=False, fullscreen=False, minimized=False,
+                                 workspace=workspace)
+        window.__dict__.update(
+            connect=lambda *args: 1, disconnect=lambda handler: None,
+            get_geometry=lambda: window.rect, is_maximized=lambda: window.maximized,
+            is_fullscreen=lambda: window.fullscreen, is_minimized=lambda: window.minimized,
+            get_xid=lambda: xid, get_pid=lambda: 1, is_active=lambda: False,
+            get_window_type=lambda: Wnck.WindowType.NORMAL, is_skip_tasklist=lambda: False,
+            is_visible_on_workspace=lambda active: window.workspace in (None, active),
+            get_workspace=lambda: window.workspace, get_class_group_name=lambda: name,
+            get_class_instance_name=lambda: name, get_icon=lambda: None,
+            get_icon_is_fallback=lambda: True, get_name=lambda: 'Janela %d' % xid)
+        return window
+
+    def test_dodges_maximised_windows_on_its_own_monitor(self):
+        self.two_monitors()
+        dock = self.dock
+        pointer = dock.get_display().get_default_seat().get_pointer()
+        pointer.warp(dock.get_screen(), 80, 400)
+        home, away = (0, 0, 1366, 768), (1366, 0, 1920, 1080)
+        window = self.placed_window(home)
+        screen = Mock()
+        screen.get_windows.return_value = [window]
+        screen.get_active_window.return_value = None
+        screen.get_active_workspace.return_value = 'um'
+
+        def check(hidden):
+            dock.grace = 0
+            dock.visibility()
+            self.assertEqual(dock.hidden, hidden)
+
+        alone = SimpleNamespace(get_windows=lambda: [])  # The test dock has no application.
+        with patch.object(dock, 'wnck', screen), patch.object(dock.apps, 'screen', screen), \
+                patch.object(dock, 'get_application', lambda: alone):
+            dock.prefs['hide'] = 'dodge'
+            dock.watch_visibility()
+            check(False)  # Large but not maximised.
+            self.assertIsNone(dock.visibility_timer)  # Nothing covers: nothing runs.
+            window.maximized = True
+            check(True)
+            self.assertIsNotNone(dock.visibility_timer)
+            for name, value, back in (('maximized', False, True), ('minimized', True, False),
+                                      ('rect', away, home), ('workspace', 'dois', None)):
+                setattr(window, name, value)
+                check(False)
+                self.assertIsNone(dock.visibility_timer, name)
+                setattr(window, name, back)
+                check(True)
+            window.maximized, window.fullscreen = False, True
+            check(True)
+            window.maximized, window.fullscreen = True, False
+            x, _, width, _ = dock.bounds
+            pointer.warp(dock.get_screen(), x + width // 2, 0)  # The screen edge.
+            check(False)
+            self.assertIsNotNone(dock.visibility_timer)  # To hide again when it leaves.
+            pointer.warp(dock.get_screen(), 80, 400)
+            check(True)
+            screen.get_windows.return_value = []  # Closed.
+            check(False)
+            self.assertIsNone(dock.visibility_timer)
+        self.assertIsNone(dock.strut.values)
+
+    def test_dodging_dock_stays_for_menus_and_returns_for_requests(self):
+        self.two_monitors()
+        dock, apps = self.dock, self.dock.apps
+        dock.get_display().get_default_seat().get_pointer().warp(dock.get_screen(), 80, 400)
+        window = self.placed_window((0, 0, 1366, 768))
+        window.maximized = True
+        film = self.placed_window((1366, 0, 1920, 1080), 2, 'arara-other')
+        film.fullscreen = True
+        screen, alone = Mock(), SimpleNamespace(get_windows=lambda: [])
+        screen.get_windows.return_value = [window, film]
+        screen.get_active_window.return_value = film
+        screen.get_active_workspace.return_value = 'um'
+
+        def check(hidden):
+            dock.grace = 0
+            dock.visibility()
+            self.assertEqual(dock.hidden, hidden)
+
+        with patch.object(dock, 'wnck', screen), patch.object(apps, 'screen', screen), \
+                patch.object(dock, 'get_application', lambda: alone):
+            dock.prefs['hide'] = 'dodge'
+            dock.watch_visibility()
+            button = apps.launchers()[0]
+            apps.open_menu(button, None)
+            check(False)
+            self.assertIsNotNone(dock.visibility_timer)  # What hides it once the menu closes.
+            apps.close_menu()
+            check(True)
+
+            # The film plays on the other monitor: the request still brings this dock back.
+            dock.signal_attention()
+            self.assertFalse(dock.hidden)
+            dock.visibility()  # The poll does not cut the announcement short.
+            self.assertFalse(dock.hidden)
+            self.assertIsNotNone(dock.visibility_timer)
+            check(True)  # Its time is up.
+            screen.get_active_window.return_value = window
+            window.maximized, window.fullscreen = False, True
+            for preference in (True, False):  # This mode dodges full screen either way.
+                dock.prefs['fullscreen'] = preference
+                dock.signal_attention()
+                self.assertTrue(dock.hidden)
+            screen.get_active_window.return_value = film  # Not focused, but still over the bar.
+            dock.signal_attention()
+            self.assertTrue(dock.hidden)
+            window.fullscreen = False
+            check(False)
+            self.assertIsNone(dock.visibility_timer)
+
+    def test_launchers_keep_to_windows_on_this_monitor(self):
+        chosen = self.two_monitors()
+        dock = self.dock
+        dock.saved = dict(dock.saved, monitor_windows=True, workspace=True)
+        dock.update_layout()
+        apps = dock.apps
+        apps.prefs['tabs'] = False
+        home, away = (100, 100, 400, 300), (1500, 100, 400, 300)
+        spanning = (1266, 100, 400, 300)  # Mostly on the larger screen.
+        first, second = self.placed_window(home), self.placed_window(away, 2)
+        other = self.placed_window(away, 3, 'arara-other')
+        screen = Mock()
+        screen.get_windows.return_value = [first, second, other]
+        screen.get_active_window.return_value = None
+        screen.get_active_workspace.return_value = 'um'
+
+        def shown():
+            apps.reload()
+            tiles = {b.desktop_id: b for b in apps.get_children()}
+            return tiles['firefox.desktop'].xids, None in tiles
+
+        with patch.object(apps, 'screen', screen):
+            self.assertEqual(shown(), ((1,), False))
+            tile = next(b for b in apps.get_children() if b.desktop_id == 'firefox.desktop')
+            self.assertEqual(apps.live(tile), [first])
+            apps.pending = None
+            first.rect = (120, 100, 400, 300)
+            apps.window_moved(first)
+            self.assertIsNone(apps.pending)  # A move within the monitor costs no rebuild.
+            first.rect = spanning
+            apps.window_moved(first)
+            self.assertIsNotNone(apps.pending)
+            GLib.source_remove(apps.pending)
+            self.assertEqual(shown(), ((), False))
+            self.assertFalse(tile.get_style_context().has_class('running'))
+            first.rect = home
+            self.assertEqual(shown(), ((1,), False))
+            first.workspace = 'dois'  # Both filters apply.
+            self.assertEqual(shown(), ((), False))
+            chosen[0] = 1
+            self.assertEqual(shown(), ((2,), True))
+            dock.prefs['monitor_windows'] = False
+            second.workspace = 'dois'
+            self.assertEqual(shown(), ((), True))
+            second.workspace = None
+            self.assertEqual(shown(), ((2,), True))
+
+    def test_monitor_filter_reaches_menus_requests_and_separators(self):
+        self.two_monitors()
+        dock = self.dock
+        pins = ['firefox.desktop', 'separator_1',
+                *(key for key in self.icons if key != 'firefox.desktop')]
+        dock.saved = dict(dock.saved, monitor_windows=True, tabs=False, pins=pins)
+        dock.update_layout()
+        apps = dock.apps
+        near = self.placed_window((100, 100, 400, 300))
+        far = self.placed_window((1500, 100, 400, 300), 2)
+        asking = [False]
+        far.needs_attention, far.get_transient = lambda: asking[0], lambda: None
+        screen = Mock()
+        screen.get_windows.return_value = [near, far]
+        screen.get_active_window.return_value = None
+        screen.get_active_workspace.return_value = 'um'
+
+        def windows():
+            return [item.arg for item in apps.menu_items(apps.launchers()[0])
+                    if item.kind == 'window']
+
+        with patch.object(apps, 'screen', screen), \
+                patch.object(dock, 'signal_attention') as announce:
+            apps.reload()
+            tile = apps.launchers()[0]
+            self.assertEqual([child.group_key for child in apps.get_children()], pins)
+            self.assertEqual((windows(), apps.get_children()[1].xids), ([1], ()))
+            asking[0] = True
+            apps.state_changed(far, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+            self.assertFalse(tile.get_style_context().has_class('urgent'))
+            announce.assert_not_called()  # The dock over there, if any, is the one to say it.
+            far.rect = near.rect
+            apps.window_moved(far)
+            GLib.source_remove(apps.pending)
+            apps.reload()
+            self.assertIs(apps.launchers()[0], tile)
+            self.assertEqual(windows(), [1, 2])
+            self.assertTrue(tile.get_style_context().has_class('urgent'))
+            announce.assert_called_once_with()  # Still asking when it arrives here.
+
+    def test_hide_and_monitor_filter_preferences(self):
+        dock = self.dock
+        dock.settings()
+        panel = dock.panel
+        grid = panel.fields['monitor_windows'].get_parent()
+        rows = {key: grid.child_get_property(field, 'top-attach')
+                for key, field in panel.fields.items() if field.get_parent() is grid}
+        self.assertEqual(sorted(rows, key=rows.get)[:5],
+                         ['fullscreen', 'workspace', 'monitor_windows', 'badges', 'locked'])
+        panel.fields['monitor_windows'].set_active(True)
+        panel.fields['hide'].set_active_id('dodge')
+        with patch('araradock.settings.save') as save:
+            panel.apply()
+        saved = save.call_args[0][1]
+        self.assertEqual((saved['monitor_windows'], saved['hide']), (True, 'dodge'))
+        self.assertIsNotNone(dock.watch)
+        self.assertIsNone(dock.strut.values)
+        dock.saved = dict(dock.saved, hide='none', profiles={})
+        dock.update_layout()
+        self.assertIsNone(dock.watch)
 
     def test_shadow_margin_is_not_part_of_the_bar(self):
         dock = self.dock

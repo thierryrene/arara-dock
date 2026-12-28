@@ -686,7 +686,7 @@ def strut_values(area, monitors, edge, height, scale):
 
 def should_hide(mode, fullscreen, overlap, hovered, busy):
     return not busy and (fullscreen or (not hovered and
-                         (mode == 'auto' or (mode == 'smart' and overlap))))
+                         (mode == 'auto' or (mode in ('smart', 'dodge') and overlap))))
 
 
 # Fixed radii in logical pixels; independent of zoom and the number of widgets.
@@ -723,7 +723,7 @@ THEME_KEYS = ('theme', 'theme_light', 'theme_dark')  # These also accept a user 
 OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(THEMES),
                theme_dark=tuple(THEMES), accent=tuple(ACCENTS), edge=('top', 'bottom'), size=(32, 42, 52),
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
-               hide=('none', 'smart', 'auto'), zoom=(100, 115, 130, 150),
+               hide=('none', 'smart', 'dodge', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
                 netunit='bytes', netscope='physical',
@@ -731,7 +731,7 @@ DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget
                 theme_dark='noite', accent='theme', edge='top', size=42, animations=True, pins=None, hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
-                badges=True, locked=False, previews=True)
+                monitor_windows=False, badges=True, locked=False, previews=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
 def body_alpha(theme, opacity, composited=True, panel=False):

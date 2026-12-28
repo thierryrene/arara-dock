@@ -60,6 +60,15 @@ def centre(shot):
     return data[at+2], data[at+1], data[at]
 
 
+def until(condition, what, limit=6000):
+    """Wait for the window manager to get there instead of guessing how long it takes."""
+    for _ in range(limit // 50):
+        if condition():
+            return
+        yield 50
+    raise AssertionError('esperando: ' + what)
+
+
 class XTest:
     """Real input events on the nested server, which is what the window manager obeys."""
     def __init__(self):
@@ -398,12 +407,60 @@ def check():
             print('Mutter: rolagem alterna janelas, menu abre com o botão direito e fecha com Esc')
             over(dock.apps.get_children()[0], dock)  # Away from the grouped tile.
             fixture.send_signal(signal.SIGUSR2)
-            yield 600
-            assert grouped.get_style_context().has_class('urgent')
+            yield from until(lambda: grouped.get_style_context().has_class('urgent'), 'atenção')
             dock.apps.activate(window('Mar').get_xid())
             yield 600
             assert not grouped.get_style_context().has_class('urgent')
             print('Mutter: pedido de atenção marca o ícone até a janela ganhar o foco')
+            pointer = dock.get_display().get_default_seat().get_pointer()
+            pointer.warp(dock.get_screen(), 80, 300)
+            previous = dock.prefs['hide']
+            dock.prefs['hide'], dock.grace = 'dodge', 0
+            dock.watch_visibility()
+
+            def idle():  # In sight with nothing over it: no timer may be left.
+                return not dock.hidden and dock.visibility_timer is None
+
+            yield from until(idle, 'nada cobre o dock')
+            window('Lago').maximize()
+            dock.apps.activate(window('Lago').get_xid())
+            yield from until(lambda: dock.hidden and focused() == 'Lago', 'maximizada')
+            area = dock.workarea()
+            x, _, width, _ = dock.bounds
+            edge = x + width // 2, area.y if dock.prefs['edge'] == 'top' else area.y + area.height - 1
+            pointer.warp(dock.get_screen(), *edge)
+            yield from until(lambda: not dock.hidden, 'a borda revela o dock')
+            over(grouped, dock)
+            yield 150
+            fake.button(3)
+            yield from until(lambda: dock.apps.menu and dock.apps.menu.get_mapped(), 'menu')
+            pointer.warp(dock.get_screen(), 80, 300)
+            yield 900  # Longer than the grace after the pointer leaves.
+            assert not dock.hidden, 'o menu aberto segura o dock'
+            fake.key(Gdk.KEY_Escape)
+            yield from until(lambda: dock.hidden, 'menu fechado')
+            fixture.send_signal(signal.SIGUSR2)
+            yield from until(lambda: not dock.hidden, 'um pedido de atenção revela o dock')
+            assert grouped.get_style_context().has_class('urgent')
+            yield from until(lambda: dock.hidden, 'o aviso termina')
+            dock.apps.screen.toggle_showing_desktop(True)
+            yield from until(idle, 'área de trabalho à mostra')
+            dock.apps.screen.toggle_showing_desktop(False)
+            yield from until(lambda: dock.hidden, 'janelas de volta')
+            window('Lago').minimize()
+            yield from until(idle, 'minimizada')
+            window('Lago').unminimize(Gtk.get_current_event_time())
+            yield from until(lambda: dock.hidden, 'de volta da minimização')
+            window('Lago').unmaximize()
+            yield from until(idle, 'restaurada')
+            window('Lago').set_fullscreen(True)
+            yield from until(lambda: dock.hidden, 'tela cheia')
+            window('Lago').set_fullscreen(False)
+            yield from until(idle, 'fora da tela cheia')
+            dock.prefs['hide'] = previous
+            dock.watch_visibility()
+            print('Mutter: esquiva de janela maximizada e em tela cheia, com menu, atenção e '
+                  'área de trabalho')
             dock.apps.open_list(grouped, False)
             yield 500
             assert len(dock.apps.overview.cards.get_children()) == 2
