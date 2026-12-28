@@ -1,6 +1,9 @@
 """Small, toolkit-free models for Arara Dock."""
 import json
+import os
 import re
+import threading
+import time
 import unicodedata
 from collections import Counter, deque, namedtuple
 from pathlib import Path
@@ -151,9 +154,181 @@ def read_cores(source):
     return ticks
 
 
+Process = namedtuple('Process', 'name count cpu memory')
+TOP_PROCESSES = 5
+
+
+def read_text(path):
+    """Stripped contents of a /proc or /sys file, or None if it cannot be read."""
+    try:
+        return path.read_text(errors='replace').strip()
+    except OSError:
+        return None
+
+
+def parse_stat(data):
+    """(name, start time, user + system ticks, resident pages) from /proc/[pid]/stat bytes."""
+    # The name may hold spaces and parentheses, so only the outermost pair delimits it.
+    head, closed, tail = data.rpartition(b')')
+    _, opened, name = head.partition(b'(')
+    fields = tail.split()
+    if not closed or not opened or len(fields) < 22:
+        raise ValueError('Linha de processo incompleta')
+    name = name.decode('utf-8', 'replace')
+    name = ''.join(char if char.isprintable() else '?' for char in name)
+    return name, int(fields[19]), int(fields[11]) + int(fields[12]), int(fields[21])
+
+
+def scan_processes(root):
+    """{pid: parse_stat(...)} of every readable process. Command lines are never read."""
+    found = {}
+    try:
+        entries = os.listdir(str(root))
+    except OSError:
+        return found
+    for pid in entries:
+        if pid.isdigit():
+            try:
+                with open('%s/%s/stat' % (root, pid), 'rb') as source:
+                    found[int(pid)] = parse_stat(source.read())
+            except (OSError, ValueError):
+                continue  # It ended meanwhile, or belongs to someone we may not inspect.
+    return found
+
+
+def rank_processes(previous, current, total, page_size, limit=TOP_PROCESSES):
+    """Heaviest process names: by share of the whole machine's CPU, then by memory.
+
+    previous and current are scan_processes() results and total is how many ticks the whole
+    machine advanced between them. Without both, CPU is None and memory alone decides.
+    """
+    groups = {}
+    measured = previous is not None and total is not None and total > 0
+    for pid, (name, start, ticks, pages) in current.items():
+        group = groups.setdefault(name, [0, 0, 0])
+        group[0] += 1
+        group[2] += max(0, pages) * page_size
+        if measured:
+            before = previous.get(pid)
+            # A new or reused pid started during the interval: all of its ticks belong to it.
+            group[1] += max(0, ticks - before[2]) if before and before[1] == start else ticks
+    found = [Process(name, count, min(100, 100 * ticks / total) if measured else None, size)
+             for name, (count, ticks, size) in groups.items()]
+    # Compared as displayed, so an idle machine is ordered by memory and not by noise.
+    found.sort(key=lambda item: (-round(item.cpu or 0, 1), -item.memory, item.name))
+    return found[:limit]
+
+
+def load_average(root):
+    try:
+        values = tuple(map(float, read_text(root / 'loadavg').split()[:3]))
+    except (AttributeError, ValueError):
+        return None
+    return values if len(values) == 3 else None
+
+
+def uptime(root):
+    try:
+        return float(read_text(root / 'uptime').split()[0])
+    except (AttributeError, IndexError, ValueError):
+        return None
+
+
+def celsius(path):
+    try:
+        value = int(read_text(path)) / 1000
+    except (TypeError, ValueError):
+        return None
+    return value if 0 < value < 150 else None
+
+
+def cpu_temperature(system):
+    """Package temperature from coretemp or k10temp, else from a CPU thermal zone."""
+    for chip in sorted(system.glob('class/hwmon/hwmon*')):
+        if read_text(chip / 'name') not in ('coretemp', 'k10temp'):
+            continue
+        readings = {}
+        for source in sorted(chip.glob('temp*_input')):
+            value = celsius(source)
+            if value is not None:
+                label = source.with_name(source.name.replace('_input', '_label'))
+                readings[read_text(label) or source.name] = value
+        for label in ('Package id 0', 'Tctl', 'Tdie'):
+            if label in readings:
+                return readings[label]
+        if readings:
+            return max(readings.values())
+    for zone in sorted(system.glob('class/thermal/thermal_zone*')):
+        kind = (read_text(zone / 'type') or '').lower()
+        if kind == 'x86_pkg_temp' or 'cpu' in kind:
+            value = celsius(zone / 'temp')
+            if value is not None:
+                return value
+    return None
+
+
+def disk_usage(path):
+    """(used, total, available to this user) in bytes."""
+    try:
+        info = os.statvfs(path)
+    except OSError:
+        return None
+    if not info.f_blocks:
+        return None
+    return tuple(blocks * info.f_frsize for blocks in
+                 (info.f_blocks - info.f_bfree, info.f_blocks, info.f_bavail))
+
+
+def network_counters(root, system):
+    """{interface: (received, sent)} bytes, without the loopback.
+
+    Containers, bridges and tunnels repeat traffic, several times over between containers,
+    so when there are physical interfaces only they are counted.
+    """
+    counters = {}
+    for row in (read_text(root / 'net/dev') or '').splitlines():
+        name, colon, values = row.partition(':')
+        fields = values.split()
+        if colon and name.strip() != 'lo' and len(fields) >= 9:
+            try:
+                counters[name.strip()] = int(fields[0]), int(fields[8])
+            except ValueError:
+                continue
+    physical = {name: value for name, value in counters.items()
+                if (system / 'class/net' / name / 'device').exists()}
+    return physical or counters
+
+
+def network_rate(previous, current, seconds):
+    """(download, upload) in bytes per second over the interfaces present in both samples."""
+    if not previous or not current or seconds <= 0:
+        return None
+    shared = previous.keys() & current.keys()
+    if not shared:
+        return None
+    return tuple(sum(max(0, current[name][i] - previous[name][i]) for name in shared) / seconds
+                 for i in (0, 1))
+
+
+def battery(system):
+    """(percent, kernel status) of the machine's own battery, not of a mouse or headset."""
+    for supply in sorted(system.glob('class/power_supply/*')):
+        if read_text(supply / 'type') != 'Battery' or read_text(supply / 'scope') == 'Device':
+            continue
+        try:
+            percent = int(read_text(supply / 'capacity'))
+        except (TypeError, ValueError):
+            continue
+        return max(0, min(100, percent)), read_text(supply / 'status')
+    return None
+
+
 class Monitor:
-    def __init__(self, root=Path('/proc')):
-        self.root = root
+    def __init__(self, root=Path('/proc'), system=Path('/sys'), disk='/', clock=time.monotonic):
+        self.root, self.system, self.disk, self.clock = root, system, disk, clock
+        self.page_size = os.sysconf('SC_PAGE_SIZE')
+        self.battery = self.battery_reader = None
+        self.forget_details()
         self.previous = None
         self.cpu, self.ram = deque(maxlen=60), deque(maxlen=60)
         self.used = self.total = None
@@ -181,19 +356,60 @@ class Monitor:
         self.ram.append(percent)
         if not details:
             self.swap = self.pressure = None
+            self.forget_details()
             return
         self.extra(mem)
+        self.system_details(current)
 
     def open_details(self):
-        # Prime per-core counters without adding a duplicate to the history.
+        # Prime per-core and process counters without adding a duplicate to the history.
+        self.forget_details()
+        current = None
         try:
             with (self.root / 'stat').open() as source:
-                next(source, '')
+                current = cpu_times(next(source, ''))
                 self.ticks = read_cores(source)
             self.cores = dict.fromkeys(self.ticks)
             self.extra((self.root / 'meminfo').read_text())
         except (ValueError, OSError):
             self.ticks, self.cores = {}, {}
+        self.system_details(current)
+
+    def forget_details(self):
+        # Stale counters would average over all the time the panel stayed closed.
+        self.scanned = None
+        self.processes = []
+        self.load = self.uptime = self.temperature = None
+        self.storage = self.network = self.battery_due = None
+
+    def system_details(self, current):
+        now = self.clock()
+        # A tick right after opening would measure too short an interval to mean anything.
+        if self.scanned is None or now - self.scanned[0] >= .5:
+            total = current and current[0]
+            processes, network = scan_processes(self.root), network_counters(self.root, self.system)
+            then, before_total, before, counters = self.scanned or (now, None, None, None)
+            delta = total - before_total if total is not None and before_total is not None else None
+            self.processes = rank_processes(before, processes, delta, self.page_size)
+            self.network = network_rate(counters, network, now - then)
+            self.scanned = now, total, processes, network
+        self.load, self.uptime = load_average(self.root), uptime(self.root)
+        self.temperature = cpu_temperature(self.system)
+        self.storage = disk_usage(self.disk)
+        if self.battery_due is None or now >= self.battery_due:
+            self.battery_due = now + 10
+            self.read_battery()
+
+    def read_battery(self):
+        # A laptop's embedded controller can take over 100 ms to answer: keep that off the UI.
+        if self.battery_reader and self.battery_reader.is_alive():
+            return
+
+        def read():
+            self.battery = battery(self.system)
+
+        self.battery_reader = threading.Thread(target=read, daemon=True)
+        self.battery_reader.start()
 
     def extra(self, mem):
         try:

@@ -10,7 +10,7 @@ if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'me
 
 from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
 from gi.repository import GObject, Wnck  # Versions were pinned by araradock.
-from araradock.core import validate
+from araradock.core import Process, validate
 from araradock.settings import monitor_id
 from araradock.overview import Overview
 from araradock.apps import desktop
@@ -423,6 +423,52 @@ class Components(unittest.TestCase):
         music.anchor.clicked()
         settle()
         self.assertIsNone(music.pop)
+
+    def test_performance_panel_lists_processes_and_system(self):
+        class Fake:
+            cpu, ram, cores = [50], [40], {0: 50, 1: 10}
+            used = total = 2**20
+            swap = pressure = None
+            processes = [Process('navegador', 23, 12.34, 3 * 2**30),
+                         Process('um (nome) comprido demais para caber na coluna', 1, None, 2**20)]
+            load, uptime, temperature = (.5, 1, 1.5), 90061, 54.4
+            storage, network = (100 * 2**30, 400 * 2**30, 280 * 2**30), (2048, 10)
+            battery = (80, 'Charging')
+
+            def sample(self, details=True):
+                pass
+
+            def open_details(self):
+                pass
+
+        fake = self.dock.usage_history = Fake()
+        self.dock.build()
+        metrics = self.dock.metrics
+        metrics.clicked()
+        settle()
+
+        def rows():
+            return [[label.get_text() for label in row] for row in metrics.processes]
+
+        def lines():
+            return [value.get_text() if value.get_visible() else None for _, value in metrics.system]
+
+        self.assertEqual(rows()[:2], [['navegador ×23', '12.3%', '3.0 GiB'],
+                                      [fake.processes[1].name, '—', '1 MiB']])
+        self.assertEqual(rows()[2:], [['', '', '']] * 3)
+        self.assertEqual(lines(), ['0.50 · 1.00 · 1.50  (2 núcleos)', '1 d 1 h 1 min', '54 °C',
+                                   '100 de 400 GiB  ·  280 livres', '↓ 2 KiB/s   ↑ 10 B/s',
+                                   '80% · carregando'])
+        width = metrics.pop.get_allocated_width()
+        fake.processes = [Process('x' * 15, 100, 100, 999 * 2**30)] * 5
+        fake.load = fake.temperature = fake.network = fake.battery = None
+        metrics.refresh()
+        settle()
+        self.assertEqual(metrics.pop.get_allocated_width(), width)
+        self.assertEqual([line is None for line in lines()], [True, False, True, False, True, True])
+        self.assertEqual([title.get_visible() for title, _ in metrics.system],
+                         [value.get_visible() for _, value in metrics.system])
+        metrics.pop.destroy()
 
     def test_tracks_and_values_do_not_resize_the_shelf(self):
         dock = self.dock
