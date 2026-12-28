@@ -10,7 +10,9 @@ from araradock.core import TRAFFIC_DAYS, Traffic, add_traffic, traffic_totals
 from araradock.core import battery, cpu_temperature, disk_usage, load_average, uptime
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
-from araradock.core import PALETTE, body_alpha
+from araradock.core import body_alpha
+from araradock.themes import (ACCENTS, SHIPPED, Library, contrast, highlights, indicator, middle,
+                             mix)
 from araradock.core import search
 from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
@@ -587,37 +589,33 @@ class Profiles(unittest.TestCase):
         self.assertEqual(strut_values(upper, [upper, lower], 'top', 66, 1)[2], 66)
 
 
-def mix(under, over, alpha):
-    return tuple(u*(1-alpha) + o*alpha for u, o in zip(under, over))
-
-
-def contrast(first, second):
-    def luminance(rgb):
-        linear = [n/255/12.92 if n/255 <= .04045 else ((n/255+.055)/1.055)**2.4 for n in rgb]
-        return .2126*linear[0] + .7152*linear[1] + .0722*linear[2]
-    low, high = sorted((luminance(first), luminance(second)))
-    return (high+.05) / (low+.05)
-
-
 class Contrast(unittest.TestCase):
     def test_text_on_the_composited_mid_tone(self):
         css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
         muted = float(re.search(r'\.arara \.muted \{[^}]*opacity: ([.\d]+)', css)[1])
-        for theme, (top, low, _) in PALETTE.items():
-            light = theme == 'neve'  # Worst backdrop: the opposite of the text.
+        for key, theme in SHIPPED.items():
+            light = theme.mode == 'light'  # Worst backdrop: the opposite of the text.
             backdrop = (0, 0, 0) if light else (255, 255, 255)
-            text = (17, 38, 65) if light else (247, 251, 255)
-            # Halfway down the bar, between the stops at 0 (top) and .68 (low).
-            body = mix(backdrop, mix(top, low, .5/.68), body_alpha(theme, 90))
+            body = mix(backdrop, middle(theme), body_alpha(key, 90))
             # The overlays of the music and CPU/RAM tiles, which hold the small text.
             tiles = [((255, 255, 255), .4) if light else ((5, 18, 36), .14)]
-            if theme == 'vidro':
+            if theme.transparency:
                 tiles.append(((11, 32, 59), .24))
             for background in [body] + [mix(body, *tile) for tile in tiles]:
                 for alpha in (1, muted):
-                    with self.subTest(theme=theme, background=background, alpha=alpha):
+                    with self.subTest(theme=key, background=background, alpha=alpha):
                         self.assertGreaterEqual(
-                            contrast(mix(background, text, alpha), background), 4.5)
+                            contrast(mix(background, theme.text, alpha), background), 4.5)
+
+    def test_marks_show_on_every_theme_with_every_accent(self):
+        library = Library()
+        for key in SHIPPED:
+            for choice in ACCENTS:
+                look = library.compose(dict(theme=key, accent=choice))
+                with self.subTest(theme=key, accent=choice):
+                    self.assertGreaterEqual(contrast(indicator(look), middle(look.theme)), 3)
+                    for shade in highlights(look):
+                        self.assertGreaterEqual(contrast(shade, middle(look.panel)), 3)
 
     def test_body_alpha(self):
         self.assertEqual(body_alpha('noite', 65), .65)

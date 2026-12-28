@@ -2,7 +2,8 @@
 import math
 import cairo
 from gi.repository import Gdk, GLib, Gtk
-from .core import DEFAULTS, PALETTE, body_alpha
+from .core import DEFAULTS, body_alpha
+from .themes import find, look_of
 
 
 def rounded(cr, x, y, width, height, radius):
@@ -27,7 +28,8 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     if min(width, height) < 8:
         return
     cr.save()
-    top, low, tint = PALETTE[theme]
+    theme = find(theme)
+    top, low, tint = theme.body, theme.rim, theme.reflection
     white = (255, 255, 255)
     radius = min(corners, 16 if panel else height / 2)
     alpha = body_alpha(theme, opacity, composited, panel)
@@ -48,7 +50,7 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     if not panel and composited:
         for x, y in ((radius, 0), (width-radius, height)):
             shine = cairo.RadialGradient(x, y, 0, x, y, height*1.25)
-            shine.add_color_stop_rgba(0, .84, .95, 1, .21 if theme == 'vidro' else .12)
+            shine.add_color_stop_rgba(0, .84, .95, 1, theme.shine)
             shine.add_color_stop_rgba(1, .84, .95, 1, 0)
             cr.set_source(shine)
             cr.paint()
@@ -84,9 +86,8 @@ def shadow(cr, x, y, width, height, corners):
 
 
 def surface(widget, prefs, panel=False):
-    theme = prefs['theme']
-    if panel and theme == 'neve':
-        theme = 'noite'
+    look = look_of(prefs)
+    theme = look.panel if panel else look.theme
     cache = {}  # one rendered material: zoom frames repaint the bar behind the icons
     def draw(box, cr):
         width, height = box.get_allocated_width(), box.get_allocated_height()
@@ -192,7 +193,7 @@ def count_badge(cr, limit, x, y, size, text):
     cr.restore()
 
 
-def paint_icon(area, cr, btn, light, edge):
+def paint_icon(area, cr, btn, tint, edge):
     w, h = area.get_allocated_width(), area.get_allocated_height()
     size = min(btn.icon_size, w, h-8)
     top = edge == 'top'  # the indicator sits on the screen-edge side
@@ -226,7 +227,7 @@ def paint_icon(area, cr, btn, light, edge):
             rounded(cr, w/2-6, 2 if top else h-5, 12, 3, 1.5)
         else:
             cr.arc(w/2, 3.5 if top else h-3.5, 1.9, 0, math.tau)
-        cr.set_source_rgba(*((.05, .12, .22) if light else (1, 1, 1)), 1 if active else .72)
+        cr.set_source_rgba(*(n / 255 for n in tint), 1 if active else .72)
         cr.fill()
 
 
@@ -323,7 +324,7 @@ def miniature(area, cr, settings):
         rounded(cr, -i*.6, 2-i*.35, width+1.2*i, height+i, corners+i*.35)
         cr.set_source_rgba(.02, .08, .16, .042)
         cr.fill()
-    material(cr, width, height, settings.read('theme'), settings.read('opacity'),
+    material(cr, width, height, settings.look().theme, settings.read('opacity'),
              composited=area.get_screen().is_composited(), corners=corners)
     for i, source in enumerate(icons):
         emblem(cr, source, 12+i*gap, 10, size)

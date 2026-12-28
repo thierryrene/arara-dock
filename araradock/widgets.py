@@ -12,6 +12,7 @@ from .core import TOP_PROCESSES, bit_rate, bit_total
 from .glass import surface, rounded
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
+from .themes import look_of
 
 
 def styled(widget, *classes):
@@ -225,7 +226,7 @@ class Metrics(Gtk.Button):
     def rings(self, area, cr):
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         cr.set_line_width(3.9)
-        light = self.get_toplevel().prefs['theme'] == 'neve'
+        light = look_of(self.get_toplevel().prefs).theme.mode == 'light'
         for i, (_, series, color) in enumerate(self.rows):
             r = 15.8 - 6.6*i
             cr.arc(19, 19, r, 0, math.tau)

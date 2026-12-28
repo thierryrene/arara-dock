@@ -8,6 +8,7 @@ from .widgets import Gtk, Gdk, GLib, styled, Panel
 from .bar import populate
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
+from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
 from .entries import LauncherEntries
 from .settings import Settings, monitor_id
@@ -70,6 +71,7 @@ class Dock(Gtk.ApplicationWindow):
         self.signature = self.screen_signature()
         self.set_app_paintable(True)
         self.connect('draw', self.draw_shadow)
+        self.themes = Appearance(self.path.parent / 'themes', self.appearance_changed)
         self.build()
         self.wnck = self.apps.screen
         self.focus_handler = self.wnck.connect('active-window-changed', self.follow_active)
@@ -128,6 +130,7 @@ class Dock(Gtk.ApplicationWindow):
         self.strut.close()
         if self.entries:
             self.entries.close()
+        self.themes.close()
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
         self.get_screen().disconnect(self.monitor_change)
@@ -302,9 +305,18 @@ class Dock(Gtk.ApplicationWindow):
     def layout(self):
         """Effective preferences and what else the widgets were built for."""
         monitor, device = monitor_id(self.get_display(), self.saved['monitor'])
-        return (resolve(self.saved, device, self.saved['monitor']),
+        prefs = resolve(self.saved, device, self.saved['monitor'])
+        prefs['look'] = self.themes.look(prefs)  # A changed theme then rebuilds like any choice.
+        return (prefs,
                 (device, monitor.get_workarea().width, monitor.get_scale_factor(),
                  self.get_screen().is_composited()))
+
+    def appearance_changed(self):
+        """A theme file or the desktop's light or dark setting changed."""
+        if self.panel:
+            self.panel.themes_changed()
+        if self.get_display().get_n_monitors():
+            self.update_layout()
 
     def update_layout(self):
         """Rebuild only if something visible differs; otherwise just reposition."""
@@ -353,7 +365,7 @@ class Dock(Gtk.ApplicationWindow):
             self.apps.destroy()
             self.get_child().destroy()
         self.prefs, self.built = self.layout()
-        shelf = styled(Shelf(self.workarea().width), 'shelf', self.prefs['theme'])
+        shelf = dress(styled(Shelf(self.workarea().width), 'shelf'), self.prefs['look'])
         if self.prefs['animations']:
             styled(shelf, 'motion')
         surface(shelf, self.prefs)

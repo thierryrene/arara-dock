@@ -11,6 +11,7 @@ from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
 from .glass import paint_icon, texture
+from .themes import indicator, look_of
 from . import launcher
 
 ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
@@ -400,7 +401,8 @@ class Apps(Gtk.Box):
         btn.limit = round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
         btn.image = Gtk.DrawingArea()
         btn.image.set_size_request(max(size+8, btn.limit), max(size+14, btn.limit+8))
-        btn.image.connect('draw', paint_icon, btn, self.prefs['theme'] == 'neve', self.prefs['edge'])
+        btn.image.connect('draw', paint_icon, btn, indicator(look_of(self.prefs)),
+                          self.prefs['edge'])
         btn.add(btn.image)
         btn.xids, btn.gicon, btn.base = (), None, None
         btn.mark = None

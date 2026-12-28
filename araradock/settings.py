@@ -1,8 +1,9 @@
 from .widgets import Gtk, Gdk, Gio, button, column, line, styled
 from .apps import desktop
 from .glass import miniature
-from .core import save, validate, resolve, search, THEMES, PROFILE, CORNERS
+from .core import save, validate, resolve, search, PROFILE, CORNERS, THEME_KEYS
 from .pins import is_separator, new_separator
+from .themes import ACCENTS
 from .integrate import LOGIN, shortcut
 from .registry import WIDGETS
 from .orderlist import OrderList
@@ -87,8 +88,9 @@ class Settings(Gtk.Window):
             grid.attach(label, 0, n, 1, 1)
             grid.attach(widget, 1, n, 1, 1)
             self.fields[key] = widget
-            if key in ('theme', 'opacity', 'edge', 'size', 'corners'):
-                widget.connect('changed', lambda *_: self.preview.queue_draw())
+            if key in THEME_KEYS + ('accent', 'follow_system', 'opacity', 'edge', 'size', 'corners'):
+                signal = 'changed' if options else 'notify::active'
+                widget.connect(signal, lambda *_: self.preview.queue_draw())
 
         display = dock.get_display()
         monitors = {-1: 'Principal'}
@@ -99,7 +101,14 @@ class Settings(Gtk.Window):
             monitors[self.current] = 'Desconectado · usar principal'
         grid = page('look', 'Aparência')
         row('monitor', 'Monitor', monitors)
-        row('theme', 'Tema', THEMES)
+        themes = self.theme_options()
+        row('theme', 'Tema', themes,
+            tip='Temas próprios: arquivos .json em ~/.config/arara-dock/themes')
+        row('follow_system', 'Seguir claro ou escuro do sistema',
+            tip='Usa o tema claro ou o escuro conforme a aparência do sistema, em todos os monitores')
+        row('theme_light', 'Tema no modo claro', themes)
+        row('theme_dark', 'Tema no modo escuro', themes)
+        row('accent', 'Cor de destaque', ACCENTS)
         row('edge', 'Posição', {'top': 'Em cima', 'bottom': 'Embaixo'})
         row('size', 'Tamanho dos ícones', {32: '32 px', 42: '42 px', 52: '52 px'})
         row('corners', 'Cantos da barra', {v: f'{name} · {v} px' for v, name in CORNERS.items()})
@@ -159,6 +168,8 @@ class Settings(Gtk.Window):
         for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
                                ('titles', 'tabs'), ('hover', 'delay'), ('animations', 'zoom')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
+        for target, flags in [('theme', 6), ('theme_light', 2), ('theme_dark', 2)]:  # 6 inverts.
+            self.fields['follow_system'].bind_property('active', self.fields[target], 'sensitive', flags)
         apps = styled(column(10), 'sheet')
         self.catalog = None  # Load desktop entries only on the first search.
         self.search = Gtk.SearchEntry(placeholder_text='Buscar aplicativo para fixar…')
@@ -215,6 +226,36 @@ class Settings(Gtk.Window):
                    any(self.read(k) != v for k, v in self.initial.items()))
         self.reset.set_sensitive(changed)
         self.apply_btn.set_sensitive(changed)
+
+    def theme_options(self):
+        """Every theme there is, plus any the preferences still name but no file provides."""
+        names = self.dock.themes.library.names()
+        stored = [self.dock.saved, *self.dock.saved['profiles'].values(), *self.profiles.values()]
+        for values in stored:
+            for key in THEME_KEYS:
+                theme = values.get(key)
+                if theme and theme not in names:
+                    names[theme] = theme.partition(':')[2] + ' · indisponível'
+        return names
+
+    def themes_changed(self):
+        """A theme file appeared, changed or left while this window is open."""
+        chosen = {key: self.fields[key].get_active_id() for key in THEME_KEYS}
+        names = self.theme_options()
+        for key, value in chosen.items():
+            options = dict(names)
+            options.setdefault(value, value.partition(':')[2] + ' · indisponível')
+            combo = self.fields[key]
+            combo.remove_all()
+            for option, label in options.items():
+                combo.append(option, label)
+            combo.set_active_id(value)
+        self.preview.queue_draw()
+
+    def look(self):
+        """What the controls ask for, for the miniature."""
+        keys = THEME_KEYS + ('follow_system', 'accent')
+        return self.dock.themes.preview({key: self.read(key) for key in keys})
 
     def discard(self, *_):
         self.fields['monitor'].set_active_id(str(self.initial['monitor']))
