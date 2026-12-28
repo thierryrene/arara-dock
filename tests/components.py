@@ -2801,9 +2801,18 @@ class Components(unittest.TestCase):
             settle(300)
             card = view.cards.get_children()[1]
             self.assertEqual(shut(card).get_accessible().get_name(), 'Fechar janela')
-            with patch.object(apps, 'close_window') as close:
+            with patch.object(apps, 'close_window') as close, \
+                    patch.object(apps, 'activate') as activate:
                 shut(card).clicked()
-            close.assert_called_once_with(2)
+                close.assert_called_once_with(2)
+                # Enter goes to the button that has the keyboard, not to the selected window.
+                shut(card).grab_focus()
+                for key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+                    self.assertFalse(view.key(view, SimpleNamespace(keyval=key)))
+                activate.assert_not_called()
+                view.activate_focus()  # What GTK then does with the key.
+                settle(400)  # The button shows itself pressed for a moment first.
+                self.assertEqual(close.call_count, 2)
             self.assertFalse(view.passive)  # It stays open although it is about to shrink.
             del windows[1]  # What the window-closed signal leads to.
             view.render(view.groups)

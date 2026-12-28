@@ -378,6 +378,8 @@ class Overview(Panel):
                 self.scroll_to_selected()
             return True
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if isinstance(self.get_focus(), Gtk.Button):  # The close button of a card.
+                return super().key(widget, event)
             self.run_selected()
             return True
         return super().key(widget, event)
