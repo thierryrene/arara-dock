@@ -159,7 +159,7 @@ Falta medir na sessão real: janelas em alta resolução, janelas aceleradas por
 
 ### Como funciona
 
-- **Rede (`core.py`, `Traffic`; `widgets.py`, `Network`).** Uma leitura de `/proc/net/dev` por segundo, com o painel aberto ou fechado. A velocidade é a diferença entre duas leituras. Havendo interfaces físicas, só elas contam, porque contêineres, pontes e túneis repetem o mesmo tráfego; o `/sys` só é consultado para uma interface nova.
+- **Rede (`core.py`, `Traffic`; `widgets.py`, `Network`).** Uma leitura de `/proc/net/dev` por segundo, com o painel aberto ou fechado. A velocidade é a diferença entre duas leituras. Havendo interfaces físicas, só elas contam, porque contêineres, pontes e túneis repetem o mesmo tráfego; o `/sys` só é consultado para uma interface nova. O bloco do dock mostra também os totais de hoje, da semana e do mês, somando download e upload. Eles vêm dos dias já em memória, sem reler o arquivo, e começam em MiB para o texto não mudar a cada pacote. O bloco manteve a largura e a altura que tinha só com as taxas.
 - **Histórico.** Os contadores do kernel recomeçam a cada inicialização da máquina, então o dock soma as diferenças por dia em `~/.local/share/arara-dock/traffic.json`. O arquivo guarda também o identificador da inicialização e os últimos contadores: se o dock reabre na mesma inicialização, o que passou com ele fechado entra no dia atual. Depois de reiniciar, o que passa antes de o dock abrir não é contado. A gravação ocorre no máximo uma vez por minuto, só se algo mudou, ao desligar o widget e ao encerrar o dock. Ficam os 400 dias mais recentes com registro.
 - **Letra (`lyrics.py`; `widgets.py`, `Music`).** Só com a opção ligada e o painel do player aberto. Um pedido HTTPS por faixa a `lrclib.net`, em outra thread, com limite de 8 s e 1 MiB, sem seguir redirecionamentos. As últimas 32 respostas ficam em memória, inclusive "não encontrada"; falhas não ficam, e a faixa é pedida de novo quando o painel reabre. Se o servidor pedir uma pausa (código 429), o dock espera o tempo indicado. A linha atual muda no mesmo relógio de um segundo da barra de progresso.
 - **Espaçamento (`dock.py`, `widgets.py`).** Com a ocultação em "Nunca", a reserva é a altura da barra mais 10 px até a borda da tela e mais 6 px de folga para as janelas. As reservas citadas em medições anteriores não têm essa folga. Os painéis abrem a 10 px da barra.
@@ -170,10 +170,11 @@ O widget de rede é o único destes acréscimos que trabalha com os painéis fec
 
 | Situação | CPU (%) | Trocas voluntárias/s | Memória |
 |---|---:|---:|---:|
-| X aninhado, padrão, repouso, com o widget de rede | 0,33 | 6 | — |
+| X aninhado, padrão, repouso, com o widget de rede | cerca de 0,3 a 0,4 | 6 | — |
 | X aninhado, padrão, repouso, sem o widget de rede | 0,2 | 5 | — |
 | Sessão real, painéis fechados, 20 s, antes do widget de rede | 0,25 | — | 43 MiB |
+| Sessão real, todos os widgets ligados, painéis fechados, 30 s | 0,33 | — | 42 MiB (PSS) |
 
-A diferença entre as duas primeiras linhas está dentro da variação entre rodadas; não dá para atribuí-la ao widget. A leitura da sessão real não foi repetida depois dele e não é comparável às do servidor aninhado.
+A diferença entre as duas primeiras linhas está dentro da variação entre rodadas; não dá para atribuí-la ao widget. As leituras da sessão real são amostras únicas e curtas, em momentos diferentes: não medem o custo do widget e não são comparáveis às do servidor aninhado.
 
-Falta verificar na sessão real: letra com um player de verdade, um mês de histórico de tráfego e o custo com tudo ligado.
+Falta verificar na sessão real: letra com um player de verdade, um mês de histórico de tráfego e o custo com painéis abertos ou por horas de uso.

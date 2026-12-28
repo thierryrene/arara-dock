@@ -26,12 +26,13 @@ Run it from a terminal to see diagnostics. Settings live in
     /usr/bin/python3 -m unittest -v
     node tests/browser-unit.js
 
-These are what CI runs, plus a byte-compile of every module. The unit suite had 75 tests on
-28 December 2026.
+These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs on every pull request and every push to `main`, plus a byte-compile
+of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
+code also has to keep working on Python 3.8. The unit suite had 76 tests on 28 December 2026.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 43 tests
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 44 tests, about 40 s
     ./tests/check-ui.sh                         # end-to-end smoke test
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
@@ -54,13 +55,20 @@ Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-sessi
 graphical suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit and `ARARA_PREVIEW=<existing folder>` saves renders. The
+`ARARA_TIMEOUT` changes the time limit in seconds (90 for the
+component suite, 180 for the benchmark, 45 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. The
 performance panel is drawn with made up process names, but the network panel shows the real
 interface names of your machine: check it before publishing it.
 
 ### Package
 
     /usr/bin/python3 tools/package.py
+
+## Documentation
+
+`README.md` is in Brazilian Portuguese and is the default page; `README.en.md` is the English
+version. They mirror each other section by section, so change both in the same pull request. If you
+write only one of the languages, say so and ask for help with the other.
 
 ## Code style
 
@@ -81,6 +89,12 @@ Follow what is already there:
   what they read, how long it is kept or where it goes without updating [SECURITY.md](SECURITY.md).
 - Think about the cost when idle. Work that only a panel needs runs only while it is open.
 - Never read process command lines.
+
+## Finding something to work on
+
+Pending work is on the [issues page](https://github.com/thierryrene/arara-dock/issues), in the milestones
+[First public release](https://github.com/thierryrene/arara-dock/milestone/5) and
+[Wayland](https://github.com/thierryrene/arara-dock/milestone/6).
 
 ## Reporting bugs
 
