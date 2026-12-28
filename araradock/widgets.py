@@ -8,6 +8,7 @@ import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from .core import TOP_PROCESSES
 from .glass import surface, rounded
 from .media import Players, choose
 
@@ -130,6 +131,53 @@ def graph(area, cr, series, color):
     cr.stroke()
 
 
+def amount(size):
+    return f'{size / 2**20:.0f} MiB' if size < 1023.5 * 2**20 else f'{size / 2**30:.1f} GiB'
+
+
+def speed(rate):
+    if rate < 1023.5:
+        return f'{rate:.0f} B/s'
+    return f'{rate / 2**10:.0f} KiB/s' if rate < 1023.5 * 2**10 else f'{rate / 2**20:.1f} MiB/s'
+
+
+def span(seconds):
+    hours, minutes = divmod(int(seconds) // 60, 60)
+    days, hours = divmod(hours, 24)
+    if days:
+        return f'{days} d {hours} h {minutes} min'
+    return f'{hours} h {minutes} min' if hours else f'{minutes} min'
+
+
+BATTERY = {'Charging': 'carregando', 'Discharging': 'descarregando', 'Full': 'completa',
+           'Not charging': 'sem carregar'}
+
+
+def fixed(chars, xalign=0, kind='figures'):
+    """A label that keeps its width, so changing numbers do not resize the panel."""
+    label = styled(Gtk.Label(width_chars=chars, max_width_chars=chars, xalign=xalign), kind)
+    label.set_ellipsize(Pango.EllipsizeMode.END)
+    return label
+
+
+def system_lines(m):
+    """Text of each optional system line; None hides the line."""
+    load = m.load and ' · '.join(f'{value:.2f}' for value in m.load)
+    if load and m.cores:
+        load += f'  ({len(m.cores)} núcleos)'
+    disk = m.storage and (f'{m.storage[0] / 2**30:.0f} de {m.storage[1] / 2**30:.0f} GiB  ·  '
+                          f'{m.storage[2] / 2**30:.0f} livres')
+    battery = m.battery and f'{m.battery[0]}%'
+    if battery and m.battery[1] in BATTERY:
+        battery += ' · ' + BATTERY[m.battery[1]]
+    return [load,
+            None if m.uptime is None else span(m.uptime),
+            None if m.temperature is None else f'{m.temperature:.0f} °C',
+            disk,
+            m.network and f'↓ {speed(m.network[0])}   ↑ {speed(m.network[1])}',
+            battery]
+
+
 class Metrics(Gtk.Button):
     def __init__(self, monitor, alerts=()):
         """monitor and alerts outlive this widget, so a rebuild keeps history and arming."""
@@ -219,9 +267,61 @@ class Metrics(Gtk.Button):
         scroll.set_min_content_height(min(152, max(1,(len(self.monitor.cores) + 3)//4) * 39))
         scroll.add(self.grid)
         box.add(scroll)
+        columns = Gtk.Box(spacing=24)  # Side by side, to stay short on a 1080 px screen.
+        columns.add(box)
+        columns.add(self.build_system())
         self.refresh()
-        self.pop = popup(self, box)
+        self.pop = popup(self, columns)
         self.pop.connect('destroy', self.closed)
+
+    def build_system(self):
+        side = column(8)
+        side.add(line('Processos mais pesados'))
+        side.add(line('CPU: % da máquina toda, como no anel', 'minor'))
+        table = Gtk.Grid(row_spacing=5, column_spacing=10)
+        for x, (title, chars, align) in enumerate((('Processo', 20, 0), ('CPU', 6, 1),
+                                                   ('Memória', 8, 1))):
+            head = fixed(chars, align, 'minor')
+            head.set_text(title)
+            table.attach(head, x, 0, 1, 1)
+        head.set_tooltip_text('Memória residente somada por nome; partes compartilhadas '
+                              'entre processos contam mais de uma vez')
+        self.processes = []
+        for y in range(1, TOP_PROCESSES + 1):
+            row = fixed(20), fixed(6, 1), fixed(8, 1)
+            for x, label in enumerate(row):
+                table.attach(label, x, y, 1, 1)
+            self.processes.append(row)
+        side.add(table)
+        title = line('Sistema')
+        title.set_margin_top(6)
+        side.add(title)
+        info = Gtk.Grid(row_spacing=5, column_spacing=10)
+        self.system = []
+        titles = ('Carga 1/5/15 min', 'Ligado há', 'Temperatura da CPU', 'Disco (/)', 'Rede', 'Bateria')
+        for y, title in enumerate(titles):
+            row = fixed(17, kind='minor'), fixed(29)
+            row[0].set_text(title)
+            for x, label in enumerate(row):
+                label.set_no_show_all(True)  # Shown only when the machine provides it.
+                info.attach(label, x, y, 1, 1)
+            self.system.append(row)
+        side.add(info)
+        return side
+
+    def refresh_system(self):
+        rows = self.monitor.processes
+        for i, (name, cpu, size) in enumerate(self.processes):
+            item = rows[i] if i < len(rows) else None
+            title = '' if item is None else item.name + (f' ×{item.count}' if item.count > 1 else '')
+            name.set_text(title)
+            name.set_tooltip_text(title or None)
+            cpu.set_text('' if item is None else '—' if item.cpu is None else f'{item.cpu:.1f}%')
+            size.set_text('' if item is None else amount(item.memory))
+        for (title, value), text in zip(self.system, system_lines(self.monitor)):
+            value.set_text(text or '')
+            title.set_visible(bool(text))
+            value.set_visible(bool(text))
 
     def closed(self, *_):
         self.pop, self.detail = None, []
@@ -238,6 +338,7 @@ class Metrics(Gtk.Button):
             label.set_text('—' if series[-1] is None else f'{series[-1]:.0f}%')
             curve.queue_draw()
         if self.detail:
+            self.refresh_system()
             m = self.monitor
             self.usage.set_text('RAM indisponível' if not m.total else
                                 f'{m.used / 2**20:.1f} de {m.total / 2**20:.1f} GiB em uso')

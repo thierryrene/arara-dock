@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from araradock.core import cpu_times, utilization, memory, Monitor, load, save, validate
+from araradock.core import battery, cpu_temperature, disk_usage, load_average, uptime
+from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
 from araradock.core import PALETTE, body_alpha
 from araradock.core import search
@@ -144,6 +146,133 @@ class Linux(unittest.TestCase):
                 monitor.sample()
             self.assertEqual(list(monitor.cpu), [25] * 60)
             self.assertEqual(list(monitor.ram), [70] * 60)
+
+
+def put(root, path, content):
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content)
+
+
+def stat_line(pid, name, ticks=0, pages=0, start=1):
+    fields = ['S'] + ['0'] * 21
+    fields[11], fields[12] = str(ticks - ticks // 2), str(ticks // 2)
+    fields[19], fields[21] = str(start), str(pages)
+    return f'{pid} ({name}) ' + ' '.join(fields)
+
+
+class Metrics(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.proc, self.sys = self.root / 'proc', self.root / 'sys'
+        self.proc.mkdir()
+
+    def process(self, pid, name, ticks=0, pages=0, start=1):
+        put(self.proc, f'{pid}/stat', stat_line(pid, name, ticks, pages, start))
+
+    def test_stat_line_with_spaces_and_parentheses(self):
+        line = stat_line(7, 'a (b) c)', ticks=9, pages=3, start=5).encode()
+        self.assertEqual(parse_stat(line), ('a (b) c)', 5, 9, 3))
+        odd = parse_stat(b'7 (' + bytes([255, 10]) + b') ' + line.rpartition(b')')[2])
+        self.assertEqual(odd[0], '\N{REPLACEMENT CHARACTER}?')
+        with self.assertRaises(ValueError):
+            parse_stat(b'7 (cut) S 1 2')
+
+    def test_scan_skips_vanished_and_unreadable(self):
+        self.process(1, 'kept')
+        (self.proc / '2').mkdir()  # Ended between the listing and the read.
+        (self.proc / '3/stat').mkdir(parents=True)  # Cannot be read as a file.
+        put(self.proc, '4/stat', 'garbage')
+        put(self.proc, 'self/stat', stat_line(5, 'not a pid'))
+        self.assertEqual(list(scan_processes(self.proc)), [1])
+        self.assertEqual(scan_processes(self.root / 'missing'), {})
+
+    def test_grouping_and_ranking(self):
+        before = {1: ('web', 1, 10, 5), 2: ('web', 1, 10, 5), 3: ('gone', 1, 0, 900),
+                  4: ('reused', 1, 500, 1), 6: ('big', 1, 0, 100), 7: ('small', 1, 0, 2)}
+        after = {1: ('web', 1, 30, 5), 2: ('web', 1, 20, 5), 4: ('reused', 9, 40, 1),
+                 5: ('new', 8, 10, 1), 6: ('big', 1, 0, 100), 7: ('small', 1, 0, 2)}
+        found = rank_processes(before, after, 100, 1000)
+        self.assertEqual([tuple(item) for item in found], [
+            ('reused', 1, 40, 1000), ('web', 2, 30, 10000), ('new', 1, 10, 1000),
+            ('big', 1, 0, 100000), ('small', 1, 0, 2000)])
+        first = rank_processes(None, after, None, 1000, limit=2)
+        self.assertEqual([(item.name, item.cpu) for item in first], [('big', None), ('web', None)])
+
+    def test_sensors(self):
+        put(self.proc, 'loadavg', '0.50 1.25 2.00 1/300 42')
+        put(self.proc, 'uptime', '3725.5 100.0')
+        put(self.sys, 'class/thermal/thermal_zone0/type', 'iwlwifi_1')
+        put(self.sys, 'class/thermal/thermal_zone0/temp', '30000')
+        put(self.sys, 'class/thermal/thermal_zone1/type', 'x86_pkg_temp')
+        put(self.sys, 'class/thermal/thermal_zone1/temp', '48000')
+        self.assertEqual(cpu_temperature(self.sys), 48)
+        put(self.sys, 'class/hwmon/hwmon2/name', 'coretemp')
+        for number, label, value in ((1, 'Package id 0', 55), (2, 'Core 0', 61)):
+            put(self.sys, f'class/hwmon/hwmon2/temp{number}_label', label)
+            put(self.sys, f'class/hwmon/hwmon2/temp{number}_input', str(value * 1000))
+        self.assertEqual(cpu_temperature(self.sys), 55)
+        for name, kind, scope, level in (('AC', 'Mains', None, '1'),
+                                         ('A_mouse', 'Battery', 'Device', '10'),
+                                         ('BAT0', 'Battery', None, '87')):
+            put(self.sys, f'class/power_supply/{name}/type', kind)
+            put(self.sys, f'class/power_supply/{name}/capacity', level)
+            if scope:
+                put(self.sys, f'class/power_supply/{name}/scope', scope)
+        put(self.sys, 'class/power_supply/BAT0/status', 'Discharging')
+        self.assertEqual(battery(self.sys), (87, 'Discharging'))
+        self.assertEqual(load_average(self.proc), (.5, 1.25, 2))
+        self.assertEqual(uptime(self.proc), 3725.5)
+        used, total, free = disk_usage(str(self.root))
+        self.assertTrue(0 <= used <= total and 0 <= free <= total)
+
+    def test_missing_sensors(self):
+        for read in (load_average, uptime):
+            self.assertIsNone(read(self.proc))
+        self.assertIsNone(cpu_temperature(self.sys))
+        self.assertIsNone(battery(self.sys))
+        self.assertIsNone(disk_usage(str(self.root / 'missing')))
+        self.assertEqual(network_counters(self.proc, self.sys), {})
+        self.assertIsNone(network_rate({}, {}, 1))
+
+    def test_network_without_loopback(self):
+        row = ' {}: {} 0 0 0 0 0 0 0 {} 0 0 0 0 0 0 0'
+        rows = ['Inter-| Receive', ' face |bytes', row.format('lo', 9, 9), row.format('eth0', 1000, 200)]
+        put(self.proc, 'net/dev', chr(10).join(rows))
+        before = network_counters(self.proc, self.sys)
+        self.assertEqual(before, {'eth0': (1000, 200)})  # No physical device known: all of them.
+        put(self.proc, 'net/dev', chr(10).join(rows + [row.format('veth1', 5, 5)]))
+        put(self.sys, 'class/net/eth0/device/vendor', '')
+        self.assertEqual(network_counters(self.proc, self.sys), before)
+        after = {'eth0': (3000, 100), 'wlan0': (10**9, 10**9)}  # A reset and a new interface.
+        self.assertEqual(network_rate(before, after, 2), (1000, 0))
+
+    def test_sampled_only_while_open(self):
+        now = [100.0]
+        put(self.proc, 'stat', chr(10).join(['cpu 0 0 0 0', 'cpu0 0 0 0 0']))
+        put(self.proc, 'meminfo', chr(10).join(['MemAvailable: 30 kB', 'MemTotal: 100 kB']))
+        put(self.sys, 'class/power_supply/BAT0/type', 'Battery')
+        put(self.sys, 'class/power_supply/BAT0/capacity', '50')
+        self.process(1, 'busy', ticks=0, pages=1)
+        monitor = Monitor(self.proc, self.sys, str(self.root), clock=lambda: now[0])
+        monitor.sample(details=False)
+        self.assertEqual((monitor.processes, monitor.storage, monitor.battery_reader), ([], None, None))
+        monitor.open_details()
+        monitor.battery_reader.join(5)
+        self.assertEqual(monitor.battery, (50, None))
+        self.assertEqual([(item.name, item.cpu) for item in monitor.processes], [('busy', None)])
+        self.process(1, 'busy', ticks=25, pages=1)
+        put(self.proc, 'stat', chr(10).join(['cpu 50 0 0 50', 'cpu0 50 0 0 50']))
+        now[0] += .1
+        monitor.sample()  # Too soon to measure.
+        self.assertIsNone(monitor.processes[0].cpu)
+        now[0] += 1
+        monitor.sample()
+        self.assertEqual(monitor.processes[0].cpu, 25)
+        monitor.sample(details=False)
+        self.assertEqual((monitor.processes, monitor.scanned, monitor.storage), ([], None, None))
 
 
 class Playback(unittest.TestCase):
