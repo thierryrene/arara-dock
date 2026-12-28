@@ -115,8 +115,7 @@ class Apps(Gtk.Box):
         for win in self.screen.get_windows():
             self.watch(win)
             # Already asking when the dock started: marked, but nothing new to announce.
-            self.attention.update(win.get_xid(), win.needs_attention() and not win.is_active(),
-                                  signal=False)
+            self.note_request(win, signal=False)
         self.reload()
 
     def stop_zoom(self):
@@ -183,7 +182,7 @@ class Apps(Gtk.Box):
     def window_opened(self, screen, win):
         self.watch(win)
         if win.get_pid() != os.getpid():
-            self.attention.update(win.get_xid(), win.needs_attention() and not win.is_active())
+            self.note_request(win)
         self.schedule(screen, win)
 
     def window_closed(self, screen, win):
@@ -204,11 +203,21 @@ class Apps(Gtk.Box):
         if changed & Wnck.WindowState.SKIP_TASKLIST:
             self.schedule(self.screen, win)
         if changed & ATTENTION:
-            # Wnck counts a dialog's request as its parent's, which gets no signal of its own.
-            for asking in filter(None, (win, win.get_transient())):
-                self.attention.update(asking.get_xid(),
-                                      asking.needs_attention() and not asking.is_active())
+            self.note_request(win)
             self.mark_urgency()
+
+    def listed(self, win):
+        """The window in the task list that a dialog belongs to; any other stands for itself."""
+        passed, parent = set(), win.get_transient()
+        while parent and win.is_skip_tasklist() and win.get_xid() not in passed:
+            passed.add(win.get_xid())
+            win, parent = parent, parent.get_transient()
+        return win
+
+    def note_request(self, win, signal=True):
+        owner = self.listed(win)  # Wnck reports a dialog's request on the dialog alone.
+        asking = win.needs_attention() and not (win.is_active() or owner.is_active())
+        self.attention.update(win.get_xid(), asking, signal, owner.get_xid())
 
     def mark_urgency(self):
         fresh, published = False, set()
@@ -245,7 +254,7 @@ class Apps(Gtk.Box):
         active = self.screen.get_active_window()
         xid = active.get_xid() if active else None
         launcher.touch(self.history, xid)
-        self.attention.update(xid, False)
+        self.attention.seen(xid)
         self.mark_urgency()
         for button in self.launchers():
             focused = xid in button.xids

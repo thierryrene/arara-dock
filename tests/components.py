@@ -301,6 +301,53 @@ class Components(unittest.TestCase):
             reveal.assert_called_once_with()
         dock.hidden = False
 
+    def test_a_dialog_that_asks_marks_its_application(self):
+        dock, apps = self.dock, self.dock.apps
+        button = apps.get_children()[0]
+        button.xids = (7,)
+        main, dialog, nested = (self.urgent_window(xid) for xid in (7, 8, 9))
+        # As Wnck does: dialogs stay out of the task list and ask only for themselves.
+        dialog.get_transient, dialog.is_skip_tasklist = lambda: main, lambda: True
+        nested.get_transient, nested.is_skip_tasklist = lambda: dialog, lambda: True
+        main.is_skip_tasklist = lambda: False
+
+        def marked():
+            return button.get_style_context().has_class('urgent')
+
+        def change(window, asking):
+            window.asking = asking
+            apps.state_changed(window, Wnck.WindowState.DEMANDS_ATTENTION, 0)
+            return marked()
+
+        with patch.object(dock, 'signal_attention') as announce:
+            for window in (dialog, nested):
+                self.assertTrue(change(window, True))
+                announce.assert_called_once_with()
+                self.assertFalse(change(window, False))
+                announce.reset_mock()
+            main.active = True  # The dialog is in sight, over the window in use.
+            self.assertFalse(change(dialog, True))
+            main.active = False
+            change(dialog, False)
+
+            # It may also be asking from the moment it opens, and close without an answer.
+            for window in (main, dialog):
+                window.get_pid, window.connect = lambda: 0, lambda *_: 1
+                window.disconnect = lambda handler: None
+            dialog.asking = True
+            with patch.object(apps, 'schedule'):
+                apps.window_opened(apps.screen, dialog)
+                apps.mark_urgency()
+                self.assertTrue(marked())
+                apps.window_closed(apps.screen, dialog)
+                apps.mark_urgency()
+            self.assertFalse(marked())
+            self.assertTrue(change(dialog, True))
+            with patch.object(apps, 'screen') as screen:
+                screen.get_active_window.return_value = main
+                apps.focus_changed()
+            self.assertFalse(marked())
+
     def test_urgency_has_two_sources(self):
         dock, apps = self.dock, self.dock.apps
         button = apps.get_children()[0]

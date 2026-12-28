@@ -31,5 +31,18 @@ if os.environ.get('ARARA_ISOLATED') == 'yes':
         GLib.timeout_add(150, windows['Mar'].set_urgency_hint, True)
         return True
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, ask_attention)
+    asking = []
+
+    def dialog():  # Opens a dialog of Lago that asks; the next signal closes it.
+        if asking:
+            asking.pop().destroy()
+            return True
+        window = Gtk.Dialog(title='Salvar?', transient_for=windows['Lago'])
+        window.set_focus_on_map(False)
+        window.show_all()
+        window.set_urgency_hint(True)
+        asking.append(window)
+        return True
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGWINCH, dialog)
     GLib.timeout_add_seconds(90, Gtk.main_quit)  # Only if the suite dies without closing us.
     Gtk.main()

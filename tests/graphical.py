@@ -411,7 +411,21 @@ def check():
             dock.apps.activate(window('Mar').get_xid())
             yield 600
             assert not grouped.get_style_context().has_class('urgent')
-            print('Mutter: pedido de atenção marca o ícone até a janela ganhar o foco')
+            pointer = dock.get_display().get_default_seat().get_pointer()
+            pointer.warp(dock.get_screen(), 80, 300)
+            fixture.send_signal(signal.SIGWINCH)
+            yield from until(lambda: any(w.get_name() == 'Salvar?' and w.needs_attention()
+                                         for w in dock.apps.screen.get_windows()),
+                             'diálogo pede atenção')
+            yield 200
+            assert window('Salvar?').is_skip_tasklist() and not window('Lago').needs_attention()
+            # Mar, of the same application, has the focus: the request is Lago's all the same.
+            assert grouped.get_style_context().has_class('urgent'), dock.apps.attention.owners
+            fixture.send_signal(signal.SIGWINCH)
+            yield from until(lambda: not grouped.get_style_context().has_class('urgent'),
+                             'diálogo fechado sem resposta')
+            print('Mutter: pedido de atenção marca o ícone até a janela ganhar o foco, também '
+                  'quando vem de um diálogo')
             pointer = dock.get_display().get_default_seat().get_pointer()
             pointer.warp(dock.get_screen(), 80, 300)
             previous = dock.prefs['hide']

@@ -116,6 +116,22 @@ class Urgency(unittest.TestCase):
         attention.update(4, True, signal=False)
         self.assertEqual(attention.check((4,)), (True, False))
 
+    def test_a_dialog_asks_through_its_listed_window(self):
+        attention = Attention()
+        attention.update(9, True, owner=1)
+        self.assertEqual(attention.check((2,)), (False, False))
+        self.assertEqual(attention.check((1, 2)), (True, True))
+        self.assertEqual(attention.check((1,)), (True, False))
+        attention.update(1, True)
+        attention.update(8, True, owner=2)
+        attention.seen(1)  # Answers for the window and its dialog, not for the others.
+        self.assertEqual((attention.check((1,)), attention.check((2,))),
+                         ((False, False), (True, True)))
+        attention.update(9, True, owner=1)
+        attention.seen(9)
+        attention.update(8, False)  # Closed.
+        self.assertEqual((attention.asking, attention.owners), ({}, {}))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -101,19 +101,31 @@ def menu_model(actions, windows, pin=None, can_open=False):
 
 
 class Attention:
-    """Windows asking for attention, and which of those requests were not signalled yet."""
+    """Windows asking for attention, and which of those requests were not signalled yet.
+
+    A dialog is not in the task list: owner is the listed window that answers for it.
+    """
     def __init__(self):
         self.asking = {}  # xid -> still to be signalled
+        self.owners = {}  # xid -> the window whose launcher shows the request
 
-    def update(self, xid, asking, signal=True):
+    def update(self, xid, asking, signal=True, owner=None):
         if not asking:
             self.asking.pop(xid, None)
-        elif xid not in self.asking:
-            self.asking[xid] = signal
+            self.owners.pop(xid, None)
+        else:
+            self.asking.setdefault(xid, signal)
+            self.owners[xid] = xid if owner is None else owner
+
+    def seen(self, xid):
+        """The user went to this window: its request and those of its dialogs are answered."""
+        for asking, owner in list(self.owners.items()):
+            if xid in (asking, owner):
+                self.update(asking, False)
 
     def check(self, xids):
         """(any of these windows is asking, one of them started since the last check)."""
-        found = [xid for xid in xids if xid in self.asking]
+        found = [xid for xid, owner in self.owners.items() if xid in xids or owner in xids]
         fresh = any(self.asking[xid] for xid in found)
         for xid in found:
             self.asking[xid] = False
