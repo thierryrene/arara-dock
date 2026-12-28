@@ -4,7 +4,10 @@ import os
 from .widgets import Gtk, Gdk, Gio, GLib, Panel, button, column, line, styled
 from .clipboard import fit
 from .core import MAX_FOLDERS, is_folder
-from .folders import folder_name, list_folder, readable
+from .folders import dropped_folders, folder_name, list_folder, readable
+from .pins import following, insert, move
+
+FOLDER_TARGET = 'application/x-arara-folder'
 
 
 def open_path(path):
@@ -137,10 +140,79 @@ class FolderTile(Gtk.Button):
 
 
 class Stacks(Gtk.Box):
-    def __init__(self, paths, size, error):
+    """The pinned folders, hidden without any.
+
+    Changes are reconciled in place: a rebuild would destroy the tile being dragged.
+    """
+    def __init__(self, prefs, error, save):
         super().__init__(spacing=3, valign=Gtk.Align.CENTER)
-        for path in paths:
-            self.add(FolderTile(path, size, error))
+        self.set_no_show_all(True)  # An empty one must not leave a gap on the bar.
+        self.size, self.locked = prefs['size'], prefs['locked']
+        self.error, self.save = error, save
+        self.dragging = False
+        self.render(prefs['folders'])
+
+    def render(self, paths):
+        self.paths = list(paths)
+        tiles = {tile.path: tile for tile in self.get_children()}
+        for index, path in enumerate(self.paths):
+            tile = tiles.pop(path, None) or self.tile(path)
+            self.reorder_child(tile, index)
+        for tile in tiles.values():
+            tile.destroy()
+        self.set_visible(bool(self.paths))
+
+    def tile(self, path):
+        tile = FolderTile(path, self.size, self.error)
+        if not self.locked:
+            self.accept_drags(tile)
+        self.add(tile)
+        tile.show_all()
+        return tile
+
+    def accept_drags(self, tile):
+        own = Gtk.TargetEntry.new(FOLDER_TARGET, Gtk.TargetFlags.SAME_APP, 0)
+        tile.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [own], Gdk.DragAction.COPY)
+        tile.connect('drag-begin', self.start_drag)
+        tile.connect('drag-end', self.end_drag)
+        tile.connect('drag-data-get', lambda widget, context, data, *_: data.set(
+            data.get_target(), 8, widget.path.encode()))
+        # Never a move: after one, a file manager would delete the folder that was only pinned.
+        tile.drag_dest_set(Gtk.DestDefaults.ALL, [own, Gtk.TargetEntry.new('text/uri-list', 0, 1)],
+                           Gdk.DragAction.COPY | Gdk.DragAction.LINK)
+        tile.connect('drag-data-received', self.received)
+
+    def start_drag(self, tile, context):
+        self.dragging = True
+        if tile.pop:
+            tile.pop.destroy()
+
+    def end_drag(self, *_):
+        self.dragging = False
+
+    def received(self, tile, context, x, y, data, info, timestamp):
+        if info == 0:
+            self.change(move(self.paths, data.get_data().decode('utf8', 'replace'), tile.path))
+        else:
+            after = x > tile.get_allocated_width() / 2
+            self.pin(dropped_folders(data.get_uris()),
+                     following(self.paths, tile.path) if after else tile.path)
+
+    def pin(self, paths, before=None):
+        """Add folders in front of the one named, or at the end; False if nothing changed."""
+        paths = [path for path in paths if path not in self.paths]
+        if self.locked or not paths:
+            return False
+        if len(self.paths) + len(paths) > MAX_FOLDERS:
+            self.error('Cabem até %d pastas no dock.' % MAX_FOLDERS)
+            return False
+        return self.change(insert(self.paths, paths, before))
+
+    def change(self, paths):
+        if paths == self.paths or not self.save(paths):
+            return False
+        self.render(paths)
+        return True
 
 
 class FolderList(Gtk.Box):

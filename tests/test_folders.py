@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from araradock.core import MAX_FOLDERS, load, recover, save, validate
-from araradock.folders import folder_name, list_folder, readable
+from araradock.folders import dropped_folders, folder_name, list_folder, readable
 
 
 class Listing(unittest.TestCase):
@@ -82,6 +82,24 @@ class Listing(unittest.TestCase):
         self.assertTrue(os.path.exists(item.path))
         self.assertEqual(folder_name('/home/x/Fotos/'), 'Fotos')
         self.assertEqual(folder_name('/'), '/')
+
+
+class Dropped(unittest.TestCase):
+    def test_only_local_folders_once_each(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder, other = Path(root) / 'Área nova', Path(root) / 'outra'
+            folder.mkdir()
+            other.mkdir()
+            (Path(root) / 'a.txt').touch()
+            uris = [folder.as_uri(), other.as_uri(), folder.as_uri() + '/',
+                    (Path(root) / 'a.txt').as_uri(), (Path(root) / 'sumiu').as_uri(),
+                    'smb://servidor/pasta', 'file://servidor/tmp', 'javascript:alert(1)',
+                    other.as_uri() + '%00', other.as_uri() + '\n']
+            self.assertEqual(dropped_folders(uris), [str(folder), str(other)])
+            name = os.fsencode(root) + b'/caf\xe9'  # It could not be written to the settings.
+            os.mkdir(name)
+            self.assertEqual(dropped_folders([Path(root).as_uri() + '/caf%E9']), [])
+        self.assertEqual(dropped_folders(None), [])
 
 
 class Preference(unittest.TestCase):

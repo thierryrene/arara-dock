@@ -23,7 +23,7 @@ def populate(dock, shelf):
         slots.append((line, widget, BY_KEY[key].group))
 
     def separate(*_):
-        previous = 'media'  # The media tile sits with the applications, unseparated.
+        previous = 'media'  # Folders and media sit with the applications, unseparated.
         for line, widget, group in slots:
             shown = widget.get_visible()
             line.set_visible(shown and group != previous)
@@ -31,6 +31,6 @@ def populate(dock, shelf):
                 previous = group
 
     for _, widget, _ in slots:
-        widget.connect('notify::visible', separate)  # No player or no battery hides one.
+        widget.connect('notify::visible', separate)  # No player, battery or folder hides one.
     separate()
     return widgets

@@ -10,7 +10,7 @@ from araradock.registry import KEYS, WIDGETS, arrange
 class Registry(unittest.TestCase):
     def test_defaults(self):
         self.assertEqual({s.key for s in WIDGETS if s.default},
-                         {'media', 'metrics', 'network', 'trash'})
+                         {'stacks', 'media', 'metrics', 'network', 'trash'})
         self.assertEqual(DEFAULTS['widget_order'], list(KEYS))
         self.assertTrue(all(DEFAULTS[s.key] is s.default for s in WIDGETS))
 
@@ -18,11 +18,12 @@ class Registry(unittest.TestCase):
         self.assertEqual(arrange(()), list(KEYS))
         reverse = list(KEYS[::-1])
         self.assertEqual(arrange(reverse), reverse)
-        self.assertEqual(arrange(['trash', 'gone', 'trash', 'media'])[:2], ['trash', 'media'])
+        self.assertEqual(arrange(['trash', 'gone', 'trash', 'media'])[:3],
+                         ['stacks', 'trash', 'media'])
         # A widget that did not exist yet goes after its default neighbour.
         order = arrange([key for key in reverse if key != 'network'])
         self.assertEqual(order[order.index('metrics') + 1], 'network')
-        self.assertEqual(arrange(['metrics'])[0], 'media')
+        self.assertEqual(arrange(['metrics'])[:2], ['stacks', 'media'])
         self.assertEqual(sorted(order), sorted(KEYS))
 
     def test_old_settings(self):

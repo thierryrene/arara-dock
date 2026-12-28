@@ -4,7 +4,8 @@ import os
 import unicodedata
 from collections import namedtuple
 
-from .core import fold
+from .core import fold, is_folder
+from .pins import clean_uris, local_path
 
 CAP = 40  # rows shown; the rest is one click away in the file manager
 SCAN_LIMIT = 5000  # entries looked at, so a huge folder cannot stall the dock
@@ -60,6 +61,13 @@ def list_folder(path, cap=CAP, scan_limit=SCAN_LIMIT):
     except OSError:
         return Listing(error='Não foi possível ler esta pasta.')
     return Listing(tuple(items), total, partial)
+
+
+def dropped_folders(uris):
+    """The local folders among dropped items, once each. Looks at the disk, so only on a drop."""
+    paths = (local_path(uri) for uri in clean_uris(uris))
+    return list(dict.fromkeys(path for path in paths
+                              if path and is_folder(path) and os.path.isdir(path)))
 
 
 def folder_name(path):

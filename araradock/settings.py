@@ -127,7 +127,8 @@ class Settings(Gtk.Window):
         row('badges', 'Contadores e progresso nos ícones',
             tip='Mostra o que os aplicativos publicam pelo barramento de sessão')
         row('locked', 'Travar ícones',
-            tip='Impede reordenar e fixar arrastando; arquivos ainda podem ser soltos sobre um aplicativo')
+            tip='Impede reordenar e fixar aplicativos e pastas arrastando; '
+                'arquivos ainda podem ser soltos sobre um aplicativo')
         row('hover', 'Mostrar painel ao passar o mouse')
         row('delay', 'Tempo até mostrar o painel', {n: f'{n} ms' for n in (150, 350, 600, 1000)})
         row('previews', 'Prévia das janelas no painel',
@@ -155,8 +156,6 @@ class Settings(Gtk.Window):
                     {'physical': 'Somente físicas', 'all': 'Todas (inclui Docker)'},
                     tip='Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
                         'e o tráfego entre contêineres passa a contar')
-        row('clipboard', 'Histórico da área de transferência',
-            tip='Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas')
         widgets_page = grid.get_parent()
         grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
                          'As capas externas ficam só em memória. A rede do provedor\n'
@@ -195,6 +194,7 @@ class Settings(Gtk.Window):
         self.separator_btn.connect('clicked', self.add_separator)
         apps.pack_start(self.separator_btn, False, False, 0)
         self.folders = FolderList(saved['folders'], lambda: self.update_dirty())
+        self.fields['stacks'].bind_property('active', self.folders, 'sensitive', 2)
         apps.pack_start(self.folders, False, False, 0)
         self.pinned_rows()
         stack.add_titled(apps, 'apps', 'Aplicativos')
