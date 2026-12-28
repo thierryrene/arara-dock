@@ -1,5 +1,6 @@
 """Real drags with XTEST on the nested server: GTK's drag protocol, not direct handler calls."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from gi.repository import Gio
@@ -36,6 +37,44 @@ def drag(fake, start, end):
     yield 200
     button(0)
     yield 600
+
+
+def until(condition, what):
+    """The dropped data arrives asynchronously: wait for its effect, not for a guess."""
+    for _ in range(80):
+        if condition():
+            return
+        yield 50
+    raise AssertionError('esperando: ' + what)
+
+
+def folders(dock, fake, source, offered):
+    """Folders dropped on a pinned one are pinned beside it, and pinned ones trade places."""
+    stacks = dock.widgets['stacks']
+    pins = dock.prefs['pins'].copy()
+    with TemporaryDirectory() as root:
+        paths = [str(Path(root) / name) for name in ('primeira', 'segunda')]
+        for path in paths:
+            Path(path).mkdir()
+        assert not stacks.get_visible() and dock.pin_folders(paths[:1])
+        tile, = stacks.get_children()
+        yield from until(lambda: tile.get_mapped() and tile.get_allocated_width() > 1, 'pasta')
+        yield 300  # The window manager moves the wider bar back to the middle.
+        offered[0] = Path(paths[1]).as_uri()
+        x, y = centre(tile)
+        yield from drag(fake, centre(source), (x + tile.get_allocated_width() // 4, y))
+        yield from until(lambda: dock.prefs['folders'] == paths, 'pasta vinda de outra janela')
+        assert Path(paths[1]).is_dir()
+        yield 300
+        yield from drag(fake, *map(centre, stacks.get_children()))
+        yield from until(lambda: dock.prefs['folders'] == paths[::-1], 'pastas trocam de lugar')
+        assert not stacks.dragging and tile in stacks.get_children() and tile.pop is None
+        # On a launcher the folder is opened, not pinned.
+        launcher = dock.apps.launchers()[0]
+        with patch.object(dock.apps, 'open_with', return_value=True) as opened:
+            yield from drag(fake, centre(source), centre(launcher))
+            yield from until(lambda: opened.called, 'pasta sobre um aplicativo')
+        assert dock.prefs['folders'] == paths[::-1] and dock.prefs['pins'] == pins
 
 
 def check(dock, fake):
@@ -92,6 +131,9 @@ def check(dock, fake):
         assert opened.call_args[0][:2] == (launcher, offered), opened.call_args
         trashed.assert_called_once_with(offered)
     assert dock.prefs['pins'] == pins and not deleted
+    yield from folders(dock, fake, source, offered)
+    assert not deleted
     window.destroy()
     print('Arraste real: reordenar e fixar um aplicativo vindo de outra janela', flush=True)
     print('Arraste real: arquivo na lixeira e no lançador, cada um no seu alvo', flush=True)
+    print('Arraste real: pastas fixadas e reordenadas, sem mover nada', flush=True)

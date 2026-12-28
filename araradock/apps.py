@@ -10,6 +10,7 @@ from .entries import place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
+from .folders import dropped_folders
 from .glass import paint_icon, texture
 from .themes import indicator, look_of, progress
 from . import launcher
@@ -823,7 +824,10 @@ class Apps(Gtk.Box):
         return True
 
     def receive_uris(self, widget, x, uris, timestamp):
-        """Applications are pinned where they fall; anything else is opened by the launcher."""
+        """Applications are pinned where they fall; anything else is opened by the launcher.
+
+        Folders that fall beside the launchers are pinned too, with the other folders.
+        """
         uris = clean_uris(uris)
         keys = dropped_apps(uris)
         if widget is self and not keys:  # Among other files, pin whatever is an application.
@@ -837,7 +841,10 @@ class Apps(Gtk.Box):
                 return False
             self.get_toplevel().reorder(pins)
             return True
-        return widget is not self and self.open_with(widget, uris, timestamp)
+        if widget is self or is_separator(widget.group_key):  # No launcher there to open them.
+            return not self.prefs['locked'] and self.get_toplevel().pin_folders(
+                dropped_folders(uris))
+        return self.open_with(widget, uris, timestamp)
 
     def open_with(self, btn, uris, timestamp):
         app = btn.info

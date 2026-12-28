@@ -728,7 +728,8 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(TH
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
                 netunit='bytes', netscope='physical',
                 corners=12, theme='noite', follow_system=False, theme_light='neve',
-                theme_dark='noite', accent='theme', edge='top', size=42, animations=True, pins=None, hover=True, titles=True, tabs=False,
+                theme_dark='noite', accent='theme', edge='top', size=42, animations=True,
+                pins=None, folders=[], hover=True, titles=True, tabs=False,
                 alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 monitor_windows=False, badges=True, locked=False, previews=True)
@@ -752,6 +753,20 @@ def valid_option(k, v):
 def is_pin(value):
     return is_separator(value) or (
         isinstance(value, str) and value.endswith('.desktop') and '/' not in value)
+
+
+MAX_FOLDERS = 5  # folder tiles never shrink, so their number is bounded
+
+
+def is_folder(value):
+    """An absolute path that can be written to the settings file."""
+    if not isinstance(value, str) or not value.startswith('/') or chr(0) in value:
+        return False
+    try:
+        value.encode('utf8')
+    except UnicodeEncodeError:  # A name that is not UTF-8 cannot be saved as JSON text.
+        return False
+    return True
 
 
 def validate(data):
@@ -778,6 +793,10 @@ def validate(data):
         if not isinstance(pins, list) or not all(map(is_pin, pins)):
             raise ValueError('Atalhos inválidos')
         prefs['pins'] = list(dict.fromkeys(pins))
+    folders = prefs['folders']
+    if not isinstance(folders, list) or not all(map(is_folder, folders)):
+        raise ValueError('Pastas inválidas')
+    prefs['folders'] = list(dict.fromkeys(folders))[:MAX_FOLDERS]
     return prefs
 
 
@@ -800,6 +819,8 @@ def recover(data):
         elif key == 'pins' and isinstance(value, list):
             # A list with nothing usable is damage, not a wish for an empty dock.
             value = list(filter(is_pin, value)) or (None if value else [])
+        elif key == 'folders' and isinstance(value, list):
+            value = list(filter(is_folder, value))
         try:
             validate({key: value})
         except ValueError:

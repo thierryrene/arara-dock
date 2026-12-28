@@ -11,6 +11,11 @@ from pathlib import Path
 Spec = namedtuple('Spec', 'key title default factory tip group', defaults=(None, 'tiles'))
 
 
+def stacks(dock):
+    from .stacks import Stacks
+    return Stacks(dock.prefs, dock.error, lambda folders: dock.keep(folders=folders))
+
+
 def media(dock):
     from .widgets import GLib, Music
     try:
@@ -54,6 +59,12 @@ def desktop(dock):
     return ShowDesktop()
 
 
+def clipboard(dock):
+    from .clipboard import ClipboardTile, service
+    dock.clipboard = service(dock.clipboard, True)  # The same watcher across rebuilds.
+    return ClipboardTile(dock.clipboard)
+
+
 def trash(dock):
     from .trashtile import TrashTile
     return TrashTile(dock.error)
@@ -61,6 +72,9 @@ def trash(dock):
 
 # In the default order on the bar.
 WIDGETS = (
+    # In the group of the media tile: both sit with the applications, unseparated.
+    Spec('stacks', 'Pastas fixadas', True, stacks,
+         'Escolha as pastas na página Aplicativos', group='media'),
     Spec('media', 'Mídia em reprodução', True, media, group='media'),
     Spec('metrics', 'CPU e memória em tempo real', True, metrics),
     Spec('network', 'Rede: velocidade e consumo', True, network,
@@ -69,6 +83,8 @@ WIDGETS = (
     Spec('battery', 'Bateria', False, battery, 'Fica oculta em computadores sem bateria'),
     Spec('workspaces', 'Espaços de trabalho', False, workspaces),
     Spec('desktop', 'Mostrar a área de trabalho', False, desktop),
+    Spec('clipboard', 'Histórico da área de transferência', False, clipboard,
+         'Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas'),
     Spec('trash', 'Lixeira', True, trash, 'Arraste arquivos até ela para movê-los para a lixeira'),
 )
 BY_KEY = {spec.key: spec for spec in WIDGETS}

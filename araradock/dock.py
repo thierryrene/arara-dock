@@ -11,6 +11,7 @@ from .xstrut import Strut
 from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
 from .entries import LauncherEntries
+from .clipboard import service as clipboard_service
 from .settings import Settings, monitor_id
 from .placement import Watch, dodged, on_monitor
 from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
@@ -48,6 +49,7 @@ class Dock(Gtk.ApplicationWindow):
         self.usage_history, self.alerts = Monitor(), (Alert(95), Alert(90))
         self.traffic = None  # Created only while the network tile is enabled.
         self.entries = None  # The LauncherEntry subscription, while badges are enabled.
+        self.clipboard = None  # Only while its tile is on; it outlives rebuilds to keep the history.
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -140,6 +142,7 @@ class Dock(Gtk.ApplicationWindow):
 
     def closed(self, *_):
         self.save_traffic()
+        self.clipboard = clipboard_service(self.clipboard, False)
         for source in (self.visibility_timer, self.visibility_idle, self.layout_timer,
                        self.reread_timer):
             if source is not None:
@@ -228,17 +231,28 @@ class Dock(Gtk.ApplicationWindow):
             shadow(cr, bar.x, bar.y, bar.width, bar.height, self.prefs['corners'])
         return False
 
-    def reorder(self, pins):
+    def keep(self, **changes):
+        """Save what was changed on the bar itself; False if it has to stay as it was."""
         if self.panel:
             self.error('Feche as preferências antes de mudar os atalhos.')
-            return
+            return False
         try:
-            save(self.path, dict(self.saved, pins=pins))
+            save(self.path, dict(self.saved, **changes))
         except (OSError, ValueError) as exc:
             self.error(str(exc))
-            return
-        self.saved['pins'] = self.prefs['pins'] = pins
-        self.apps.schedule(self.apps.screen, None)
+            return False
+        self.saved.update(changes)
+        self.prefs.update(changes)
+        return True
+
+    def reorder(self, pins):
+        if self.keep(pins=pins):
+            self.apps.schedule(self.apps.screen, None)
+
+    def pin_folders(self, paths):
+        """Folders dropped among the launchers; refused while the folders are off."""
+        stacks = self.widgets.get('stacks')
+        return bool(stacks and stacks.pin(paths))
 
     def reveal(self):
         self.grace = time.monotonic() + .8
@@ -273,7 +287,9 @@ class Dock(Gtk.ApplicationWindow):
             if self.hidden:
                 self.reveal()
             return True
-        busy = self.panel or self.apps.dragging or self.apps.menu is not None or any(
+        stacks = self.widgets.get('stacks')
+        dragging = self.apps.dragging or bool(stacks and stacks.dragging)
+        busy = self.panel or dragging or self.apps.menu is not None or any(
             isinstance(w, Panel) and w.get_visible() for w in self.get_application().get_windows())
         x, y, w, h = self.bounds
         full = overlap = False
@@ -378,10 +394,12 @@ class Dock(Gtk.ApplicationWindow):
             self.release_strut()
             if self.reread_timer is None:
                 self.reread_timer = GLib.timeout_add(1100, self.reread)
-        if target != self.built or changed - {'pins'}:
+        if target != self.built or changed - {'pins', 'folders'}:
             self.build()
             return
         self.prefs.update(prefs)
+        if 'folders' in changed and 'stacks' in self.widgets:
+            self.widgets['stacks'].render(self.prefs['folders'])
         # New pins only need the launchers to be reconciled; so do monitors that moved.
         if changed or self.prefs['monitor_windows']:
             self.apps.schedule(self.apps.screen, None)
@@ -450,6 +468,8 @@ class Dock(Gtk.ApplicationWindow):
                                                      ('media', 'metrics', 'network'))
         if not self.prefs['network']:
             self.save_traffic()  # Turned off: nothing of it keeps running.
+        if not self.prefs['clipboard']:
+            self.clipboard = clipboard_service(self.clipboard, False)
         shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         config = styled(Gtk.Button(tooltip_text='Preferências do Arara'), 'config')
         config.get_accessible().set_name('Preferências do Arara')
