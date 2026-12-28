@@ -1,0 +1,148 @@
+/* Layered RGBA materials live in glass.py, not in the user's GTK theme. */
+window.arara { background: transparent; }
+.arara, .preferences { font-family: "Lato", "Ubuntu", sans-serif; font-size: 14px; }
+.shelf, .panel { color: #f7fbff; background: transparent; }
+.shelf { padding: 5px 12px; }
+.shelf.neve { color: #112641; }
+.shelf separator { background: alpha(currentColor,.26); margin: 10px 3px; min-width: 1px; }
+.arara button.action, .arara button.tile, .arara button.launcher, .arara button.config {
+    color: inherit; border: 0; box-shadow: none; text-shadow: none;
+    -gtk-icon-shadow: none; background: transparent; padding: 0;
+    min-width: 0; min-height: 0; border-radius: 7px; transition: none;
+}
+.arara button.action { padding: 6px; border-radius: 6px; }
+.arara button.tile { padding: 4px 6px; }
+.arara button.config { padding: 2px 3px; }
+.arara .motion button { transition: background-color 130ms ease; }
+.arara button.action:hover, .arara button.tile:hover, .arara button.config:hover {
+    background-color: alpha(currentColor,.13);
+}
+.arara button.action:active, .arara button.tile:active, .arara button.config:active,
+.arara button.launcher:active { background-color: alpha(currentColor,.22); }
+.arara button.action:disabled { opacity: .38; }
+.arara button:focus { outline-color: #97d5ff; }
+.arara .minor, .preferences .minor { font-size: 12px; font-weight: 500; opacity: .8; }
+.arara .muted { font-size: 12px; opacity: .78; }
+.arara .main, .preferences .main { font-weight: 700; }
+.arara .number { font-size: 13px; font-weight: 700; font-feature-settings: "tnum"; }
+.arara .heading { font-size: 20px; font-weight: 800; letter-spacing: -.45px; }
+.arara .caption { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .75; }
+.arara .panel { padding: 20px; }
+.arara .panel progressbar trough { min-height: 5px; border: none; background: alpha(white,.17); border-radius: 5px; }
+.arara .panel progressbar progress { min-height: 5px; border: none; background: #f4f8ff; border-radius: 5px; }
+.arara .panel progressbar.core progress { background: #58e5cc; }
+.arara .panel progressbar.core trough { min-width: 60px; }
+.arara .media {
+    padding: 2px 9px 2px 1px;
+    border-radius: 8px;
+    background: alpha(#051224,.14);
+    box-shadow: inset 0 0 0 1px alpha(white,.10);
+}
+.arara .neve .media { background: alpha(white,.4); }
+.arara button.play {
+    border-radius: 50%;
+    padding: 8px;
+    background-image: linear-gradient(to bottom, #ffffff, #d6e7f9);
+    box-shadow: 0 2px 4px alpha(#081733,.26), inset 0 1px 0 white;
+}
+.arara button.play image, .arara button.play image:backdrop { color: #203453; }
+.arara button.play:hover { background-image: linear-gradient(to bottom, #fff, #fff); }
+.arara button.play:active { background-image: linear-gradient(to bottom, #c2d8f2, #e4f2ff); }
+.arara .panel button.play { padding: 14px; }
+.arara .panel .results { background: transparent; color: #f8f8fc; }
+.arara .panel .results row { border-radius: 6px; color: #f5f6fb; padding: 0; }
+.arara .panel .results row:selected { background: alpha(#a7cfff,.22); box-shadow: inset 0 1px alpha(white,.16); }
+.arara .panel .results row:hover { background: alpha(#72b7fa,.36); }
+.arara .panel .choice { padding: 9px 11px; min-height: 22px; }
+.arara .accent { color: #64ebd6; }
+.arara .panel .search {
+    border: 1px solid alpha(white,.14); background: alpha(#09172b,.23); color: white;
+    box-shadow: inset 0 1px 3px alpha(#071424,.28); border-radius: 7px; padding: 3px 12px;
+}
+.arara .panel .search image { color: alpha(white,.72); }
+.arara .panel .search:focus { border-color: #a4d4ff; }
+.arara .shelf label, .arara .panel label, .arara image { color: inherit; }
+.arara .shelf label:backdrop, .arara .shelf image:backdrop, .arara .panel label:backdrop,
+.arara .panel image:backdrop { color: #f5f9ff; }
+.arara .neve label:backdrop, .arara .neve image:backdrop { color: #112641; }
+
+/* Preferences: quiet light chrome and a segmented page selector. */
+window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
+.preferences > box { background: linear-gradient(145deg,#edf5ff,#f8f9fc 51%,#edf1f7); }
+.arara-header {
+    background: #eff5fc; color: #182e48; border: 0; padding: 6px 12px;
+    border-radius: 10px 10px 0 0; box-shadow: none;
+}
+.arara-header .title { font-size: 17px; font-weight: 800; color: #1a314b; }
+.arara-header button.apply {
+    background: #136ed2;
+    color: white; text-shadow: none; border-radius: 6px;
+    padding: 5px 18px; border: 1px solid #1870cf;
+    box-shadow: inset 0 1px alpha(white,.4), 0 2px 4px rgba(22,96,202,.18);
+}
+.arara-header button.apply:hover { background: #085fc4; }
+.arara-header button.apply label { color: white; font-weight: 700; }
+.preferences .segmented {
+    background: #dfe6ef; border-radius: 8px; padding: 3px;
+    box-shadow: inset 0 1px 2px rgba(30,58,88,.09);
+}
+.preferences .segmented button {
+    color: #455972; background: transparent; box-shadow: none; text-shadow: none;
+    border: 0; border-radius: 5px; min-height: 30px; padding: 2px 8px;
+}
+.preferences .segmented button:hover { background: alpha(white,.45); }
+.preferences .segmented button:checked {
+    color: #153754; background: #fff;
+    box-shadow: 0 1px 4px rgba(24,58,91,.18);
+}
+.preferences .segmented label { color: inherit; font-weight: 700; }
+.preferences .sheet {
+    border-radius: 9px; border: 1px solid #dce5ee; padding: 12px 17px;
+    background: rgba(255,255,255,.88); color: #162a41;
+    box-shadow: none;
+}
+.preferences .sheet label.main { font-weight: 600; color: #24374e; }
+.preferences .sheet combobox button.combo {
+    background: #edf2f8; border-radius: 6px; padding: 3px 10px;
+    min-height: 24px; border: none; box-shadow: none; color: #1c3d62;
+}
+.preferences .sheet combobox button.combo:hover { background: #e2edf9; }
+.preferences .sheet button.combo cellview, .preferences .sheet button.combo arrow { color: #193959; }
+.preferences .sheet switch { border-radius: 10px; border: none; background: #c5cfdd; box-shadow: none; min-height: 24px; }
+.preferences .sheet switch slider { background: white; box-shadow: 0 1px 3px rgba(11,45,81,.22); border: none; }
+.preferences .sheet switch:checked { background: #137ce6; }
+.preferences .sheet switch image { color: transparent; }
+.preferences .sheet :disabled { opacity: .62; }
+.preferences button.quit { border: none; background: transparent; box-shadow: none; color: #365673; text-shadow: none; }
+.preferences button.quit:hover { background: #fce7e6; color: #a4322e; }
+.preferences .minor { color: #385875; }
+.preferences button:focus { outline-color: #337ccc; outline-offset: -3px; }
+
+.arara .vidro button.usage {
+    background-color: alpha(#0b203b,.24);
+    border-radius: 7px;
+    padding: 7px 10px;
+    box-shadow: inset 0 0 0 1px alpha(white,.10);
+}
+.arara .corners-4 .media, .arara .corners-4 button.usage { border-radius: 3px; }
+.arara .corners-20 .media, .arara .corners-20 button.usage { border-radius: 12px; }
+.arara .corners-28 .media, .arara .corners-28 button.usage { border-radius: 18px; }
+.arara .vidro button.usage:hover { background-color: alpha(#0b203b,.45); }
+
+.arara-header button.apply:disabled { background: #dce5ef; border-color: #d0dce9; box-shadow: none; }
+.arara-header button.apply:disabled label, .preferences button.quit:disabled label { color: #63788d; }
+.preferences button.quit:disabled:hover { background: none; }
+
+.preferences .sheet entry.search {
+    background: #f2f6fa; border: 1px solid #d9e3ed; border-radius: 6px;
+    min-height: 32px; padding: 2px 9px; color: #1a314b; box-shadow: none;
+}
+.preferences .sheet entry.search:focus { border-color: #337ccc; }
+.preferences .app-row { padding: 5px 1px; border-bottom: 1px solid #edf1f6; }
+.preferences .app-row button.action {
+    min-width: 26px; min-height: 26px; padding: 3px;
+    background: transparent; border: 0; border-radius: 5px; box-shadow: none;
+    color: #264766; -gtk-icon-shadow: none;
+}
+.preferences .app-row button.action:hover { background-color: #e3effd; color: #085fc4; }
+.preferences .app-row button.action:disabled { opacity: .34; }

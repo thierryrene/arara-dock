@@ -1,0 +1,254 @@
+"""Original Arara materials, in GTK logical pixels. Never capture the desktop."""
+import math
+import cairo
+from gi.repository import Gdk, GLib, Gtk
+from .core import DEFAULTS
+
+# Body, lower rim and reflected light, RGB.
+PALETTE = {
+    'noite': ((37, 47, 68), (17, 23, 40), (169, 211, 255)),
+    'oceano': ((17, 77, 99), (5, 39, 61), (122, 244, 240)),
+    'vidro': ((74, 97, 125), (37, 55, 80), (200, 245, 255)),
+    'ameixa': ((92, 54, 86), (44, 26, 57), (255, 190, 199)),
+    'neve': ((248, 252, 255), (219, 230, 246), (255, 255, 255)),
+}
+
+
+def rounded(cr, x, y, width, height, radius):
+    r = min(radius, width / 2, height / 2)
+    cr.new_sub_path()
+    for i, (cx, cy) in enumerate(((x+width-r, y+r), (x+width-r, y+height-r),
+                                   (x+r, y+height-r), (x+r, y+r))):
+        cr.arc(cx, cy, r, (i-1)*math.pi/2, i*math.pi/2)
+    cr.close_path()
+
+
+def gradient(x, y, stops):
+    g = cairo.LinearGradient(0, 0, x, y)
+    for pos, rgb, alpha in stops:
+        g.add_color_stop_rgba(pos, *(n / 255 for n in rgb), alpha)
+    return g
+
+
+def material(cr, width, height, theme, opacity, composited=True, panel=False,
+             corners=DEFAULTS['corners']):
+    """A tinted body with separate inner/outer highlights and a dark lower lip."""
+    if min(width, height) < 8:
+        return
+    cr.save()
+    top, low, tint = PALETTE[theme]
+    white = (255, 255, 255)
+    radius = min(corners, 16 if panel else height / 2)
+    alpha = opacity / 100
+    if theme == 'vidro':
+        alpha *= .75
+    if panel:
+        alpha = max(.92, alpha)
+    if not composited:
+        alpha, radius = 1, 0
+    rounded(cr, 0, 0, width, height, radius)
+    cr.clip()
+    cr.set_source(gradient(0, height, [(0, top, alpha), (.68, low, alpha), (1, top, alpha)]))
+    cr.paint()
+    cr.set_source(gradient(0, height, [(0, white, .19), (.11, tint, .07), (.5, tint, .01),
+                                       (.89, white, .025), (1, white, .13)]))
+    cr.paint()
+    # A broad, asymmetric reflection. No timer or animated noise.
+    cr.set_source(gradient(width, height * .25, [(0, tint, .12), (.27, tint, .015),
+                                                  (.7, white, .00), (1, tint, .105)]))
+    cr.paint()
+    # Light catches the convex edge at each end of the glass.
+    if not panel and composited:
+        for x, y in ((radius, 0), (width-radius, height)):
+            shine = cairo.RadialGradient(x, y, 0, x, y, height*1.25)
+            shine.add_color_stop_rgba(0, .84, .95, 1, .21 if theme == 'vidro' else .12)
+            shine.add_color_stop_rgba(1, .84, .95, 1, 0)
+            cr.set_source(shine)
+            cr.paint()
+    rounded(cr, 2, 2, width-4, height-4, max(0, radius-2))
+    cr.set_line_width(2)
+    cr.set_source(gradient(0, height, [(0, white, .20), (.13, white, .025),
+                                       (.86, low, .035), (1, low, .3)]))
+    cr.stroke()
+    rounded(cr, .6, .6, width-1.2, height-1.2, max(0, radius-.6))
+    cr.set_line_width(1)
+    cr.set_source(gradient(width*.28, height, [(0, white, .76), (.24, white, .35),
+                                                (.57, tint, .24), (.84, white, .55), (1, white, .31)]))
+    cr.stroke()
+    cr.restore()
+
+
+def surface(widget, prefs, panel=False):
+    theme = prefs['theme']
+    if panel and theme == 'neve':
+        theme = 'noite'
+    def draw(box, cr):
+        material(cr, box.get_allocated_width(), box.get_allocated_height(),
+                 theme, prefs['opacity'], box.get_screen().is_composited(), panel,
+                 corners=prefs['corners'])
+        return False
+    widget.get_style_context().add_class('corners-' + str(prefs['corners']))
+    widget.connect('draw', draw)
+
+
+def texture(gicon, fallback, size, scale):
+    """Resolve a launcher once at its largest useful resolution, not per zoom frame."""
+    pixbuf = fallback
+    if gicon:
+        info = Gtk.IconTheme.get_default().lookup_by_gicon_for_scale(
+            gicon, size, scale, Gtk.IconLookupFlags.FORCE_SIZE)
+        if info:
+            try:
+                pixbuf = info.load_icon()
+            except GLib.Error:
+                pass
+    if not pixbuf:
+        try:
+            pixbuf = Gtk.IconTheme.get_default().load_icon(
+                'application-x-executable', size*scale, Gtk.IconLookupFlags.FORCE_SIZE)
+        except GLib.Error:
+            return None
+    return Gdk.cairo_surface_create_from_pixbuf(pixbuf, 1, None)
+
+
+def emblem(cr, source, x, y, size):
+    if source is None:
+        return
+    cr.save()
+    cr.translate(x, y)
+    scale = size / max(source.get_width(), source.get_height())
+    cr.scale(scale, scale)
+    cr.translate((size/scale-source.get_width())/2, (size/scale-source.get_height())/2)
+    cr.set_source_rgba(.015, .03, .08, .24)
+    cr.mask_surface(source, 0, 1.8/scale)
+    cr.set_source_surface(source, 0, 0)
+    cr.get_source().set_filter(cairo.FILTER_BILINEAR)
+    cr.paint()
+    cr.restore()
+
+
+def paint_icon(area, cr, btn, light):
+    w, h = area.get_allocated_width(), area.get_allocated_height()
+    size = min(btn.icon_size, w, h-8)
+    # Specular glint follows the same finite animation as the lens.
+    if size > btn.rest:
+        amount = (size - btn.rest) / max(1, btn.limit - btn.rest)
+        r = min(w,h) / 2
+        g = cairo.RadialGradient(w/2, h*.43, 0, w/2, h*.43, r)
+        g.add_color_stop_rgba(0, .68, .86, 1, .5*amount)
+        g.add_color_stop_rgba(1, .68, .86, 1, 0)
+        cr.set_source(g)
+        cr.paint()
+    emblem(cr, btn.texture, (w-size)/2, (h-size-6)/2, size)
+    if btn.xids:
+        active = btn.get_style_context().has_class('focused')
+        if active:
+            rounded(cr, w/2-6, h-5, 12, 3, 1.5)
+        else:
+            cr.arc(w/2, h-3.5, 1.9, 0, math.tau)
+        cr.set_source_rgba(*((.05, .12, .22) if light else (1, 1, 1)), 1 if active else .72)
+        cr.fill()
+
+
+def symbol(widget, cr):
+    """Small glass tile for the control centre."""
+    draw_controls(cr, widget.get_allocated_width())
+
+
+def draw_controls(cr, size):
+    cr.save()
+    cr.scale(size/40, size/40)
+    rounded(cr, 1, 1, 38, 38, 8)
+    cr.set_source(gradient(0, 40, [(0, (248, 251, 255), 1), (1, (155, 179, 208), 1)]))
+    cr.fill_preserve()
+    cr.set_source_rgba(1, 1, 1, .75)
+    cr.set_line_width(1)
+    cr.stroke()
+    for y, x in ((13, 14), (27, 26)):
+        rounded(cr, 7, y-5, 26, 10, 5)
+        cr.set_source_rgb(.14, .21, .32)
+        cr.fill()
+        cr.arc(x, y, 3.35, 0, math.tau)
+        cr.set_source_rgb(.97, .99, 1)
+        cr.fill()
+    cr.restore()
+
+
+def horizon(cr, w, h):
+    """Illustrated coast used only inside the preferences preview."""
+    cr.save()
+    cr.scale(w, h)
+    cr.set_source(gradient(.06, 1, [(0, (45, 113, 182), 1), (.42, (132, 196, 219), 1),
+                                  (.69, (255, 203, 153), 1), (1, (236, 134, 97), 1)]))
+    cr.paint()
+    cr.save()
+    cr.scale(h/w, 1)
+    sun_x = .735*w/h
+    g = cairo.RadialGradient(sun_x, .53, .04, sun_x, .53, .65)
+    g.add_color_stop_rgba(0, 1, .86, .63, 1)
+    g.add_color_stop_rgba(1, 1, .82, .64, 0)
+    cr.set_source(g)
+    cr.paint()
+    cr.arc(sun_x, .53, .105, 0, math.tau)
+    cr.set_source_rgb(1, .968, .84)
+    cr.fill()
+    cr.restore()
+    # Layered headlands. The waterline stays visible through the preview.
+    for start, path, color in [
+            (.27, (.16, .06, .36, .77, .57, .66), (74, 129, 166)),
+            (.13, (.19, .61, .20, .32, .42, .68), (50, 96, 145)),
+            (.47, (.08, .33, .14, .66, .25, .71), (30, 73, 118))]:
+        cr.move_to(0, start)
+        cr.curve_to(*path)
+        cr.line_to(0, .76)
+        cr.close_path()
+        cr.set_source(gradient(.16, .93, [(0, color, 1), (1, (112, 165, 191), 1)]))
+        cr.fill()
+    cr.rectangle(0, .675, 1, .325)
+    cr.set_source(gradient(0, 1, [(.675, (107, 177, 199), 1), (1, (22, 79, 124), 1)]))
+    cr.fill()
+    for i in range(12):
+        x = .735+.012*math.sin(i*1.7)
+        width = .052 - .003*i
+        cr.rectangle(x-width, .68+i*.026, width*2, .009)
+        cr.set_source_rgba(1, .84, .61, .96-i*.068)
+        cr.fill()
+    cr.move_to(1, .19)
+    cr.curve_to(.92, .17, .90, .69, .773, .75)
+    cr.line_to(1, .85)
+    cr.set_source_rgb(.10, .27, .43)
+    cr.fill()
+    cr.move_to(1, .34)
+    cr.curve_to(.94, .47, .94, .93, .64, 1)
+    cr.line_to(1, 1)
+    cr.set_source_rgb(.07, .19, .33)
+    cr.fill()
+    cr.restore()
+
+
+def miniature(area, cr, settings):
+    w, h = area.get_allocated_width(), area.get_allocated_height()
+    rounded(cr, 0, 0, w, h, 9)
+    cr.clip()
+    horizon(cr, w, h)
+    corners = settings.read('corners') * .81
+    size = settings.read('size') * .81
+    icons = [btn.texture for btn in settings.dock.apps.get_children()[:6]]
+    gap = size + 13
+    width = gap * len(icons) + 63
+    height = size + 22
+    y = 11 if settings.read('edge') == 'top' else h-height-11
+    cr.translate((w-width)/2, y)
+    for i in range(1, 8):
+        rounded(cr, -i*.6, 2-i*.35, width+1.2*i, height+i, corners+i*.35)
+        cr.set_source_rgba(.02, .08, .16, .042)
+        cr.fill()
+    material(cr, width, height, settings.read('theme'), settings.read('opacity'),
+             composited=area.get_screen().is_composited(), corners=corners)
+    for i, source in enumerate(icons):
+        emblem(cr, source, 12+i*gap, 10, size)
+    cr.rectangle(width-54, 10, 1, height-20)
+    cr.set_source_rgba(.9, .98, 1, .47)
+    cr.fill()
+    cr.translate(width-45, height/2-16)
+    draw_controls(cr, 32)

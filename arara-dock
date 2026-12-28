@@ -1,0 +1,5 @@
+#!/usr/bin/python3
+import sys
+from araradock.dock import Application
+
+sys.exit(Application().run(sys.argv))

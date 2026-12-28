@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+"""Native Messaging transport. Only the current Arara session owner can request tabs."""
+import json
+import os
+import struct
+import sys
+from gi.repository import Gio, GLib
+
+FAMILY = os.path.basename(sys.argv[0]).split('-')[-1]
+if FAMILY not in ('Chrome', 'Chromium', 'Firefox'):
+    sys.exit('Use o registro do navegador no Arara.')
+XML = """<node><interface name="io.github.thierryrene.AraraDock.Tabs">
+<method name="Request"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+</interface></node>"""
+loop = GLib.MainLoop()
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+dock = None
+serial = 0
+pending = {}
+buf = bytearray()
+
+
+def reply(n, data=None):
+    entry = pending.pop(n, None)
+    if entry:
+        call, timer = entry
+        if data is not None:
+            GLib.source_remove(timer)
+        call.return_value(GLib.Variant('(s)', (json.dumps(data),)))
+    return False
+
+
+def request(bus, sender, path, interface, method, args, invocation):
+    global serial
+    try:
+        if sender != dock or len(pending) >= 8 or len(args.unpack()[0]) > 256:
+            raise ValueError()
+        body = json.loads(args.unpack()[0])
+        if body != {'op': 'list'} and not (
+                isinstance(body, dict) and body.get('op') == 'activate' and
+                all(type(body.get(k)) is int for k in ('id', 'window'))):
+            raise ValueError()
+    except (ValueError, TypeError):
+        invocation.return_dbus_error('io.araradock.Denied', 'Invalid request')
+        return
+    serial += 1
+    pending[serial] = invocation, GLib.timeout_add(950, reply, serial)
+    frame = json.dumps(dict(body, serial=serial)).encode()
+    try:
+        sys.stdout.buffer.write(struct.pack('=I', len(frame)) + frame)
+        sys.stdout.buffer.flush()
+    except OSError:
+        loop.quit()
+
+
+def read(fd, condition):
+    part = os.read(fd, 65536)
+    if not part:
+        loop.quit()
+        return False
+    buf.extend(part)
+    while len(buf) >= 4:
+        size, = struct.unpack_from('=I', buf)
+        if size > 1024 * 1024:
+            loop.quit()
+            return False
+        if len(buf) < size + 4:
+            break
+        try:
+            packet = json.loads(bytes(buf[4:size + 4]))
+            if type(packet.get('serial')) is int:
+                reply(packet['serial'], packet.get('result', False))
+        except (ValueError, AttributeError):
+            pass
+        del buf[:size + 4]
+    return True
+
+
+def appeared(bus, name, owner):
+    global dock
+    dock = owner
+
+
+def vanished(bus, name):
+    appeared(bus, name, None)
+
+
+Gio.bus_watch_name_on_connection(bus, 'io.github.thierryrene.AraraDock', Gio.BusNameWatcherFlags.NONE,
+                                 appeared, vanished)
+info = Gio.DBusNodeInfo.new_for_xml(XML)
+bus.register_object('/io/github/thierryrene/AraraDock/Tabs', info.interfaces[0], request, None, None)
+Gio.bus_own_name_on_connection(bus, 'io.github.thierryrene.AraraDock.Tabs.%s.p%d' % (FAMILY, os.getpid()),
+                               Gio.BusNameOwnerFlags.NONE, None, None)
+GLib.io_add_watch(0, GLib.IO_IN | GLib.IO_HUP, read)
+loop.run()

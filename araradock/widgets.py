@@ -1,0 +1,524 @@
+"""Compact music and resource widgets, rendered by GTK and Cairo."""
+import math
+import os
+import stat
+import time
+import cairo
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from .core import Monitor, Alert
+from .glass import surface, rounded
+from .media import Players, choose
+
+
+def styled(widget, *classes):
+    for name in classes:
+        widget.get_style_context().add_class(name)
+    return widget
+
+
+def column(gap=4):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=gap)
+
+
+def line(text, kind='main', width=None):
+    label = styled(Gtk.Label(label=text, xalign=0), kind)
+    if width:
+        label.set_max_width_chars(width)
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+    return label
+
+
+def icon(name, size=18):
+    img = Gtk.Image.new_from_icon_name(name + '-symbolic', Gtk.IconSize.BUTTON)
+    img.set_pixel_size(size)
+    return img
+
+
+def button(name, tip, action, size=18):
+    btn = styled(Gtk.Button(image=icon(name, size), tooltip_text=tip), 'action')
+    btn.get_accessible().set_name(tip)
+    btn.connect('clicked', action)
+    return btn
+
+
+class Panel(Gtk.Window):
+    """A real transient: GTK 3 popovers can be clipped by a narrow dock."""
+    def __init__(self, anchor, box, passive=False):
+        parent = anchor.get_toplevel()
+        super().__init__(transient_for=parent, decorated=False, resizable=False,
+                         destroy_with_parent=True, skip_taskbar_hint=True, skip_pager_hint=True)
+        self.anchor = anchor
+        self.set_accept_focus(not passive)
+        self.set_focus_on_map(not passive)
+        self.set_application(parent.get_application())
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        self.set_keep_above(True)
+        self.set_title('Arara • Detalhes')
+        styled(self, 'arara')
+        styled(box, 'panel')
+        surface(box, parent.prefs, panel=True)
+        if self.get_screen().get_rgba_visual():
+            self.set_visual(self.get_screen().get_rgba_visual())
+        self.add(box)
+        self.connect('size-allocate', self.place)
+        self.connect("focus-out-event", self.dismiss)
+        self.connect('key-press-event', self.key)
+        self.handler = anchor.connect('destroy', lambda *_: self.destroy())
+        self.connect('destroy', self.cleanup)
+        self.show_all()
+        if not passive:
+            self.present()
+
+    def cleanup(self, *_):
+        if self.anchor.handler_is_connected(self.handler):
+            self.anchor.disconnect(self.handler)
+
+    def key(self, widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            self.destroy()
+            return True
+        return False
+
+    def dismiss(self, *_):
+        GLib.timeout_add(120, self.dismiss_if_inactive)
+        return False
+
+    def dismiss_if_inactive(self):
+        if self.get_visible() and not self.is_active():
+            self.destroy()
+        return False
+
+    def place(self, widget, rect):
+        owner = self.get_transient_for()
+        area = owner.workarea()
+        x, y = owner.get_position()
+        dx, _ = self.anchor.translate_coordinates(owner, 0, 0) or (0, 0)
+        x += dx + (self.anchor.get_allocated_width() - rect.width) // 2
+        if owner.prefs['edge'] == 'top':
+            y += owner.get_allocated_height() + 8
+        else:
+            y -= rect.height + 8
+        self.move(max(area.x, min(x, area.x + area.width - rect.width)),
+                  max(area.y, min(y, area.y + area.height - rect.height)))
+
+
+def popup(anchor, box):
+    return Panel(anchor, box)
+
+
+def graph(area, cr, series, color):
+    w, h = area.get_allocated_width(), area.get_allocated_height()
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    cr.set_line_width(1.8)
+    cr.set_source_rgba(*color, .2)
+    cr.rectangle(0, h - 1, w, 1)
+    cr.fill()
+    cr.set_source_rgb(*color)
+    length = 60 if w > 100 else 24
+    segment = False
+    for i, v in enumerate(list(series)[-length:][::-1]):
+        if v is None:
+            segment = False
+            continue
+        x, y = w - 1 - i * (w - 2) / (length - 1), h - 2 - v * (h - 4) / 100
+        if not segment:
+            cr.move_to(x, y)
+            cr.rel_line_to(-1, 0)
+        else:
+            cr.line_to(x, y)
+        segment = True
+    cr.stroke()
+
+
+class Metrics(Gtk.Button):
+    def __init__(self, alerts=False):
+        super().__init__(tooltip_text='Desempenho • últimos 60 registros')
+        styled(self, 'tile', 'usage')
+        self.monitor = Monitor()
+        self.alerts = [Alert(95), Alert(90)] if alerts else []
+        self.rows = [('CPU', self.monitor.cpu, (.33, .93, .78)),
+                     ('RAM', self.monitor.ram, (.44, .74, 1))]
+        self.mini = Gtk.Box(spacing=9)
+        self.mini.set_valign(Gtk.Align.CENTER)
+        self.add(self.mini)
+        self.compact = []
+        for title, series, color in self.rows:
+            cell = column(1)
+            value = styled(Gtk.Label(width_chars=4), 'number')
+            cell.add(value)
+            kind = line(title, 'minor')
+            kind.set_xalign(.5)
+            cell.add(kind)
+            self.mini.add(cell)
+            self.compact.append((series, value))
+        self.dial = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
+        self.dial.set_size_request(38, 38)
+        self.dial.connect('draw', self.rings)
+        self.mini.pack_start(self.dial, False, False, 0)
+        self.mini.reorder_child(self.dial, 0)
+        self.last = None
+        self.detail = []
+        self.connect('clicked', self.expand)
+        self.timer = GLib.timeout_add_seconds(1, self.tick)
+        self.connect('destroy', lambda *_: GLib.source_remove(self.timer))
+        self.tick()
+
+    def rings(self, area, cr):
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_width(3.9)
+        light = self.get_toplevel().prefs['theme'] == 'neve'
+        for i, (_, series, color) in enumerate(self.rows):
+            r = 15.8 - 6.6*i
+            cr.arc(19, 19, r, 0, math.tau)
+            cr.set_source_rgba(*((0, .08, .16) if light else (1,1,1)), .19)
+            cr.stroke()
+            if series[-1] is not None:
+                cr.arc(19, 19, r, -math.pi/2, -math.pi/2 + math.tau*series[-1]/100)
+                cr.set_source_rgb(*(tuple(n*.65 for n in color) if light else color))
+                cr.stroke()
+
+    def build(self, box, width, height):
+        widgets = []
+        for title, series, color in self.rows:
+            row = Gtk.Box(spacing=8)
+            row.add(line(title, 'minor'))
+            curve = Gtk.DrawingArea()
+            curve.set_size_request(width, height)
+            curve.connect('draw', graph, series, color)
+            row.add(curve)
+            value = styled(Gtk.Label(width_chars=4, xalign=1), 'number')
+            row.add(value)
+            box.add(row)
+            widgets.append((series, curve, value))
+        return widgets
+
+    def expand(self, *_):
+        box = column(12)
+        box.add(line('Desempenho', 'heading'))
+        box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
+        self.monitor.open_details()
+        self.detail = self.build(box, 237, 57)
+        self.usage = line('', 'minor')
+        box.add(self.usage)
+        self.extra = line('', 'minor')
+        box.add(self.extra)
+        box.add(line('Processadores lógicos'))
+        self.grid = Gtk.Grid(row_spacing=7, column_spacing=8, column_homogeneous=True)
+        self.grid.set_margin_end(6)
+        self.cores = {}
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(min(152, max(1,(len(self.monitor.cores) + 3)//4) * 39))
+        scroll.add(self.grid)
+        box.add(scroll)
+        self.refresh()
+        popup(self, box).connect('destroy', self.closed)
+
+    def closed(self, *_):
+        self.detail = []
+
+    def refresh(self):
+        current = tuple(None if not series or series[-1] is None else round(series[-1])
+                        for series, _ in self.compact)
+        if current != self.last:
+            for val, (_, label) in zip(current, self.compact):
+                label.set_text('—' if val is None else f'{val}%')
+            self.dial.queue_draw()
+            self.last = current
+        for series, curve, label in self.detail:
+            label.set_text('—' if series[-1] is None else f'{series[-1]:.0f}%')
+            curve.queue_draw()
+        if self.detail:
+            m = self.monitor
+            self.usage.set_text('RAM indisponível' if not m.total else
+                                f'{m.used / 2**20:.1f} de {m.total / 2**20:.1f} GiB em uso')
+
+            swap = '—' if not m.swap else ('desligada' if not m.swap[1] else
+                    f'{m.swap[0]/2**20:.1f}/{m.swap[1]/2**20:.1f} GiB')
+            psi = '—' if m.pressure is None else f'{m.pressure:.1f}%'
+            self.extra.set_text(f'Swap: {swap}   ·   Pressão (10 s): {psi}')
+            self.extra.set_tooltip_text('PSI: tempo com pelo menos uma tarefa aguardando memória')
+            if self.cores.keys() != m.cores.keys():
+                for child in self.grid.get_children():
+                    child.destroy()
+                self.cores.clear()
+                for i, number in enumerate(m.cores):
+                    cell = column(2)
+                    label, bar = line('', 'minor'), styled(Gtk.ProgressBar(), 'core')
+                    cell.add(label)
+                    cell.add(bar)
+                    self.cores[number] = label, bar
+                    self.grid.attach(cell, i % 4, i // 4, 1, 1)
+                self.grid.show_all()
+            for number, value in m.cores.items():
+                label, bar = self.cores[number]
+                status = '—' if value is None else f'{value:.0f}%'
+                label.set_text(f'{number:02d}  {status}')
+                bar.set_fraction((value or 0) / 100)
+
+    def tick(self):
+        self.monitor.sample(details=bool(self.detail))
+        for alert, (label, series, _) in zip(self.alerts, self.rows):
+            if alert.push(series[-1]):
+                notification = Gio.Notification.new('Arara · Uso elevado de ' + label)
+                notification.set_body(f'{series[-1]:.0f}% em uso agora.')
+                self.get_toplevel().get_application().send_notification('arara-' + label, notification)
+        if self.get_mapped() or self.detail or self.last is None:
+            self.refresh()
+        return True
+
+
+def artwork(area, cr, owner):
+    size = area.get_allocated_width()
+    cr.scale(size / 100, size / 100)
+    rounded(cr, 0, 0, 100, 100, min(12, 1200 / size))
+    cr.clip()
+    gradient = cairo.LinearGradient(15, 0, 72, 100)
+    gradient.add_color_stop_rgb(0, 1, .63, .36)
+    gradient.add_color_stop_rgb(.52, .98, .24, .42)
+    gradient.add_color_stop_rgb(1, .42, .14, .65)
+    cr.set_source(gradient)
+    cr.paint()
+    if owner.pixbuf:
+        p = owner.pixbuf
+        w, h = p.get_width(), p.get_height()
+        ratio = 100 / min(w, h)
+        cr.scale(ratio, ratio)
+        Gdk.cairo_set_source_pixbuf(cr, p, (min(w, h) - w) / 2, (min(w, h) - h) / 2)
+        cr.paint()
+    else:
+        cr.set_source_rgba(1, 1, 1, .94)
+        cr.set_line_width(6)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        for x, height in enumerate((12, 31, 55, 24, 42, 14)):
+            cr.move_to(20 + x * 12, 50 - height / 2)
+            cr.rel_line_to(0, height)
+        cr.stroke()
+
+
+def clock(seconds):
+    return '%d:%02d' % divmod(int(seconds), 60)
+
+
+class Music(Gtk.Box):
+    def __init__(self, error, remote=False):
+        super().__init__(spacing=4, valign=Gtk.Align.CENTER)
+        self.set_no_show_all(True)
+        self.player = self.pop = self.pixbuf = self.url = None
+        self.cover_ticket = None
+        styled(self, 'media')
+        self.anchor = styled(Gtk.Button(tooltip_text='Em reprodução'), 'tile')
+        contents = Gtk.Box(spacing=10)
+        self.cover = self.art(40)
+        contents.add(self.cover)
+        text = column(1)
+        text.set_valign(Gtk.Align.CENTER)
+        self.title = line('', width=16)
+        self.artist = line('', 'muted', 16)
+        text.add(self.title)
+        text.add(self.artist)
+        contents.add(text)
+        self.anchor.add(contents)
+        self.anchor.connect('clicked', self.expand)
+        self.add(self.anchor)
+        self.buttons = self.controls(self, 15)
+        for child in self.get_children():
+            child.show_all()
+        self.remote = remote
+        self.preferred = None
+        self.updating = False
+        self.loader = None
+        self.loading = None
+        self.registry = Players(self.refresh, error)
+        self.connect('destroy', self.shutdown)
+
+    def shutdown(self, *_):
+        self.cover_ticket = None
+        self.registry.close()
+        if self.loading:
+            self.loading.cancel()
+        if self.loader:
+            self.loader.shutdown(wait=False)
+        if self.pop:
+            self.pop.destroy()
+
+    def art(self, size):
+        area = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
+        area.set_size_request(size, size)
+        area.connect('draw', artwork, self)
+        return area
+
+    def controls(self, container, size):
+        buttons = {}
+        for action, image, label in [('Previous', 'skip-backward', 'Anterior'),
+                                     ('PlayPause', 'start', 'Reproduzir'),
+                                     ('Next', 'skip-forward', 'Próxima')]:
+            btn = button('media-playback-start' if action == 'PlayPause' else 'media-' + image,
+                         label, lambda _, cmd=action: self.player and self.player.send(cmd), size)
+            btn.set_valign(Gtk.Align.CENTER)
+            if action == 'PlayPause':
+                styled(btn, 'play')
+            container.add(btn)
+            buttons[action] = btn
+        return buttons
+
+    def update_buttons(self, buttons, size):
+        playing = self.player.status == 'Playing'
+        toggle = buttons['PlayPause']
+        toggle.set_image(icon('media-playback-pause' if playing else 'media-playback-start', size))
+        tip = 'Pausar' if playing else 'Reproduzir'
+        toggle.set_tooltip_text(tip)
+        toggle.get_accessible().set_name(tip)
+        for action, btn in buttons.items():
+            btn.set_sensitive(self.player.allowed(action))
+
+    def refresh(self):
+        visible = {k: v for k, v in self.registry.players.items() if v.status in ('Playing', 'Paused')}
+        if self.preferred not in visible:
+            self.preferred = None
+        self.player = visible.get(self.preferred) or choose(visible.values())
+        if not self.player:
+            if self.pop:
+                self.pop.destroy()
+            self.cover_ticket = self.url = self.pixbuf = None
+            self.hide()
+            return
+        title, artist, url, length = self.player.track
+        self.title.set_text(title)
+        self.artist.set_text(artist)
+        self.update_buttons(self.buttons, 15)
+        if url != self.url:
+            self.load_cover(url)
+        self.show()
+        if self.pop:
+            self.big_title.set_text(title)
+            self.big_artist.set_text(artist)
+            self.updating = True
+            self.source.remove_all()
+            self.source.append('auto', 'Automático · ' + self.player.name[:20])
+            for number, (key, player) in enumerate(visible.items(), 1):
+                self.source.append(key, f'{number} · {player.name[:24]}')
+            self.source.set_active_id(self.preferred or 'auto')
+            self.source.set_visible(len(visible) > 1)
+            self.provider_name.set_text(self.player.name.upper()[:25])
+            self.provider_name.set_visible(len(visible) == 1)
+            self.updating = False
+            self.update_buttons(self.full_buttons, 24)
+            self.player.sync_position(self.on_position)
+            self.progress()
+
+    def load_cover(self, url):
+        self.url, self.pixbuf = url, None
+        ticket = self.cover_ticket = object()
+        self.queue_draw()
+        if self.pop:
+            self.large.queue_draw()
+        if self.loading:
+            self.loading.cancel()
+        if not url:
+            return
+        from .covers import download, LIMIT, COVER
+        path = Gio.File.new_for_uri(url).get_path() if url.startswith('file:///') else None
+        if not path and not (self.remote and COVER.fullmatch(url)):
+            return
+
+        def read():
+            try:
+                if path:
+                    info = os.stat(path)
+                    if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT:
+                        return
+                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 400, 400, True)
+                else:
+                    data = download(url)
+                    if not data:
+                        return
+                    stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
+                    pixbuf = GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 400, 400, True, None)
+                GLib.idle_add(loaded, pixbuf)
+            except (GLib.Error, OSError, ValueError):
+                return
+
+        def loaded(pixbuf):
+            if ticket is self.cover_ticket:
+                self.pixbuf = pixbuf
+                self.cover.queue_draw()
+                if self.pop:
+                    self.large.queue_draw()
+
+        if self.loader is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self.loader = ThreadPoolExecutor(max_workers=1)
+        self.loading = self.loader.submit(read)
+
+    def select_player(self, combo):
+        if not self.updating and self.pop:
+            choice = combo.get_active_id()
+            self.preferred = None if choice == 'auto' else choice
+            self.refresh()
+
+    def move_position(self, area, event):
+        if self.player and event.button == 1:
+            self.player.seek(event.x / max(1, area.get_allocated_width()))
+        return True
+
+    def expand(self, *_):
+        if not self.player or self.pop:
+            return
+        box = column(8)
+        self.provider_name = line('', 'caption')
+        box.add(self.provider_name)
+        self.source = Gtk.ComboBoxText()
+        self.source.connect('changed', self.select_player)
+        box.add(self.source)
+        self.large = self.art(260)
+        self.large.set_halign(Gtk.Align.CENTER)
+        box.add(self.large)
+        self.big_title = line('', 'heading', 22)
+        self.big_artist = line('', 'minor', 28)
+        box.add(self.big_title)
+        box.add(self.big_artist)
+        self.bar = Gtk.ProgressBar()
+        self.seek_area = Gtk.EventBox()
+        self.seek_area.connect('button-press-event', self.move_position)
+        self.bar.set_valign(Gtk.Align.CENTER)
+        self.seek_area.set_size_request(-1, 18)
+        self.seek_area.add(self.bar)
+        box.add(self.seek_area)
+        self.last_sync = time.time()
+        self.time = line('', 'minor')
+        box.add(self.time)
+        controls = Gtk.Box(spacing=21, halign=Gtk.Align.CENTER)
+        self.full_buttons = self.controls(controls, 24)
+        box.add(controls)
+        self.pop = popup(self.anchor, box)
+        self.pop.connect('destroy', self.collapsed)
+        self.timer = GLib.timeout_add_seconds(1, self.progress)
+        self.refresh()
+
+    def collapsed(self, *_):
+        self.pop = None
+        GLib.source_remove(self.timer)
+
+    def on_position(self, player):
+        if self.pop and self.player is player:
+            self.progress()
+
+    def progress(self):
+        elapsed, total = self.player.elapsed(), self.player.track[3]
+        valid = elapsed is not None and total > 0
+        if abs(time.time() - self.last_sync) > 12:
+            self.player.sync_position()
+            self.last_sync = time.time()
+        self.seek_area.set_visible(valid)
+        self.seek_area.set_sensitive(self.player.can_seek())
+        self.seek_area.set_tooltip_text('Clique para avançar ou retroceder' if self.player.can_seek() else None)
+        self.bar.set_visible(valid)
+        self.time.set_visible(valid)
+        if valid:
+            self.bar.set_fraction(min(1, elapsed / total))
+            self.time.set_text(clock(min(elapsed, total)) + '  /  ' + clock(total))
+        return True
