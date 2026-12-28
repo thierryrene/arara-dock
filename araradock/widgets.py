@@ -383,15 +383,24 @@ class Metrics(Gtk.Button):
         return True
 
 
-def brief_speed(rate):
-    """speed() kept within ten characters, for a tile that must not change width."""
-    if rate >= 1023.5 * 2**20:
-        return f'{rate / 2**30:.1f} GiB/s'
-    return f'{rate / 2**20:.0f} MiB/s' if rate >= 99.95 * 2**20 else speed(rate)
+def compact(size, smallest=0):
+    """At most four characters with a one-letter binary unit: 850M, 1,2G. Nothing below the
+    smallest unit (an index into BKMGT) is shown."""
+    units = 'BKMGT'
+    index = smallest
+    size /= 1024 ** smallest
+    while size >= 999.5 and index < len(units) - 1:
+        size, index = size / 1024, index + 1
+    decimals = 1 if index > smallest and size < 9.95 else 0
+    return f'{size:.{decimals}f}'.replace('.', ',') + units[index]
 
 
 def volume(size):
     return f'{size / 2**10:.0f} KiB' if size < 1023.5 * 2**10 else amount(size)
+
+
+# Letters for the tile, in the order of Traffic.totals(); the tooltip spells them out.
+PERIODS = ('H', 'S', 'M')
 
 
 DIRECTIONS = (('↓', 'Download', 'download', (.33, .93, .78)),
@@ -401,26 +410,50 @@ DIRECTIONS = (('↓', 'Download', 'download', (.33, .93, .78)),
 class Network(Gtk.Button):
     def __init__(self, traffic):
         """traffic outlives this widget, so a rebuild keeps the history."""
-        super().__init__(tooltip_text='Rede • velocidade e consumo')
+        super().__init__(tooltip_text='H hoje, S semana, M mês: download + upload desde o início dos registros')
         styled(self, 'tile', 'usage', 'network')
         self.get_accessible().set_name('Rede')
         self.traffic = traffic
         self.set_valign(Gtk.Align.CENTER)  # Same band as the other tiles.
         self.pop = None
         self.detail = False
-        rows = column(0)
-        rows.set_valign(Gtk.Align.CENTER)
-        rows.set_homogeneous(True)
-        rows.set_size_request(-1, 38)  # The height of the dial beside it.
+        rates = column(0)
+        rates.set_homogeneous(True)
         self.compact = []
         for arrow, _, kind, _ in DIRECTIONS:
-            row = Gtk.Box(spacing=4)
+            row = Gtk.Box()
             row.add(line(arrow, kind))
-            value = fixed(10, 0, 'number')  # Fits "1023 KiB/s"; starts beside its arrow.
+            value = fixed(6, 0, 'rate')  # Fits "999M/s".
             row.add(value)
-            rows.add(row)
+            rates.add(row)
             self.compact.append(value)
-        self.add(rows)
+        totals = column(0)  # Download plus upload, in the small print beside the rates.
+        totals.set_homogeneous(True)
+        self.period_totals = []
+        for letter in PERIODS:
+            row = Gtk.Box(spacing=1)
+            name = line(letter, 'period')
+            name.set_size_request(8, -1)
+            name.set_xalign(.5)
+            row.add(name)
+            value = fixed(5, 1, 'total')  # Fits "999M".
+            row.pack_end(value, False, False, 0)
+            totals.add(row)
+            self.period_totals.append(value)
+        self.face = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER)
+        self.face.add(rates)
+        self.face.add(totals)
+        # Never drawn: its size is what the tile had with the rates alone, and the stack keeps
+        # it, so the totals did not widen the dock on any font.
+        room = Gtk.Box(spacing=4)
+        room.add(line(DIRECTIONS[0][0], 'download'))
+        room.add(fixed(10, 0, 'number'))
+        stack = Gtk.Stack(valign=Gtk.Align.CENTER)
+        stack.set_size_request(-1, 38)  # The height of the dial beside it.
+        stack.add(self.face)
+        stack.add(room)
+        self.room = room
+        self.add(stack)
         self.connect('clicked', self.expand)
         self.timer = GLib.timeout_add_seconds(1, self.tick)
         self.connect('destroy', lambda *_: GLib.source_remove(self.timer))
@@ -436,7 +469,12 @@ class Network(Gtk.Button):
     def refresh(self):
         rate = self.traffic.rate
         for i, label in enumerate(self.compact):
-            text = '—' if rate is None else brief_speed(rate[i])
+            text = '—' if rate is None else compact(rate[i]) + '/s'
+            if label.get_text() != text:
+                label.set_text(text)
+        # Days already in memory; the history file is not read again.
+        for label, (down, up) in zip(self.period_totals, self.traffic.totals()):
+            text = compact(down + up, smallest=2)  # From MiB: not every packet.
             if label.get_text() != text:
                 label.set_text(text)
         if self.detail:
