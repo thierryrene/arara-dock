@@ -525,6 +525,42 @@ class Components(unittest.TestCase):
         self.dock.reveal()
         self.at_rest()
 
+    def test_bounce_of_a_menu_action_and_of_a_dropped_file(self):
+        apps = self.dock.apps
+        apps.error = Mock()
+        tile = apps.launchers()[0]
+        info = tile.info = self.fake_entry('private')
+        private = SimpleNamespace(kind='action', arg='private')
+        apps.run_item(None, private, tile.group_key)
+        self.assertIn(tile.desktop_id, apps.launching)
+        self.assertIn(tile.group_key, apps.bouncer.bounces)
+        apps.end_launch(tile.desktop_id)
+        self.frame(0)
+        self.at_rest()
+        info.launch_action.side_effect = GLib.Error('falhou')
+        apps.run_item(None, private, tile.group_key)
+        self.assertFalse(apps.launching)
+        self.frame(0)
+        self.at_rest()
+        tile.xids = (7,)  # Running: its actions may well open nothing, a file does.
+        info.launch_action.side_effect = None
+        apps.run_item(None, private, tile.group_key)
+        self.at_rest()
+        info.get_categories.return_value = ''
+        info.get_commandline.return_value = 'editor %U'
+        info.get_supported_types.return_value = ['text/plain']
+        with patch('araradock.apps.files_to_open', side_effect=lambda uris, *_: uris):
+            self.assertTrue(apps.open_with(tile, ['file:///tmp/nota.txt'], 0))
+            self.assertFalse(apps.launching)
+            self.frame(0)
+            self.frame(.5)
+            self.assertGreater(tile.rise, 15)
+            apps.bouncer.clear()
+            info.launch_uris.side_effect = GLib.Error('falhou')
+            self.assertFalse(apps.open_with(tile, ['file:///tmp/nota.txt'], 0))
+        self.frame(0)
+        self.at_rest()
+
     def test_a_higher_counter_is_a_new_request(self):
         apps, entries = self.dock.apps, self.dock.entries
         tile = apps.launchers()[0]

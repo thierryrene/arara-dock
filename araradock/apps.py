@@ -660,7 +660,10 @@ class Apps(Gtk.Box):
         elif btn is None or btn.info is None:
             return
         elif item.kind == 'action':
-            self.launch(btn.info, item.arg)
+            if not btn.xids and btn.desktop_id:
+                self.expect_window(btn)
+            if not self.launch(btn.info, item.arg):
+                self.end_launch(btn.desktop_id)
         elif item.kind == 'open':
             self.open_new(btn, btn.info)
         elif not self.prefs['locked']:
@@ -910,12 +913,15 @@ class Apps(Gtk.Box):
         key = btn.desktop_id
         if key and not btn.xids and key not in self.launching:
             self.expect_window(btn)
+        elif btn.xids:
+            self.bouncer.open(btn.group_key)
         context = Gdk.Display.get_default().get_app_launch_context()
         context.set_timestamp(timestamp)
         try:
             app.launch_uris(uris, context)
         except GLib.Error as exc:
             self.end_launch(key)
+            self.bouncer.opened(btn.group_key)
             self.error(exc.message)
             return False
         return True
