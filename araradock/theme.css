@@ -169,6 +169,10 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .shelf label.upload:backdrop, .arara .panel label.upload:backdrop {
     color: #70bdff; font-size: 13px; font-weight: 800;
 }
+/* The network tile fits rates and totals where the rates alone were, hence the small print. */
+.arara .shelf label.rate { font-size: 11.5px; font-weight: 700; font-feature-settings: "tnum"; }
+.arara .shelf label.total { font-size: 10px; font-weight: 700; font-feature-settings: "tnum"; }
+.arara .shelf label.period { font-size: 10px; font-weight: 500; opacity: .75; }
 .arara .neve label.download, .arara .neve label.download:backdrop { color: #0d7a62; }
 .arara .neve label.upload, .arara .neve label.upload:backdrop { color: #1462a8; }
 

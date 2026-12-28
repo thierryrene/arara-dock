@@ -518,15 +518,64 @@ class Components(unittest.TestCase):
             rect = network.get_allocation()
             seen.append((rect.x, rect.width, self.dock.shelf.get_preferred_width()))
             for label in network.compact:
-                self.assertLessEqual(len(label.get_text()), 10, label.get_text())
+                self.assertLessEqual(len(label.get_text()), 6, label.get_text())
                 self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
         self.assertEqual(seen, seen[:1] * len(seen))
-        self.assertEqual(texts(), ['3.0 GiB/s'] * 2)
+        self.assertEqual(texts(), ['3,0G/s'] * 2)
         with patch.object(Gtk.Label, 'set_text') as changed:
             network.refresh()
             changed.assert_not_called()
         heights = network.get_allocated_height(), self.dock.metrics.get_allocated_height()
         self.assertLessEqual(abs(heights[0] - heights[1]), 2, heights)
+
+    def test_network_tile_shows_totals(self):
+        network, tick = self.fake_traffic()
+        texts = lambda: [label.get_text() for label in network.period_totals]
+        self.assertEqual(texts(), ['0M', '1M', '4,0G'])
+        self.assertEqual(network.get_tooltip_text(), 'H hoje, S semana, M mês: download + upload '
+                                                     'desde o início dos registros')
+        tick(3 * 2**20, 2**20)
+        self.assertEqual(texts(), ['4M', '5M', '4,0G'])
+        tick(3 * 2**20 + 100, 2**20 + 100)
+        settle()
+        # The same traffic again: bytes are counted, no text changes and nothing is laid out.
+        with patch.object(Gtk.Label, 'set_text') as changed:
+            before = network.traffic.totals()[0]
+            tick(3 * 2**20 + 200, 2**20 + 200)
+            self.assertNotEqual(network.traffic.totals()[0], before)
+            changed.assert_not_called()
+        width = network.get_allocated_width(), self.dock.shelf.get_preferred_width()
+        for size in (999 * 2**20, 999 * 2**30, 999 * 2**40):
+            network.traffic.days = {'2026-12-30': (size, 0)}
+            network.refresh()
+            network.traffic.rate = (size / 2**10, size)  # Widest units in both rows.
+            for label in network.compact:
+                label.set_text('999M/s')
+            settle()
+            self.assertEqual((network.get_allocated_width(),
+                              self.dock.shelf.get_preferred_width()), width, texts())
+            self.assertLessEqual(network.face.get_preferred_width()[1],
+                                 network.room.get_preferred_width()[1])
+            for label in network.compact + network.period_totals:
+                self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
+
+    def rates_only_width(self):
+        """Width of the network tile as it was before the totals: an arrow and ten digits."""
+        tile = Gtk.Button()
+        for name in ('tile', 'usage', 'network'):
+            tile.get_style_context().add_class(name)
+        row = Gtk.Box(spacing=4)
+        arrow, value = Gtk.Label(label='↓'), Gtk.Label(width_chars=10, max_width_chars=10)
+        arrow.get_style_context().add_class('download')
+        value.get_style_context().add_class('number')
+        row.add(arrow)
+        row.add(value)
+        tile.add(row)
+        self.dock.shelf.add(tile)
+        tile.show_all()
+        width = tile.get_preferred_width()[1]
+        tile.destroy()
+        return width
 
     def test_network_panel_shows_speed_and_totals(self):
         network, tick = self.fake_traffic()
@@ -582,8 +631,24 @@ class Components(unittest.TestCase):
         dock.music.refresh()
         settle()
         self.assertIsNotNone(dock.network)
-        self.assertLessEqual(dock.shelf.get_preferred_width()[1],
-                             dock_width(dock.workarea().width))
+        for size in (36, 42, 52):  # 36 is not offered, but crowded docks shrink icons.
+            for edge in ('top', 'bottom'):
+                with self.subTest(size=size, edge=edge):
+                    dock.saved = dict(self.prefs, size=size, edge=edge,
+                                      theme='vidro' if edge == 'bottom' else 'noite')
+                    dock.build()
+                    dock.music.registry.players = {'demo': self.fake_player()}
+                    dock.music.refresh()
+                    settle(20)
+                    network = dock.network
+                    self.assertLessEqual(dock.shelf.get_preferred_width()[1],
+                                         dock_width(dock.workarea().width))
+                    # The totals took no width from the dock and no height from the band.
+                    self.assertEqual(network.get_preferred_width()[1], self.rates_only_width())
+                    self.assertEqual(network.get_allocated_height(),
+                                     dock.metrics.get_allocated_height())
+                    for label in network.compact + network.period_totals:
+                        self.assertFalse(label.get_layout().is_ellipsized(), label.get_text())
 
     def test_tracks_and_values_do_not_resize_the_shelf(self):
         dock = self.dock
