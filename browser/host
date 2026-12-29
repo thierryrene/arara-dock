@@ -8,7 +8,9 @@ from gi.repository import Gio, GLib
 
 FAMILY = os.path.basename(sys.argv[0]).split('-')[-1]
 if FAMILY not in ('Chrome', 'Chromium', 'Firefox'):
-    sys.exit('Use o registro do navegador no Arara.')
+    # Copied alone to the data folder, this file has no catalog to read: it speaks both languages.
+    sys.exit('Use o registro do navegador no Arara.\n'
+             'Register the browser with Arara first.')
 XML = """<node><interface name="io.github.thierryrene.AraraDock.Tabs">
 <method name="Request"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>"""

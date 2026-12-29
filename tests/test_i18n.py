@@ -1,6 +1,7 @@
 """The language of the interface, its catalogs, and a watch for text that skips translation."""
 import ast
 import gettext
+import json
 import re
 import unittest
 from datetime import date, datetime
@@ -343,6 +344,30 @@ class Untranslated(unittest.TestCase):
         for path in sorted((ROOT / 'araradock').glob('*.py')) + [ROOT / 'arara-dock']:
             found += bypasses(path.read_text(encoding='utf8'), path.name)
         self.assertEqual(found, [], 'Wrap these in tr(), or in later() if made on import.')
+
+    def test_browser_extension(self):
+        """Read by the browser, so its texts are in the format of extensions."""
+        for browser in ('chrome', 'firefox'):
+            folder = ROOT / 'browser' / browser
+            manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf8'))
+            # As in the dock, English is for whoever has a language that is missing.
+            self.assertEqual(manifest['default_locale'], i18n.FALLBACK)
+            self.assertEqual((manifest['name'], manifest['description']),
+                             ('__MSG_name__', '__MSG_description__'))
+            said = {path.parent.name: {key: entry['message'] for key, entry in
+                                       json.loads(path.read_text(encoding='utf8')).items()}
+                    for path in folder.glob('_locales/*/messages.json')}
+            self.assertEqual(set(said), set(i18n.LANGUAGES))
+            self.assertEqual(said['pt_BR']['name'], 'Arara • Guias')
+            self.assertEqual(said['en']['name'], 'Arara • Tabs')
+            for texts in said.values():
+                self.assertEqual(set(texts), {'name', 'description'})
+            self.assertEqual(bypasses(repr(manifest)), [], browser)
+        # The host is copied alone, without catalogs: its only message is in both languages.
+        found = [text for text in bypasses((ROOT / 'browser/host').read_text(encoding='utf8'))
+                 if 'Invalid request' not in text]  # That one answers a program, over D-Bus.
+        self.assertEqual(len(found), 1, found)
+        self.assertRegex(found[0], 'Use o registro.*Register the browser')
 
     def test_the_search_finds_what_it_should(self):
         for bad in ("x = 'Lixeira indisponível'", "label.set_text('Abrir')", "Gtk.Label(label='Abrir')",
