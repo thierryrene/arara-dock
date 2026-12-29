@@ -5,6 +5,10 @@
 /* The outline of the highlighted window, bright on every theme, and what is under a panel's menu. */
 @define-color arara_spotlight #a7cfff;
 @define-color arara_panel #252f44;
+/* The curves and the network arrows of a panel, and its core bars. */
+@define-color arara_download #54edc7;
+@define-color arara_upload #70bdff;
+@define-color arara_core #58e5cc;
 /* The same accent on the bar, in a shade of its own. */
 @define-color arara_bar #ffffff;
 @define-color arara_bar_ink #000000;
@@ -67,13 +71,10 @@ window.arara { background: transparent; }
 .arara .panel progressbar, .arara .panel scrollbar, .arara .panel scrollbar slider { color: inherit; }
 .arara .panel progressbar trough { min-height: 5px; border: none; background: alpha(currentColor,.17); border-radius: 5px; }
 .arara .panel progressbar progress { min-height: 5px; border: none; background: currentColor; border-radius: 5px; }
-.arara .panel progressbar.core progress { background: #58e5cc; }
-.arara .panel.light progressbar.core progress { background: #0a6a55; }
+.arara .panel progressbar.core progress { background: @arara_core; }
 /* The curves, painted by widgets.py in the colours of the network arrows. */
-.arara .panel .curve { color: #54edc7; }
-.arara .panel .curve.ram, .arara .panel .curve.upload { color: #70bdff; }
-.arara .panel.light .curve { color: #0d7a62; }
-.arara .panel.light .curve.ram, .arara .panel.light .curve.upload { color: #1462a8; }
+.arara .panel .curve { color: @arara_download; }
+.arara .panel .curve.ram, .arara .panel .curve.upload { color: @arara_upload; }
 .arara .panel scrollbar, .arara .panel scrollbar trough { background: transparent; border-color: transparent; }
 .arara .panel scrollbar slider { background-color: alpha(currentColor,.5); border-color: transparent; }
 .arara .panel scrollbar slider:hover, .arara .panel scrollbar slider:active { background-color: alpha(currentColor,.75); }
@@ -287,6 +288,8 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .shelf label.period { font-size: 10px; font-weight: 500; opacity: .75; }
 .arara .light label.download, .arara .light label.download:backdrop { color: #0d7a62; }
 .arara .light label.upload, .arara .light label.upload:backdrop { color: #1462a8; }
+.arara .panel label.download, .arara .panel label.download:backdrop { color: @arara_download; }
+.arara .panel label.upload, .arara .panel label.upload:backdrop { color: @arara_upload; }
 /* The same widgets in a column: no room for side padding, small print and the ring's colours. */
 .arara .side button.tile, .arara .side.clear button.usage { padding: 4px 2px; }
 .arara .side .clock, .arara .side .battery { padding: 4px 0; }

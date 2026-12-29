@@ -11,9 +11,9 @@ from araradock.core import battery, cpu_temperature, disk_usage, load_average, u
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
 from araradock.core import OPTIONS, body_alpha
-from araradock.themes import (ACCENTS, BADGE, BLACK, SELECTED, SHIPPED, TRACK, TRACK_ALPHA, WHITE,
-                             Library, colour, contrast, faintest, highlights, indicator, ink, middle,
-                             mix, plate, progress, spotlight)
+from araradock.themes import (ACCENTS, BADGE, BLACK, CORE, CORE_TRACK, CURVES, SELECTED, SHIPPED, TRACK,
+                             TRACK_ALPHA, WHITE, Library, colour, contrast, curves, faintest,
+                             highlights, indicator, ink, middle, mix, plate, progress, spotlight)
 from araradock.core import search
 from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
@@ -680,6 +680,17 @@ class Contrast(unittest.TestCase):
         css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
         fills = re.findall(r':selected \{[^}]*background: alpha\(@arara_accent,([.\d]+)\)', css)
         self.assertEqual([float(fill) for fill in fills], [SELECTED] * 2)  # Rows and cards.
+
+    def test_the_curves_keep_their_usual_colours_in_the_shipped_themes(self):
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        track = re.search(r'progressbar trough \{[^}]*background: alpha\(currentColor,([.\d]+)\)', css)
+        self.assertEqual(float(track[1]), CORE_TRACK)
+        named = tuple(colour(re.search(r'arara_%s (#\w{6});' % name, css)[1])
+                      for name in ('download', 'upload', 'core'))
+        self.assertEqual(named, CURVES['dark'] + (CORE['dark'],))
+        for key, theme in SHIPPED.items():
+            self.assertEqual(curves(Library().compose(dict(theme=key))),
+                             CURVES[theme.mode] + (CORE[theme.mode],), key)
 
     def test_badge_and_urgency_on_every_theme(self):
         for red in BADGE:

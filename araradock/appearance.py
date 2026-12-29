@@ -6,8 +6,8 @@ one signal of the desktop settings. Nothing is ever polled.
 import sys
 from gi.repository import Gdk, Gio, GLib, Gtk
 from .i18n import tr
-from .themes import (Library, BASE, faintest, hexadecimal, highlights, indicator, ink, mix, plate,
-                     spotlight, system_is_dark)
+from .themes import (Library, BASE, curves, faintest, hexadecimal, highlights, indicator, ink, mix,
+                     plate, spotlight, system_is_dark)
 
 INTERFACE = 'org.gnome.desktop.interface'
 KEYS = ('color-scheme', 'gtk-theme')
@@ -123,8 +123,9 @@ class Appearance:
     def paint(self, look, opacity):
         # The bar is not as solid as the panels, so it has its own shade of the same accent.
         bar = indicator(look)
-        colours = zip(('accent', 'mark', 'bar', 'bar_ink', 'panel', 'spotlight'),
-                      highlights(look) + (bar, ink(bar), look.panel.body, spotlight(look)))
+        colours = zip(('accent', 'mark', 'download', 'upload', 'core', 'bar', 'bar_ink', 'panel',
+                       'spotlight'), highlights(look) + curves(look) + (
+                           bar, ink(bar), look.panel.body, spotlight(look)))
         rules = ' '.join('@define-color arara_%s %s;' % (name, hexadecimal(rgb))
                          for name, rgb in colours)
         if look.theme.floating:

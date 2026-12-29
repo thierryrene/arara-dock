@@ -7,7 +7,7 @@ from araradock.core import OPTIONS, Process
 from araradock.dock import Gtk
 from araradock.lyrics import Lyrics
 from araradock.overview import Overview
-from araradock.themes import SHIPPED_IDS, contrast
+from araradock.themes import SHIPPED_IDS, contrast, parse
 from araradock.widgets import Panel
 from .floating import HOVER, stripes
 from .render import capture
@@ -241,44 +241,65 @@ class ThemedPanels:
                 behind = self.seen(stripes, view)(card.area)
             self.assertShows(over, behind, 'text', figures, part=card.note, **case)
 
+    def assertPanels(self, theme, figures):
+        """Every kind of panel with that theme, at rest and with its rows pointed at and chosen."""
+        seen, bars = set(), 0
+        for name, panel in self.every_panel(theme):
+            seen.add(name)
+            case = dict(theme=theme, panel=name)
+            parts = [(part, kind_of(part)) for part in everything(panel)]
+            parts = [(part, kind) for part, kind in parts if kind]
+            self.assertGreater(len(parts), 1)
+            with self.subTest(**case):
+                self.assertSolid(panel)
+            self.assertReads(panel, parts, figures, state='rest', **case)
+            bars += self.assertBars(panel, **case)
+            capture(panel, 'panel-%s-%s' % (theme, name))
+            # What is pointed at and what is chosen, one of them the window in use.
+            rows = getattr(panel, 'listing', panel.get_child()).get_children()[:2]
+            if name in ('folder', 'clipboard', 'list', 'cards', 'trash'):
+                for row in rows:
+                    row.set_state_flags(HOVER, False)
+                if name != 'trash':
+                    (panel.listing.select_child if name == 'cards'
+                     else panel.listing.select_row)(rows[1])
+                self.idle()
+                inside = {part for row in rows for part in everything(row)}
+                self.assertReads(panel, [pair for pair in parts if pair[0] in inside], figures,
+                                 state='chosen', **case)
+            if name == 'players':
+                self.assertMenu(self.dock.music.source, figures, **case)
+            if name == 'cards':
+                panel.listing.select_child(panel.listing.get_child_at_index(2))
+                self.idle()
+                self.assertNotes(panel, figures, **case)
+                self.assertSearch(panel, figures, **case)
+        self.assertEqual(seen, KINDS)
+        self.assertGreater(bars, 8)
+
+    def report(self, figures):
+        for (theme, kind), (ratio, panel, part) in sorted(figures.items()):
+            print('panels, %s: %s at least %.2f:1 (%s, %r)' % (theme, kind, ratio, panel, part))
+
     def test_every_panel_reads_in_every_theme(self):
         figures = {}
         for theme in SHIPPED_IDS:
-            seen, bars = set(), 0
-            for name, panel in self.every_panel(theme):
-                seen.add(name)
-                case = dict(theme=theme, panel=name)
-                parts = [(part, kind_of(part)) for part in everything(panel)]
-                parts = [(part, kind) for part, kind in parts if kind]
-                self.assertGreater(len(parts), 1)
-                with self.subTest(**case):
-                    self.assertSolid(panel)
-                self.assertReads(panel, parts, figures, state='rest', **case)
-                bars += self.assertBars(panel, **case)
-                capture(panel, 'panel-%s-%s' % (theme, name))
-                # What is pointed at and what is chosen, one of them the window in use.
-                rows = getattr(panel, 'listing', panel.get_child()).get_children()[:2]
-                if name in ('folder', 'clipboard', 'list', 'cards', 'trash'):
-                    for row in rows:
-                        row.set_state_flags(HOVER, False)
-                    if name != 'trash':
-                        (panel.listing.select_child if name == 'cards'
-                         else panel.listing.select_row)(rows[1])
-                    self.idle()
-                    inside = {part for row in rows for part in everything(row)}
-                    self.assertReads(panel, [pair for pair in parts if pair[0] in inside], figures,
-                                     state='chosen', **case)
-                if name == 'players':
-                    self.assertMenu(self.dock.music.source, figures, **case)
-                if name == 'cards':
-                    panel.listing.select_child(panel.listing.get_child_at_index(2))
-                    self.idle()
-                    self.assertNotes(panel, figures, **case)
-                    self.assertSearch(panel, figures, **case)
-            self.assertEqual(seen, KINDS)
-            self.assertGreater(bars, 8)
-        for (theme, kind), (ratio, panel, part) in sorted(figures.items()):
-            print('panels, %s: %s at least %.2f:1 (%s, %r)' % (theme, kind, ratio, panel, part))
+            self.assertPanels(theme, figures)
+        self.report(figures)
+
+    def test_the_panels_read_in_a_theme_that_does_not(self):
+        """Files of the user: the text is lost on the rim, which only the panels show, or the mode
+        is not what the colours are."""
+        figures = {}
+        for name, data in (
+                ('borda', dict(mode='light', body='#f8fcff', rim='#102030', text='#112641',
+                               reflection='#ffffff', panel='noite', floating=True)),
+                ('modo', dict(mode='light', body='#202838', rim='#101828', text='#f7fbff',
+                              reflection='#ffffff'))):
+            theme = parse(data, 'user:' + name, name)[0]
+            with patch.dict(self.dock.themes.library.user, {theme.id: theme}):
+                self.assertPanels(theme.id, figures)
+        self.report(figures)
 
     def test_no_opacity_makes_a_panel_see_through(self):
         for theme in ('transparente', 'vidro', 'neve'):
