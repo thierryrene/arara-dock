@@ -592,7 +592,7 @@ flowchart LR
 | [`trashbin.py`](araradock/trashbin.py), [`trashtile.py`](araradock/trashtile.py) | Counting, filling and emptying the trash, and its tile |
 | [`folders.py`](araradock/folders.py), [`stacks.py`](araradock/stacks.py), [`background.py`](araradock/background.py) | Reading folders, their tiles and panel, and disk work off the interface |
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Clipboard history in memory, and its tile |
-| [`clocktile.py`](araradock/clocktile.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Clock, battery, workspaces and show desktop |
+| [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Clock, battery, workspaces and show desktop |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | MPRIS players, and optional covers from the known hosts |
 | [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
