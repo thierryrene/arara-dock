@@ -37,6 +37,24 @@ def child(code, *args):
     return json.loads(done.stdout)
 
 
+# The cover code of the player tile, without a display. Not a Mock: unittest.mock loads ssl by itself.
+PLAYER = '''
+import json, sys
+from types import SimpleNamespace as Fake
+from gi.repository import GLib
+from araradock import covers
+from araradock.widgets import Music
+loop = GLib.MainLoop()
+music = Fake(queue_draw=lambda: None, pop=None, loading=None, loader=None, remote=True,
+             cover=Fake(queue_draw=loop.quit))
+GLib.timeout_add_seconds(50, lambda: sys.exit('no cover'))
+def load(url):
+    Music.load_cover(music, url)
+    loop.run()
+    return music.pixbuf and music.pixbuf.get_width()
+'''
+
+
 class Bounded(unittest.TestCase):
     def test_lengths_around_the_limit(self):
         limit = 3 * PIECE + 5
@@ -93,7 +111,8 @@ class Answers(unittest.TestCase):
             for body, kind in [(data, 'plain'), (data + b' ', 'failed')]:
                 self.answer(io.BytesIO(body).read)
                 self.assertEqual(lyrics.fetch('/api/get?x').kind, kind)
-            self.answer(Mock(side_effect=[data[:5], ConnectionResetError]))
+            # What came before the failure is a whole answer by itself, and still not used.
+            self.answer(Mock(side_effect=[data, ConnectionResetError]))
             self.assertEqual(lyrics.fetch('/api/get?x'), lyrics.FAILED)
 
 
@@ -150,29 +169,28 @@ class Decoding(unittest.TestCase):
                 self.assertIsNone(artwork.scaled(io.BytesIO(png(1500, 1500))))
 
     def test_large_cover_leaves_no_memory_behind(self):
-        """Decoded here it would take 26 MiB, and the second one would stay in the arena."""
+        """Through the player, from a file and from the network. Decoded here it would take 26 MiB."""
         with TemporaryDirectory() as folder:
             for name, side in (('small', 640), ('large', 3000)):
                 (Path(folder) / name).write_bytes(png(side, side))
-            grown = child('''
-import json, sys, threading
-from araradock.artwork import scaled
-def load(name):
-    with open(sys.argv[1] + '/' + name, 'rb', buffering=0) as stream:
-        assert scaled(stream).get_width() == 400
+            for origin in ('file', 'network'):
+                with self.subTest(origin):
+                    widths, grown = child(PLAYER + '''
+from pathlib import Path
+folder, origin = Path(sys.argv[1]), sys.argv[2]
+covers.download = lambda url: (folder / url.rsplit('/', 1)[1].strip('0')).read_bytes()
+def show(name):
+    return load((folder / name).as_uri() if origin == 'file' else
+                'https://i.scdn.co/image/' + name.rjust(8, '0'))
 def peak():
     return next(int(row.split()[1]) for row in open('/proc/self/status') if row.startswith('VmHWM'))
-def work():
-    load('small')
-    before = peak()
-    for _ in range(3):
-        load('large')
-    print(json.dumps(peak() - before))
-thread = threading.Thread(target=work)
-thread.start()
-thread.join()
-''', folder)
-        self.assertLess(grown, 12 * 1024)  # kB, at the highest point and not only at the end.
+widths = [show('small')]
+before = peak()
+widths += [show('large') for _ in range(3)]
+print(json.dumps([widths, peak() - before]))
+''', folder, origin)
+                    self.assertEqual(widths, [400] * 4)
+                    self.assertLess(grown, 12 * 1024)  # kB, at the highest point and not only at the end.
 
 
 class Imports(unittest.TestCase):
@@ -180,19 +198,8 @@ class Imports(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = Path(folder) / 'cover.png'
             path.write_bytes(png(640, 640))
-            width, loaded = child('''
-import json, sys
-from types import SimpleNamespace as Fake  # Not a Mock: unittest.mock loads ssl by itself.
-from gi.repository import GLib
-from araradock.widgets import Music
-loop = GLib.MainLoop()
-music = Fake(queue_draw=lambda: None, pop=None, loading=None, loader=None, remote=True,
-             cover=Fake(queue_draw=loop.quit))
-Music.load_cover(music, sys.argv[1])
-GLib.timeout_add_seconds(20, loop.quit)
-loop.run()
-print(json.dumps([music.pixbuf and music.pixbuf.get_width(),
-                  [name for name in ('http.client', 'ssl') if name in sys.modules]]))
+            width, loaded = child(PLAYER + '''
+print(json.dumps([load(sys.argv[1]), [name for name in ('http.client', 'ssl') if name in sys.modules]]))
 ''', path.as_uri())
         self.assertEqual((width, loaded), (400, []))
 
