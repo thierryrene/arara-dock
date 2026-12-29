@@ -156,6 +156,22 @@ class Portraits:
                                             for x, y in ((0, 0), (1, 2), (7, 5)))]
         self.assertEqual(found, [b'\x99\x66\x33\x00', b'\x99\x66\x33\xff', b'\x99\x66\x33\xff'])
 
+    def test_portrait_makes_the_opaque_part_solid(self):
+        # Said to be opaque, because the pixels of a window that is so may well have alpha already.
+        window = self.sketched(500, 300, prepare=lambda window: window.set_visual(
+            window.get_screen().get_rgba_visual()))
+        xid, camera, area = window.get_window().get_xid(), Camera(), (40, 60, 300, 100)
+
+        def alphas():
+            shot = camera.portrait(xid)[0]
+            data, width = pixels(shot), shot.get_width()
+            return [data[(y * width + x) * 4 + 3] for x, y in ((41, 61), (339, 159), (400, 200))]
+        before = alphas()
+        self.assertLess(max(before), 255)
+        with patch('araradock.preview.read_framed',
+                   lambda *arguments: (*read_framed(*arguments)[:2], area)):
+            self.assertEqual(alphas(), [255, 255, before[2]])
+
     def test_window_that_closes_during_the_copy(self):
         camera, window = Camera(), self.sketched(500, 300)
         xid = window.get_window().get_xid()
@@ -173,6 +189,42 @@ class Portraits:
         self.assertIsNone(camera.capture(xid, 220, 140))
         self.assertEqual(self.pixmap_bytes(), held)
         camera.x11 = x11
+        self.assertTrue(camera.portrait(xid))
+
+    def test_window_that_changes_during_the_copy(self):
+        """No X error comes of it, but part of the pixels may be undefined."""
+        camera, window = Camera(), self.sketched(500, 300)
+        xid = window.get_window().get_xid()
+        held, x11 = self.pixmap_bytes(), camera.x11
+
+        class Changed:
+            """libX11, with the window in another state from the moment its pixels are copied."""
+            def __init__(self, **state):
+                self.state, self.copied = state, False
+
+            def __getattr__(self, name):
+                return getattr(x11, name)
+
+            def XCopyArea(self, *arguments):
+                self.copied = True
+                return x11.XCopyArea(*arguments)
+
+            def XGetWindowAttributes(self, display, source, found):
+                answer = x11.XGetWindowAttributes(display, source, found)
+                if self.copied:
+                    for name, value in self.state.items():
+                        setattr(found._obj, name, value)
+                return answer
+        for state in ({'map_state': 0}, {'width': 501}, {'height': 301}):
+            with self.subTest(**state):
+                camera.x11 = Changed(**state)
+                self.assertIsNone(camera.portrait(xid))
+                self.assertTrue(camera.x11.copied)
+                camera.x11 = Changed(**state)
+                self.assertIsNone(camera.capture(xid, 220, 140))
+                self.assertTrue(camera.x11.copied)
+        self.assertEqual(self.pixmap_bytes(), held)
+        camera.x11 = Changed()  # Nothing but the state above made it give up.
         self.assertTrue(camera.portrait(xid))
 
     def test_highlight_leaves_no_memory_behind(self):
