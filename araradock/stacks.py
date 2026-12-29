@@ -7,6 +7,7 @@ from .clipboard import fit
 from .core import MAX_FOLDERS, is_folder
 from .edges import upright
 from .folders import Listing, dropped_folders, folder_name, list_folder, readable
+from .i18n import tr, trn
 from .pins import following, insert, move
 
 FOLDER_TARGET = 'application/x-arara-folder'
@@ -46,7 +47,7 @@ class StackPanel(Panel):
         box = column(8)
         box.set_size_request(320, -1)
         head = Gtk.Box(spacing=8)
-        self.back = button('go-previous', 'Voltar', self.leave_folder)
+        self.back = button('go-previous', tr('Voltar'), self.leave_folder)
         self.back.set_no_show_all(True)
         head.add(self.back)
         # It takes whatever the width of the panel leaves: a small natural width keeps the panel
@@ -63,7 +64,7 @@ class StackPanel(Panel):
         self.note = line('', 'minor')
         self.note.set_no_show_all(True)
         box.add(self.note)
-        self.open_folder = styled(Gtk.Button(label='Abrir pasta'), 'tile')
+        self.open_folder = styled(Gtk.Button(label=tr('Abrir pasta')), 'tile')
         self.open_folder.connect('clicked', lambda *_: self.launch(self.trail[-1]))
         box.add(self.open_folder)
         self.tallest = max(160, min(420, anchor.get_toplevel().workarea().height - 240))
@@ -86,7 +87,7 @@ class StackPanel(Panel):
                 self.show_listing(found)
 
         if not background.run(lambda: list_folder(path), show):
-            self.show_listing(Listing(error='Lendo a pasta…'))
+            self.show_listing(Listing(error=tr('Lendo a pasta…')))
 
     def show_listing(self, found):
         for row in self.listing.get_children():
@@ -105,11 +106,13 @@ class StackPanel(Panel):
         self.listing.show_all()
         note = found.error
         if not note and found.partial:
-            note = 'Pasta muito grande: mostrando parte dela.'
+            note = tr('Pasta muito grande: mostrando parte dela.')
         elif not note and not found.items:
-            note = 'Pasta vazia.'
+            note = tr('Pasta vazia.')
         elif not note and found.total > len(found.items):
-            note = 'Mais %d itens na pasta.' % (found.total - len(found.items))
+            more = found.total - len(found.items)
+            note = trn('Mais {count} item na pasta.', 'Mais {count} itens na pasta.', more)
+            note = note.format(count=more)
         self.note.set_text(note or '')
         self.note.set_visible(bool(note))
         self.scroll.set_visible(bool(found.items))
@@ -156,10 +159,9 @@ class FolderTile(Gtk.Button):
 
     def introduce(self, shared):
         """Its name for a screen reader, with the place when another tile has the same one."""
-        name = 'Pasta ' + folder_name(self.path)
-        if shared:
-            name += ' em ' + readable(os.path.dirname(self.path.rstrip('/')))
-        self.get_accessible().set_name(name)
+        text = tr('Pasta {name} em {place}') if shared else tr('Pasta {name}')
+        self.get_accessible().set_name(text.format(
+            name=folder_name(self.path), place=readable(os.path.dirname(self.path.rstrip('/')))))
 
     def expand(self, *_):
         if self.pop:
@@ -241,7 +243,7 @@ class Stacks(Gtk.Box):
         if self.locked or not paths:
             return False
         if len(self.paths) + len(paths) > MAX_FOLDERS:
-            self.error('Cabem até %d pastas no dock.' % MAX_FOLDERS)
+            self.error(tr('Cabem até {count} pastas no dock.').format(count=MAX_FOLDERS))
             return False
         return self.change(insert(self.paths, paths, before))
 
@@ -260,7 +262,7 @@ class FolderList(Gtk.Box):
         head = Gtk.Box(spacing=8)
         self.title = line('', 'minor')
         head.pack_start(self.title, True, True, 0)
-        self.pin_button = styled(Gtk.Button(label='Fixar pasta…'), 'secondary')
+        self.pin_button = styled(Gtk.Button(label=tr('Fixar pasta…')), 'secondary')
         self.pin_button.connect('clicked', self.choose)
         head.add(self.pin_button)
         self.add(head)
@@ -288,15 +290,17 @@ class FolderList(Gtk.Box):
             label = line(name, width=30)
             label.set_tooltip_text(readable(path))
             row.pack_start(label, True, True, 0)
-            for symbol, tip, step in [('go-up', 'Subir', -1), ('go-down', 'Descer', 1),
-                                      ('list-remove', 'Desafixar', 0)]:
-                btn = button(symbol, tip + ' ' + name,
+            for symbol, tip, step in [('go-up', tr('Subir {name}'), -1),
+                                      ('go-down', tr('Descer {name}'), 1),
+                                      ('list-remove', tr('Desafixar {name}'), 0)]:
+                btn = button(symbol, tip.format(name=name),
                              lambda _, ix=index, offset=step: self.move(ix, offset))
                 btn.set_sensitive(0 <= index + step < len(self.paths))
                 row.add(btn)
             self.rows.add(row)
         self.rows.show_all()
-        self.title.set_text('Pastas no dock · %d de %d' % (len(self.paths), MAX_FOLDERS))
+        self.title.set_text(tr('Pastas no dock · {count} de {limit}').format(
+            count=len(self.paths), limit=MAX_FOLDERS))
         self.pin_button.set_sensitive(len(self.paths) < MAX_FOLDERS)
 
     def move(self, index, step):
@@ -316,9 +320,10 @@ class FolderList(Gtk.Box):
         return True
 
     def choose(self, *_):
-        dialog = Gtk.FileChooserDialog(title='Fixar pasta', transient_for=self.get_toplevel(),
+        dialog = Gtk.FileChooserDialog(title=tr('Fixar pasta'), transient_for=self.get_toplevel(),
                                        action=Gtk.FileChooserAction.SELECT_FOLDER, modal=True)
-        dialog.add_buttons('Cancelar', Gtk.ResponseType.CANCEL, 'Fixar', Gtk.ResponseType.ACCEPT)
+        dialog.add_buttons(tr('Cancelar'), Gtk.ResponseType.CANCEL,
+                           tr('Fixar'), Gtk.ResponseType.ACCEPT)
         dialog.connect('response', self.chosen)
         dialog.show()
 

@@ -3,6 +3,7 @@ import threading
 from pathlib import Path
 from .widgets import BATTERY, Gtk, GLib, line, styled
 from .core import battery
+from .i18n import tr
 
 INTERVAL = 60  # seconds
 
@@ -51,7 +52,9 @@ class Battery(Gtk.Box):
         percent, status = reading
         self.image.set_from_icon_name(icon_name(percent, status), Gtk.IconSize.LARGE_TOOLBAR)
         self.label.set_text(f'{percent}%')
-        text = f'Bateria: {percent}%' + (' · ' + BATTERY[status] if status in BATTERY else '')
+        text = tr('Bateria: {percent}%').format(percent=percent)
+        if status in BATTERY:
+            text += ' · ' + tr(BATTERY[status])
         self.set_tooltip_text(text)
         self.show()
         return False

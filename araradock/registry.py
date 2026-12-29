@@ -8,8 +8,10 @@ from collections import namedtuple
 from pathlib import Path
 
 from .edges import upright
+from .i18n import later, tr
 
 # key is also the preference that turns the widget on; widgets of one group share separators.
+# title and tip are translated where they are shown.
 Spec = namedtuple('Spec', 'key title default factory tip group', defaults=(None, 'tiles'))
 
 
@@ -28,7 +30,7 @@ def media(dock):
     try:
         return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'], column(dock))
     except GLib.Error:
-        print('MPRIS indisponível nesta sessão.', file=sys.stderr)
+        print(tr('MPRIS indisponível nesta sessão.'), file=sys.stderr)
 
 
 def metrics(dock):
@@ -80,19 +82,20 @@ def trash(dock):
 # In the default order on the bar.
 WIDGETS = (
     # In the group of the media tile: both sit with the applications, unseparated.
-    Spec('stacks', 'Pastas fixadas', True, stacks,
-         'Escolha as pastas na página Aplicativos', group='media'),
-    Spec('media', 'Mídia em reprodução', True, media, group='media'),
-    Spec('metrics', 'CPU e memória em tempo real', True, metrics),
-    Spec('network', 'Rede: velocidade e consumo', True, network,
-         'Totais por dia, guardados só neste computador'),
-    Spec('clock', 'Relógio', False, clock),
-    Spec('battery', 'Bateria', False, battery, 'Fica oculta em computadores sem bateria'),
-    Spec('workspaces', 'Espaços de trabalho', False, workspaces),
-    Spec('desktop', 'Mostrar a área de trabalho', False, desktop),
-    Spec('clipboard', 'Histórico da área de transferência', False, clipboard,
-         'Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas'),
-    Spec('trash', 'Lixeira', True, trash, 'Arraste arquivos até ela para movê-los para a lixeira'),
+    Spec('stacks', later('Pastas fixadas'), True, stacks,
+         later('Escolha as pastas na página Aplicativos'), group='media'),
+    Spec('media', later('Mídia em reprodução'), True, media, group='media'),
+    Spec('metrics', later('CPU e memória em tempo real'), True, metrics),
+    Spec('network', later('Rede: velocidade e consumo'), True, network,
+         later('Totais por dia, guardados só neste computador')),
+    Spec('clock', later('Relógio'), False, clock),
+    Spec('battery', later('Bateria'), False, battery, later('Fica oculta em computadores sem bateria')),
+    Spec('workspaces', later('Espaços de trabalho'), False, workspaces),
+    Spec('desktop', later('Mostrar a área de trabalho'), False, desktop),
+    Spec('clipboard', later('Histórico da área de transferência'), False, clipboard,
+         later('Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas')),
+    Spec('trash', later('Lixeira'), True, trash,
+         later('Arraste arquivos até ela para movê-los para a lixeira')),
 )
 BY_KEY = {spec.key: spec for spec in WIDGETS}
 KEYS = tuple(BY_KEY)

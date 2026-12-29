@@ -5,6 +5,7 @@ import unicodedata
 from collections import namedtuple
 
 from .core import fold, is_folder
+from .i18n import tr
 from .pins import clean_uris, local_path
 
 CAP = 40  # rows shown; the rest is one click away in the file manager
@@ -62,11 +63,11 @@ def list_folder(path, cap=CAP, scan_limit=SCAN_LIMIT):
         with os.scandir(path) as found:
             items = heapq.nsmallest(cap, entries(found), key=order)
     except FileNotFoundError:
-        return Listing(error='Esta pasta não existe mais.')
+        return Listing(error=tr('Esta pasta não existe mais.'))
     except PermissionError:
-        return Listing(error='Sem permissão para ler esta pasta.')
+        return Listing(error=tr('Sem permissão para ler esta pasta.'))
     except OSError:
-        return Listing(error='Não foi possível ler esta pasta.')
+        return Listing(error=tr('Não foi possível ler esta pasta.'))
     return Listing(tuple(items), total, partial)
 
 

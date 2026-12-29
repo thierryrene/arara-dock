@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .edges import EDGES, leading, level, upright
+from .i18n import LANGUAGES, later, tr
 from .pins import is_separator
 from .registry import SWITCHES, arrange
 from .themes import ACCENTS, SHIPPED, USER_ID, find
@@ -118,7 +119,7 @@ def cpu_times(line):
     # Linux includes the guest fields in user/nice already.
     key, *values = line.split()
     if key != 'cpu' or len(values) < 4:
-        raise ValueError('Contadores incompletos')
+        raise ValueError(tr('Contadores incompletos'))
     ticks = tuple(map(int, values[:8]))
     return sum(ticks), sum(ticks[3:5])
 
@@ -140,13 +141,13 @@ def memory(text):
         if key in ('MemTotal', 'MemAvailable'):
             value, unit = raw.split()
             if unit != 'kB':
-                raise ValueError('Unidade inesperada')
+                raise ValueError(tr('Unidade inesperada'))
             fields[key] = int(value)
             if len(fields) == 2:
                 break
     total, avail = fields['MemTotal'], fields['MemAvailable']
     if not 0 <= avail <= total or total <= 0:
-        raise ValueError('Contadores inválidos')
+        raise ValueError(tr('Contadores inválidos'))
     return 100 * (total - avail) / total, total - avail, total
 
 
@@ -179,7 +180,7 @@ def parse_stat(data):
     _, opened, name = head.partition(b'(')
     fields = tail.split()
     if not closed or not opened or len(fields) < 22:
-        raise ValueError('Linha de processo incompleta')
+        raise ValueError(tr('Linha de processo incompleta'))
     name = name.decode('utf-8', 'replace')
     name = ''.join(char if char.isprintable() else '?' for char in name)
     return name, int(fields[19]), int(fields[11]) + int(fields[12]), int(fields[21])
@@ -355,17 +356,17 @@ def byte_pair(value):
     """(received, sent) from stored JSON; raises ValueError for anything else."""
     if (not isinstance(value, list) or len(value) != 2
             or not all(type(n) is int and 0 <= n < 2**63 for n in value)):
-        raise ValueError('Contadores inválidos')
+        raise ValueError(tr('Contadores inválidos'))
     return tuple(value)
 
 
 def iso_day(text):
     """The text of a YYYY-MM-DD day; raises ValueError for anything else."""
     if not isinstance(text, str) or len(text) != 10:
-        raise ValueError('Data inválida')
+        raise ValueError(tr('Data inválida'))
     date(int(text[:4]), int(text[5:7]), int(text[8:]))
     if text[4] + text[7] != '--':
-        raise ValueError('Data inválida')
+        raise ValueError(tr('Data inválida'))
     return text
 
 
@@ -692,7 +693,8 @@ def should_hide(mode, fullscreen, overlap, hovered, busy):
 
 
 # Fixed radii in logical pixels; independent of zoom and the number of widgets.
-CORNERS = {4: 'Quase retos', 12: 'Discretos', 20: 'Suaves', 28: 'Clássicos'}
+CORNERS = {4: later('Quase retos'), 12: later('Discretos'), 20: later('Suaves'),
+           28: later('Clássicos')}
 
 
 THUMBNAIL = (220, 140)  # logical pixels of a window preview
@@ -712,7 +714,7 @@ def card_columns(count, available, gap=8):
 
 def absence(minimized, elsewhere):
     """Why a window has no contents to preview, or None if it should have."""
-    return 'Minimizada' if minimized else 'Em outro espaço' if elsewhere else None
+    return tr('Minimizada') if minimized else tr('Em outro espaço') if elsewhere else None
 
 
 def dock_width(available):
@@ -723,16 +725,17 @@ def dock_width(available):
 THEMES = {key: theme.name for key, theme in SHIPPED.items()}
 THEME_KEYS = ('theme', 'theme_light', 'theme_dark')  # These also accept a user theme id.
 OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(THEMES),
-               theme_dark=tuple(THEMES), accent=tuple(ACCENTS), edge=EDGES, size=(32, 42, 52),
+               theme_dark=tuple(THEMES), accent=tuple(ACCENTS), language=('auto', *LANGUAGES),
+               edge=EDGES, size=(32, 42, 52),
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
                hide=('none', 'smart', 'dodge', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
                 netunit='bytes', netscope='physical',
                 corners=12, theme='noite', follow_system=False, theme_light='neve',
-                theme_dark='noite', accent='theme', edge='top', size=42, animations=True,
-                bounce=True, pins=None, folders=[], hover=True, titles=True, tabs=False,
-                alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
+                theme_dark='noite', accent='theme', language='auto', edge='top', size=42,
+                animations=True, bounce=True, pins=None, folders=[], hover=True, titles=True,
+                tabs=False, alerts=False, remote=False, lyrics=False, hide='none', zoom=130, delay=350,
                 opacity=90, fullscreen=True, monitor=-1, profiles={}, workspace=False,
                 monitor_windows=False, badges=True, locked=False, previews=True,
                 highlight=True)
@@ -774,31 +777,31 @@ def is_folder(value):
 
 def validate(data):
     if not isinstance(data, dict):
-        raise ValueError('Preferências inválidas')
+        raise ValueError(tr('Preferências inválidas'))
     prefs = {**DEFAULTS, **{k: data[k] for k in DEFAULTS if k in data}}
     if (not all(valid_option(k, prefs[k]) for k in OPTIONS)
             or type(prefs['monitor']) is not int or not -1 <= prefs['monitor'] < 128
             or not all(type(prefs[k]) is bool for k, v in DEFAULTS.items() if type(v) is bool)):
-        raise ValueError('Preferências inválidas')
+        raise ValueError(tr('Preferências inválidas'))
     profiles = prefs['profiles']
     if not isinstance(profiles, dict) or not all(
             isinstance(name, str) and isinstance(values, dict)
             and all(k in PROFILE and valid_option(k, v) for k, v in values.items())
             for name, values in profiles.items()):
-        raise ValueError('Perfil inválido')
+        raise ValueError(tr('Perfil inválido'))
     prefs['profiles'] = {key: v.copy() for key, v in profiles.items()}
     order = prefs['widget_order']
     if not isinstance(order, list) or not all(isinstance(k, str) for k in order):
-        raise ValueError('Ordem dos widgets inválida')
+        raise ValueError(tr('Ordem dos widgets inválida'))
     prefs['widget_order'] = arrange(order)  # Unknown keys go, new widgets get a place.
     pins = prefs['pins']
     if pins is not None:
         if not isinstance(pins, list) or not all(map(is_pin, pins)):
-            raise ValueError('Atalhos inválidos')
+            raise ValueError(tr('Atalhos inválidos'))
         prefs['pins'] = list(dict.fromkeys(pins))
     folders = prefs['folders']
     if not isinstance(folders, list) or not all(map(is_folder, folders)):
-        raise ValueError('Pastas inválidas')
+        raise ValueError(tr('Pastas inválidas'))
     prefs['folders'] = list(dict.fromkeys(folders))[:MAX_FOLDERS]
     return prefs
 

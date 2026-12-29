@@ -1,0 +1,1338 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: arara-dock\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: araradock/appearance.py
+msgid "Temas próprios não serão recarregados:"
+msgstr "Your own themes will not be reloaded:"
+
+#: araradock/appearance.py
+msgid "Tema {problem}"
+msgstr "Theme {problem}"
+
+#: araradock/apps.py
+msgid "Contador: {count}"
+msgstr "Count: {count}"
+
+#: araradock/apps.py
+msgid "Progresso: {percent}%"
+msgstr "Progress: {percent}%"
+
+#: araradock/apps.py
+msgid "Aplicativo web"
+msgstr "Web application"
+
+#: araradock/apps.py
+msgid "Aplicativo"
+msgstr "Application"
+
+#: araradock/apps.py
+msgid "Mais {count} janela"
+msgid_plural "Mais {count} janelas"
+msgstr[0] "{count} more window"
+msgstr[1] "{count} more windows"
+
+#: araradock/apps.py
+#: araradock/overview.py
+msgid "Janela {number}"
+msgstr "Window {number}"
+
+#: araradock/batterytile.py
+msgid "Bateria: {percent}%"
+msgstr "Battery: {percent}%"
+
+#: araradock/clipboard.py
+msgid "Área de transferência"
+msgstr "Clipboard"
+
+#: araradock/clipboard.py
+msgid "Só na memória: some ao encerrar o Arara"
+msgstr "In memory only: gone when Arara quits"
+
+#: araradock/clipboard.py
+msgid "Nada copiado desde que o histórico foi ligado."
+msgstr "Nothing copied since the history was turned on."
+
+#: araradock/clipboard.py
+msgid "Limpar histórico"
+msgstr "Clear history"
+
+#: araradock/clockface.py
+msgid "seg"
+msgstr "Mon"
+
+#: araradock/clockface.py
+msgid "ter"
+msgstr "Tue"
+
+#: araradock/clockface.py
+msgid "qua"
+msgstr "Wed"
+
+#: araradock/clockface.py
+msgid "qui"
+msgstr "Thu"
+
+#: araradock/clockface.py
+msgid "sex"
+msgstr "Fri"
+
+#: araradock/clockface.py
+msgid "sáb"
+msgstr "Sat"
+
+#: araradock/clockface.py
+msgid "dom"
+msgstr "Sun"
+
+#: araradock/core.py
+msgid "Contadores incompletos"
+msgstr "Incomplete counters"
+
+#: araradock/core.py
+msgid "Unidade inesperada"
+msgstr "Unexpected unit"
+
+#: araradock/core.py
+msgid "Contadores inválidos"
+msgstr "Invalid counters"
+
+#: araradock/core.py
+msgid "Linha de processo incompleta"
+msgstr "Incomplete process line"
+
+#: araradock/core.py
+msgid "Data inválida"
+msgstr "Invalid date"
+
+#: araradock/core.py
+msgid "Quase retos"
+msgstr "Almost square"
+
+#: araradock/core.py
+msgid "Discretos"
+msgstr "Subtle"
+
+#: araradock/core.py
+msgid "Suaves"
+msgstr "Soft"
+
+#: araradock/core.py
+msgid "Clássicos"
+msgstr "Classic"
+
+#: araradock/core.py
+msgid "Minimizada"
+msgstr "Minimized"
+
+#: araradock/core.py
+msgid "Em outro espaço"
+msgstr "On another workspace"
+
+#: araradock/core.py
+msgid "Preferências inválidas"
+msgstr "Invalid preferences"
+
+#: araradock/core.py
+msgid "Perfil inválido"
+msgstr "Invalid profile"
+
+#: araradock/core.py
+msgid "Ordem dos widgets inválida"
+msgstr "Invalid widget order"
+
+#: araradock/core.py
+msgid "Atalhos inválidos"
+msgstr "Invalid launchers"
+
+#: araradock/core.py
+msgid "Pastas inválidas"
+msgstr "Invalid folders"
+
+#: araradock/dock.py
+msgid "Algumas preferências não foram reconhecidas e voltaram ao padrão. Uma cópia foi salva em settings.json.bak."
+msgstr "Some preferences were not recognized and went back to their defaults. A copy was saved as settings.json.bak."
+
+#: araradock/dock.py
+#: araradock/launcher.py
+msgid "Fechar"
+msgstr "Close"
+
+#: araradock/dock.py
+msgid "Feche as preferências antes de mudar os atalhos."
+msgstr "Close the preferences before changing the launchers."
+
+#: araradock/dock.py
+msgid "Preferências do Arara"
+msgstr "Arara preferences"
+
+#: araradock/dock.py
+msgid "Arara Dock requer uma sessão X11."
+msgstr "Arara Dock needs an X11 session."
+
+#: araradock/dock.py
+msgid "Verifique ~/.config/arara-dock/settings.json:"
+msgstr "Check ~/.config/arara-dock/settings.json:"
+
+#: araradock/entries.py
+msgid "Contadores indisponíveis: sem barramento de sessão."
+msgstr "Counters unavailable: no session bus."
+
+#: araradock/folders.py
+msgid "Esta pasta não existe mais."
+msgstr "This folder no longer exists."
+
+#: araradock/folders.py
+msgid "Sem permissão para ler esta pasta."
+msgstr "No permission to read this folder."
+
+#: araradock/folders.py
+msgid "Não foi possível ler esta pasta."
+msgstr "This folder could not be read."
+
+#: araradock/i18n.py
+msgid "01"
+msgstr "Jan"
+
+#: araradock/i18n.py
+msgid "02"
+msgstr "Feb"
+
+#: araradock/i18n.py
+msgid "03"
+msgstr "Mar"
+
+#: araradock/i18n.py
+msgid "04"
+msgstr "Apr"
+
+#: araradock/i18n.py
+msgid "05"
+msgstr "May"
+
+#: araradock/i18n.py
+msgid "06"
+msgstr "Jun"
+
+#: araradock/i18n.py
+msgid "07"
+msgstr "Jul"
+
+#: araradock/i18n.py
+msgid "08"
+msgstr "Aug"
+
+#: araradock/i18n.py
+msgid "09"
+msgstr "Sep"
+
+#: araradock/i18n.py
+msgid "10"
+msgstr "Oct"
+
+#: araradock/i18n.py
+msgid "11"
+msgstr "Nov"
+
+#: araradock/i18n.py
+msgid "12"
+msgstr "Dec"
+
+#: araradock/i18n.py
+msgid "{day:02d}/{month}/{year}"
+msgstr "{day} {month} {year}"
+
+#: araradock/i18n.py
+msgid "{day:02d}/{month}"
+msgstr "{day} {month}"
+
+#: araradock/integrate.py
+msgid "Aplicativos, guias, música e desempenho"
+msgstr "Applications, tabs, music and performance"
+
+#: araradock/integrate.py
+msgid "Já existe um atalho não gerenciado: {path}"
+msgstr "There is already an entry not made by Arara: {path}"
+
+#: araradock/integrate.py
+msgid "Mova o Arara para um diretório sem caracteres especiais."
+msgstr "Move Arara to a folder without special characters in its path."
+
+#: araradock/integrate.py
+msgid "Outro host já ocupa esse nome."
+msgstr "Another host already uses this name."
+
+#: araradock/integrate.py
+msgid "Destino já ocupado."
+msgstr "The destination is already in use."
+
+#: araradock/integrate.py
+msgid "Informe o ID da extensão Arara exibido pelo navegador."
+msgstr "Give the ID of the Arara extension shown by the browser."
+
+#: araradock/integrate.py
+msgid "Integração atualizada: {action}"
+msgstr "Integration updated: {action}"
+
+#: araradock/launcher.py
+msgid "Janela"
+msgstr "Window"
+
+#: araradock/launcher.py
+msgid "Nova janela"
+msgstr "New window"
+
+#: araradock/launcher.py
+msgid "Abrir"
+msgstr "Open"
+
+#: araradock/launcher.py
+msgid "Desafixar"
+msgstr "Unpin"
+
+#: araradock/launcher.py
+msgid "Fixar no dock"
+msgstr "Pin to dock"
+
+#: araradock/launcher.py
+msgid "Fechar todas"
+msgstr "Close all"
+
+#: araradock/media.py
+msgid "O reprodutor não aceitou o comando."
+msgstr "The player did not accept the command."
+
+#: araradock/orderlist.py
+msgid "Ordem na barra"
+msgstr "Order on the bar"
+
+#: araradock/orderlist.py
+#: araradock/settings.py
+#: araradock/stacks.py
+msgid "Subir {name}"
+msgstr "Move {name} up"
+
+#: araradock/orderlist.py
+#: araradock/settings.py
+#: araradock/stacks.py
+msgid "Descer {name}"
+msgstr "Move {name} down"
+
+#: araradock/overview.py
+msgid "Fechar janela"
+msgstr "Close window"
+
+#: araradock/overview.py
+msgid "Buscar nas janelas e guias…"
+msgstr "Search windows and tabs…"
+
+#: araradock/overview.py
+msgid "Nenhum resultado. Tente outro título."
+msgstr "No results. Try another title."
+
+#: araradock/overview.py
+msgid "J{number}"
+msgstr "W{number}"
+
+#: araradock/overview.py
+msgid "P{number}"
+msgstr "P{number}"
+
+#: araradock/overview.py
+msgid "Ir para a janela {number}"
+msgstr "Go to window {number}"
+
+#: araradock/overview.py
+msgid "Fechar janela (Delete)"
+msgstr "Close window (Delete)"
+
+#: araradock/overview.py
+msgid "Sem prévia"
+msgstr "No preview"
+
+#: araradock/overview.py
+msgid "{found} de {count} janela"
+msgid_plural "{found} de {count} janelas"
+msgstr[0] "{found} of {count} window"
+msgstr[1] "{found} of {count} windows"
+
+#: araradock/overview.py
+msgid "{count} janela"
+msgid_plural "{count} janelas"
+msgstr[0] "{count} window"
+msgstr[1] "{count} windows"
+
+#: araradock/overview.py
+msgid "{found} de {count} guia"
+msgid_plural "{found} de {count} guias"
+msgstr[0] "{found} of {count} tab"
+msgstr[1] "{found} of {count} tabs"
+
+#: araradock/overview.py
+msgid "{count} guia"
+msgid_plural "{count} guias"
+msgstr[0] "{count} tab"
+msgstr[1] "{count} tabs"
+
+#: araradock/overview.py
+msgid "A guia não está mais disponível."
+msgstr "The tab is no longer available."
+
+#: araradock/peek.py
+msgid "Arara • Destaque"
+msgstr "Arara • Highlight"
+
+#: araradock/registry.py
+msgid "MPRIS indisponível nesta sessão."
+msgstr "MPRIS is unavailable in this session."
+
+#: araradock/registry.py
+msgid "Pastas fixadas"
+msgstr "Pinned folders"
+
+#: araradock/registry.py
+msgid "Escolha as pastas na página Aplicativos"
+msgstr "Choose the folders on the Applications page"
+
+#: araradock/registry.py
+msgid "Mídia em reprodução"
+msgstr "Media player"
+
+#: araradock/registry.py
+msgid "CPU e memória em tempo real"
+msgstr "Live CPU and memory"
+
+#: araradock/registry.py
+msgid "Rede: velocidade e consumo"
+msgstr "Network: speed and usage"
+
+#: araradock/registry.py
+msgid "Totais por dia, guardados só neste computador"
+msgstr "Daily totals, kept only on this computer"
+
+#: araradock/registry.py
+msgid "Relógio"
+msgstr "Clock"
+
+#: araradock/registry.py
+#: araradock/widgets.py
+msgid "Bateria"
+msgstr "Battery"
+
+#: araradock/registry.py
+msgid "Fica oculta em computadores sem bateria"
+msgstr "Hidden on computers without a battery"
+
+#: araradock/registry.py
+msgid "Espaços de trabalho"
+msgstr "Workspaces"
+
+#: araradock/registry.py
+#: araradock/showdesktop.py
+msgid "Mostrar a área de trabalho"
+msgstr "Show desktop"
+
+#: araradock/registry.py
+msgid "Histórico da área de transferência"
+msgstr "Clipboard history"
+
+#: araradock/registry.py
+msgid "Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas"
+msgstr "Text only, kept in memory; passwords marked by the password manager are ignored"
+
+#: araradock/registry.py
+msgid "Lixeira"
+msgstr "Trash"
+
+#: araradock/registry.py
+msgid "Arraste arquivos até ela para movê-los para a lixeira"
+msgstr "Drag files onto it to move them to the trash"
+
+#: araradock/settings.py
+msgid "Aplicar"
+msgstr "Apply"
+
+#: araradock/settings.py
+msgid "Principal"
+msgstr "Primary"
+
+#: araradock/settings.py
+msgid "Monitor"
+msgstr "Monitor"
+
+#: araradock/settings.py
+msgid "Desconectado · usar principal"
+msgstr "Disconnected · use primary"
+
+#: araradock/settings.py
+msgid "Aparência"
+msgstr "Appearance"
+
+#: araradock/settings.py
+msgid "Tema"
+msgstr "Theme"
+
+#: araradock/settings.py
+msgid "Temas próprios: arquivos .json em ~/.config/arara-dock/themes"
+msgstr "Your own themes: .json files in ~/.config/arara-dock/themes"
+
+#: araradock/settings.py
+msgid "Seguir claro ou escuro do sistema"
+msgstr "Follow the system light or dark mode"
+
+#: araradock/settings.py
+msgid "Usa o tema claro ou o escuro conforme a aparência do sistema, em todos os monitores"
+msgstr "Uses the light or the dark theme to match the system appearance, on every monitor"
+
+#: araradock/settings.py
+msgid "Tema no modo claro"
+msgstr "Theme in light mode"
+
+#: araradock/settings.py
+msgid "Tema no modo escuro"
+msgstr "Theme in dark mode"
+
+#: araradock/settings.py
+msgid "Cor de destaque"
+msgstr "Accent color"
+
+#: araradock/settings.py
+msgid "Posição"
+msgstr "Position"
+
+#: araradock/settings.py
+msgid "Em cima"
+msgstr "Top"
+
+#: araradock/settings.py
+msgid "Embaixo"
+msgstr "Bottom"
+
+#: araradock/settings.py
+msgid "Esquerda"
+msgstr "Left"
+
+#: araradock/settings.py
+msgid "Direita"
+msgstr "Right"
+
+#: araradock/settings.py
+msgid "Tamanho dos ícones"
+msgstr "Icon size"
+
+#: araradock/settings.py
+msgid "Cantos da barra"
+msgstr "Bar corners"
+
+#: araradock/settings.py
+msgid "Opacidade do fundo"
+msgstr "Background opacity"
+
+#: araradock/settings.py
+msgid "Ampliação ao passar o mouse"
+msgstr "Zoom on hover"
+
+#: araradock/settings.py
+msgid "Desligada"
+msgstr "Off"
+
+#: araradock/settings.py
+msgid "Ocultar o dock"
+msgstr "Hide the dock"
+
+#: araradock/settings.py
+msgid "Nunca"
+msgstr "Never"
+
+#: araradock/settings.py
+msgid "Quando sobreposto"
+msgstr "When overlapped"
+
+#: araradock/settings.py
+msgid "Com janela maximizada"
+msgstr "With a maximized window"
+
+#: araradock/settings.py
+msgid "Automaticamente"
+msgstr "Automatically"
+
+#: araradock/settings.py
+msgid "Animações e ampliação"
+msgstr "Animations and zoom"
+
+#: araradock/settings.py
+msgid "Ícones saltam ao abrir e ao pedir atenção"
+msgstr "Bounce launchers that open or need attention"
+
+#: araradock/settings.py
+msgid "Interação"
+msgstr "Behavior"
+
+#: araradock/settings.py
+msgid "Ocultar em tela cheia"
+msgstr "Hide in full screen"
+
+#: araradock/settings.py
+msgid "Só janelas do espaço atual"
+msgstr "Only windows on the current workspace"
+
+#: araradock/settings.py
+msgid "Só janelas deste monitor"
+msgstr "Only windows on this monitor"
+
+#: araradock/settings.py
+msgid "Indicadores, listas e prévias consideram só o monitor em que o dock está"
+msgstr "Indicators, lists and previews only include the monitor the dock is on"
+
+#: araradock/settings.py
+msgid "Contadores e progresso nos ícones"
+msgstr "Counters and progress on launchers"
+
+#: araradock/settings.py
+msgid "Mostra o que os aplicativos publicam pelo barramento de sessão"
+msgstr "Shows what applications publish on the session bus"
+
+#: araradock/settings.py
+msgid "Travar ícones"
+msgstr "Lock launchers"
+
+#: araradock/settings.py
+msgid "Impede reordenar e fixar aplicativos e pastas arrastando; arquivos ainda podem ser soltos sobre um aplicativo"
+msgstr "Prevents reordering and pinning applications and folders by dragging; files can still be dropped on an application"
+
+#: araradock/settings.py
+msgid "Mostrar painel ao passar o mouse"
+msgstr "Show panel on hover"
+
+#: araradock/settings.py
+msgid "Tempo até mostrar o painel"
+msgstr "Delay before showing the panel"
+
+#: araradock/settings.py
+msgid "Prévia das janelas no painel"
+msgstr "Window previews in the panel"
+
+#: araradock/settings.py
+msgid "O conteúdo das janelas é lido localmente, só enquanto o painel está aberto"
+msgstr "Window contents are read locally, only while the panel is open"
+
+#: araradock/settings.py
+msgid "Destacar a janela na tela ao passar pelo cartão"
+msgstr "Highlight the window when hovering its preview"
+
+#: araradock/settings.py
+msgid "Escurece o resto da tela enquanto o ponteiro está sobre uma prévia ou ela é escolhida com as setas"
+msgstr "Dims the rest of the screen while the pointer is on a preview or one is chosen with the arrow keys"
+
+#: araradock/settings.py
+msgid "Exibir títulos de janelas e guias"
+msgstr "Show window and tab titles"
+
+#: araradock/settings.py
+msgid "Consultar extensão de guias"
+msgstr "Use the tabs extension"
+
+#: araradock/settings.py
+msgid "Idioma"
+msgstr "Language"
+
+#: araradock/settings.py
+msgid "Do sistema"
+msgstr "Same as the system"
+
+#: araradock/settings.py
+msgid "Iniciar ao entrar no sistema"
+msgstr "Start at login"
+
+#: araradock/settings.py
+msgid ""
+"Guias exigem a extensão opcional. Sem títulos, o Arara não consulta\n"
+"o navegador. Passe pela borda escolhida para revelar o dock.\n"
+"Prévias são lidas localmente, só com o painel aberto."
+msgstr ""
+"Tabs need the optional extension. With titles off, Arara does not ask\n"
+"the browser. Move the pointer to the chosen edge to reveal the dock.\n"
+"Previews are read locally, only while the panel is open."
+
+#: araradock/settings.py
+msgid "Widgets"
+msgstr "Widgets"
+
+#: araradock/settings.py
+msgid "Carregar capas HTTPS do Spotify"
+msgstr "Load HTTPS covers from Spotify"
+
+#: araradock/settings.py
+msgid "Acessa apenas i.scdn.co e i.spotifycdn.com"
+msgstr "Connects only to i.scdn.co and i.spotifycdn.com"
+
+#: araradock/settings.py
+msgid "Mostrar letra da música (LRCLIB)"
+msgstr "Show song lyrics (LRCLIB)"
+
+#: araradock/settings.py
+msgid "Envia título, artista, álbum e duração para lrclib.net com o painel do player aberto"
+msgstr "Sends title, artist, album and duration to lrclib.net while the player panel is open"
+
+#: araradock/settings.py
+msgid "Alertas de uso elevado"
+msgstr "High usage alerts"
+
+#: araradock/settings.py
+msgid "Rede: unidades"
+msgstr "Network: units"
+
+#: araradock/settings.py
+msgid "Bytes (MiB)"
+msgstr "Bytes (MiB)"
+
+#: araradock/settings.py
+msgid "Bits (mb)"
+msgstr "Bits (mb)"
+
+#: araradock/settings.py
+msgid "Bits em base 1000, como nos monitores da barra superior: divida por 8 para bytes"
+msgstr "Base 1000 bits, like the monitors in the top bar: divide by 8 for bytes"
+
+#: araradock/settings.py
+msgid "Rede: interfaces contadas"
+msgstr "Network: interfaces counted"
+
+#: araradock/settings.py
+msgid "Somente físicas"
+msgstr "Physical only"
+
+#: araradock/settings.py
+msgid "Todas (inclui Docker)"
+msgstr "All (includes Docker)"
+
+#: araradock/settings.py
+msgid "Todas, exceto loopback: inclui interfaces virtuais como as do Docker, e o tráfego entre contêineres passa a contar"
+msgstr "All except loopback: includes virtual interfaces such as those of Docker, and traffic between containers is counted too"
+
+#: araradock/settings.py
+msgid ""
+"Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n"
+"As capas externas ficam só em memória. A rede do provedor\n"
+"recebe seu IP e o identificador da imagem solicitada.\n"
+"Letra: com o painel do player aberto, o título, o artista, o álbum\n"
+"e a duração da faixa são enviados para lrclib.net.\n"
+"Todas as interfaces: inclui as virtuais, como as do Docker,\n"
+"e o tráfego entre contêineres passa a contar."
+msgstr ""
+"Alerts: CPU ≥ 95% or RAM ≥ 90% for three samples in a row.\n"
+"External covers stay in memory only. The provider's network\n"
+"receives your IP and the identifier of the image requested.\n"
+"Lyrics: while the player panel is open, the title, artist, album\n"
+"and duration of the track are sent to lrclib.net.\n"
+"All interfaces: includes virtual ones, such as those of Docker,\n"
+"and traffic between containers is counted too."
+
+#: araradock/settings.py
+msgid "Buscar aplicativo para fixar…"
+msgstr "Search for an application to pin…"
+
+#: araradock/settings.py
+msgid "Adicionar separador"
+msgstr "Add separator"
+
+#: araradock/settings.py
+msgid "Cria uma linha divisória no fim dos fixados"
+msgstr "Adds a dividing line after the pinned applications"
+
+#: araradock/settings.py
+msgid "Aplicativos"
+msgstr "Applications"
+
+#: araradock/settings.py
+msgid "Desfazer alterações"
+msgstr "Undo changes"
+
+#: araradock/settings.py
+msgid "Voltar aos valores salvos sem gravar nada"
+msgstr "Go back to the saved values without saving anything"
+
+#: araradock/settings.py
+msgid "Encerrar Arara Dock"
+msgstr "Quit Arara Dock"
+
+#: araradock/settings.py
+msgid "Resultados"
+msgstr "Results"
+
+#: araradock/settings.py
+msgid "Primeiros 30 resultados · refine a busca"
+msgstr "First 30 results · refine the search"
+
+#: araradock/settings.py
+msgid "Fixados no dock · {count}"
+msgstr "Pinned to the dock · {count}"
+
+#: araradock/settings.py
+msgid "Nenhum resultado."
+msgstr "No results."
+
+#: araradock/settings.py
+msgid "Use a busca para fixar o primeiro aplicativo."
+msgstr "Use the search to pin the first application."
+
+#: araradock/settings.py
+msgid "Separador"
+msgstr "Separator"
+
+#: araradock/settings.py
+msgid "Já fixado"
+msgstr "Already pinned"
+
+#: araradock/settings.py
+msgid "Fixar {name}"
+msgstr "Pin {name}"
+
+#: araradock/settings.py
+msgid "Remover {name}"
+msgstr "Remove {name}"
+
+#: araradock/settings.py
+#: araradock/stacks.py
+msgid "Desafixar {name}"
+msgstr "Unpin {name}"
+
+#: araradock/stacks.py
+msgid "Voltar"
+msgstr "Back"
+
+#: araradock/stacks.py
+msgid "Abrir pasta"
+msgstr "Open folder"
+
+#: araradock/stacks.py
+msgid "Lendo a pasta…"
+msgstr "Reading the folder…"
+
+#: araradock/stacks.py
+msgid "Pasta muito grande: mostrando parte dela."
+msgstr "Very large folder: showing part of it."
+
+#: araradock/stacks.py
+msgid "Pasta vazia."
+msgstr "Empty folder."
+
+#: araradock/stacks.py
+msgid "Mais {count} item na pasta."
+msgid_plural "Mais {count} itens na pasta."
+msgstr[0] "{count} more item in the folder."
+msgstr[1] "{count} more items in the folder."
+
+#: araradock/stacks.py
+msgid "Pasta {name} em {place}"
+msgstr "Folder {name} in {place}"
+
+#: araradock/stacks.py
+msgid "Pasta {name}"
+msgstr "Folder {name}"
+
+#: araradock/stacks.py
+msgid "Cabem até {count} pastas no dock."
+msgstr "The dock has room for up to {count} folders."
+
+#: araradock/stacks.py
+msgid "Fixar pasta…"
+msgstr "Pin folder…"
+
+#: araradock/stacks.py
+msgid "Pastas no dock · {count} de {limit}"
+msgstr "Folders on the dock · {count} of {limit}"
+
+#: araradock/stacks.py
+msgid "Fixar pasta"
+msgstr "Pin folder"
+
+#: araradock/stacks.py
+#: araradock/trashtile.py
+msgid "Cancelar"
+msgstr "Cancel"
+
+#: araradock/stacks.py
+msgid "Fixar"
+msgstr "Pin"
+
+#: araradock/tabs.py
+msgid "Sem título"
+msgstr "Untitled"
+
+#: araradock/themes.py
+msgid "Do tema"
+msgstr "From the theme"
+
+#: araradock/themes.py
+msgid "Azul"
+msgstr "Blue"
+
+#: araradock/themes.py
+msgid "Turquesa"
+msgstr "Teal"
+
+#: araradock/themes.py
+msgid "Verde"
+msgstr "Green"
+
+#: araradock/themes.py
+msgid "Laranja"
+msgstr "Orange"
+
+#: araradock/themes.py
+msgid "Rosa"
+msgstr "Pink"
+
+#: araradock/themes.py
+msgid "Roxo"
+msgstr "Purple"
+
+#: araradock/themes.py
+msgid "não é um objeto JSON"
+msgstr "not a JSON object"
+
+#: araradock/themes.py
+msgid "versão de formato desconhecida"
+msgstr "unknown format version"
+
+#: araradock/themes.py
+msgid "mode: use \"dark\" ou \"light\""
+msgstr "mode: use \"dark\" or \"light\""
+
+#: araradock/themes.py
+msgid "name: texto inválido"
+msgstr "name: invalid text"
+
+#: araradock/themes.py
+msgid "{key}: use uma cor #rrggbb"
+msgstr "{key}: use a #rrggbb color"
+
+#: araradock/themes.py
+msgid "panel: use o identificador de um tema escuro"
+msgstr "panel: use the identifier of a dark theme"
+
+#: araradock/themes.py
+msgid "{key}: use um número de {low} a {high}"
+msgstr "{key}: use a number from {low} to {high}"
+
+#: araradock/themes.py
+msgid "text: contraste com o fundo abaixo de 4,5:1"
+msgstr "text: contrast with the background below 4.5:1"
+
+#: araradock/themes.py
+msgid "{key}: chave desconhecida"
+msgstr "{key}: unknown key"
+
+#: araradock/themes.py
+msgid "não é um arquivo"
+msgstr "not a file"
+
+#: araradock/themes.py
+msgid "arquivo grande demais"
+msgstr "file too large"
+
+#: araradock/themes.py
+msgid "ilegível"
+msgstr "unreadable"
+
+#: araradock/themes.py
+msgid "JSON inválido"
+msgstr "invalid JSON"
+
+#: araradock/themes.py
+msgid "{name}: use um nome em UTF-8 com até 64 caracteres"
+msgstr "{name}: use a UTF-8 name of up to 64 characters"
+
+#: araradock/themes.py
+msgid "{name} · seu"
+msgstr "{name} · yours"
+
+#: araradock/themes.py
+msgid "{name} · indisponível"
+msgstr "{name} · unavailable"
+
+#: araradock/trashbin.py
+msgid "{name}: não é um arquivo deste computador"
+msgstr "{name}: not a file on this computer"
+
+#: araradock/trashbin.py
+msgid "{name}: a pasta pessoal não vai para a lixeira"
+msgstr "{name}: the home folder cannot go to the trash"
+
+#: araradock/trashbin.py
+msgid "A pasta da lixeira é um link; esvazie pelo gerenciador de arquivos."
+msgstr "The trash folder is a link; empty it from the file manager."
+
+#: araradock/trashtile.py
+msgid "Lixeira indisponível"
+msgstr "Trash unavailable"
+
+#: araradock/trashtile.py
+msgid "Lixeira vazia"
+msgstr "Trash is empty"
+
+#: araradock/trashtile.py
+msgid "Lixeira: {count} item"
+msgid_plural "Lixeira: {count} itens"
+msgstr[0] "Trash: {count} item"
+msgstr[1] "Trash: {count} items"
+
+#: araradock/trashtile.py
+msgid "Não foi possível abrir a lixeira: {problem}"
+msgstr "Could not open the trash: {problem}"
+
+#: araradock/trashtile.py
+msgid "Abrir a lixeira"
+msgstr "Open trash"
+
+#: araradock/trashtile.py
+msgid "Esvaziar a lixeira…"
+msgstr "Empty trash…"
+
+#: araradock/trashtile.py
+msgid "Esvaziar a lixeira?"
+msgstr "Empty the trash?"
+
+#: araradock/trashtile.py
+msgid "Todos os itens da lixeira serão apagados para sempre. Não é possível desfazer."
+msgstr "All items in the trash will be deleted for good. This cannot be undone."
+
+#: araradock/trashtile.py
+msgid "Esvaziar"
+msgstr "Empty"
+
+#: araradock/widgets.py
+msgid "Arara • Detalhes"
+msgstr "Arara • Details"
+
+#: araradock/widgets.py
+msgid "{days} d {hours} h {minutes} min"
+msgstr "{days} d {hours} h {minutes} min"
+
+#: araradock/widgets.py
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
+
+#: araradock/widgets.py
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: araradock/widgets.py
+msgid "carregando"
+msgstr "charging"
+
+#: araradock/widgets.py
+msgid "descarregando"
+msgstr "discharging"
+
+#: araradock/widgets.py
+msgid "completa"
+msgstr "full"
+
+#: araradock/widgets.py
+msgid "sem carregar"
+msgstr "not charging"
+
+#: araradock/widgets.py
+msgid "({count} núcleo)"
+msgid_plural "({count} núcleos)"
+msgstr[0] "({count} core)"
+msgstr[1] "({count} cores)"
+
+#: araradock/widgets.py
+msgid "{used:.0f} de {total:.0f} GiB  ·  {free:.0f} livres"
+msgstr "{used:.0f} of {total:.0f} GiB  ·  {free:.0f} free"
+
+#: araradock/widgets.py
+msgid "Desempenho • últimos 60 registros"
+msgstr "Performance • last 60 samples"
+
+#: araradock/widgets.py
+msgid "De cima para baixo: CPU e RAM"
+msgstr "From top to bottom: CPU and RAM"
+
+#: araradock/widgets.py
+msgid "Desempenho"
+msgstr "Performance"
+
+#: araradock/widgets.py
+msgid "Últimas 60 amostras  ·  intervalo de 1 s"
+msgstr "Last 60 samples  ·  1 s apart"
+
+#: araradock/widgets.py
+msgid "Processadores lógicos"
+msgstr "Logical processors"
+
+#: araradock/widgets.py
+msgid "Processos mais pesados"
+msgstr "Heaviest processes"
+
+#: araradock/widgets.py
+msgid "CPU: % da máquina toda, como no anel"
+msgstr "CPU: % of the whole machine, as in the ring"
+
+#: araradock/widgets.py
+msgid "Processo"
+msgstr "Process"
+
+#: araradock/widgets.py
+msgid "Memória"
+msgstr "Memory"
+
+#: araradock/widgets.py
+msgid "Memória residente somada por nome; partes compartilhadas entre processos contam mais de uma vez"
+msgstr "Resident memory added up by name; parts shared between processes count more than once"
+
+#: araradock/widgets.py
+msgid "Sistema"
+msgstr "System"
+
+#: araradock/widgets.py
+msgid "Carga 1/5/15 min"
+msgstr "Load 1/5/15 min"
+
+#: araradock/widgets.py
+msgid "Ligado há"
+msgstr "Uptime"
+
+#: araradock/widgets.py
+msgid "Temperatura da CPU"
+msgstr "CPU temperature"
+
+#: araradock/widgets.py
+msgid "Disco (/)"
+msgstr "Disk (/)"
+
+#: araradock/widgets.py
+msgid "Rede"
+msgstr "Network"
+
+#: araradock/widgets.py
+msgid "RAM indisponível"
+msgstr "RAM unavailable"
+
+#: araradock/widgets.py
+msgid "{used:.1f} de {total:.1f} GiB em uso"
+msgstr "{used:.1f} of {total:.1f} GiB in use"
+
+#: araradock/widgets.py
+msgid "desligada"
+msgstr "off"
+
+#: araradock/widgets.py
+msgid "Swap: {swap}   ·   Pressão (10 s): {pressure}"
+msgstr "Swap: {swap}   ·   Pressure (10 s): {pressure}"
+
+#: araradock/widgets.py
+msgid "PSI: tempo com pelo menos uma tarefa aguardando memória"
+msgstr "PSI: time with at least one task waiting for memory"
+
+#: araradock/widgets.py
+msgid "Arara · Uso elevado de {name}"
+msgstr "Arara · High {name} usage"
+
+#: araradock/widgets.py
+msgid "{percent:.0f}% em uso agora."
+msgstr "{percent:.0f}% in use now."
+
+#: araradock/widgets.py
+msgid ","
+msgstr "."
+
+#: araradock/widgets.py
+msgid "H"
+msgstr "T"
+
+#: araradock/widgets.py
+msgid "S"
+msgstr "W"
+
+#: araradock/widgets.py
+msgid "M"
+msgstr "M"
+
+#: araradock/widgets.py
+msgid "Download"
+msgstr "Download"
+
+#: araradock/widgets.py
+msgid "Upload"
+msgstr "Upload"
+
+#: araradock/widgets.py
+msgid "Download e upload por segundo; os totais ficam no painel"
+msgstr "Download and upload per second; the totals are in the panel"
+
+#: araradock/widgets.py
+msgid "H hoje, S semana, M mês: download + upload desde o início dos registros"
+msgstr "T today, W week, M month: download + upload since records began"
+
+#: araradock/widgets.py
+msgid "Em bits: divida por 8 para bytes"
+msgstr "In bits: divide by 8 for bytes"
+
+#: araradock/widgets.py
+msgid "Valores em bits (base 1000): divida por 8 para obter bytes."
+msgstr "Values in bits (base 1000): divide by 8 for bytes."
+
+#: araradock/widgets.py
+msgid "Gráfico de {name}"
+msgstr "Graph of {name}"
+
+#: araradock/widgets.py
+msgid "Velocidade"
+msgstr "Speed"
+
+#: araradock/widgets.py
+msgid "Atual"
+msgstr "Now"
+
+#: araradock/widgets.py
+msgid "Pico (60 s)"
+msgstr "Peak (60 s)"
+
+#: araradock/widgets.py
+msgid "Tráfego total"
+msgstr "Total traffic"
+
+#: araradock/widgets.py
+msgid "Período"
+msgstr "Period"
+
+#: araradock/widgets.py
+msgid "Total"
+msgstr "Total"
+
+#: araradock/widgets.py
+msgid "Hoje"
+msgstr "Today"
+
+#: araradock/widgets.py
+msgid "Esta semana"
+msgstr "This week"
+
+#: araradock/widgets.py
+msgid "Este mês"
+msgstr "This month"
+
+#: araradock/widgets.py
+msgid "Modo: todas, exceto loopback (inclui Docker)"
+msgstr "Mode: all except loopback (includes Docker)"
+
+#: araradock/widgets.py
+msgid "Modo: somente interfaces físicas"
+msgstr "Mode: physical interfaces only"
+
+#: araradock/widgets.py
+msgid ""
+"O histórico anterior não pôde ser lido por inteiro.\n"
+"Cópia guardada em traffic.json.bak."
+msgstr ""
+"The previous history could not be read in full.\n"
+"A copy was kept as traffic.json.bak."
+
+#: araradock/widgets.py
+msgid "Topo dos gráficos: {rate}"
+msgstr "Top of the graphs: {rate}"
+
+#: araradock/widgets.py
+msgid "nenhuma"
+msgstr "none"
+
+#: araradock/widgets.py
+msgid "Interfaces contadas: {names}"
+msgstr "Interfaces counted: {names}"
+
+#: araradock/widgets.py
+msgid "Registros desde {date}"
+msgstr "Records since {date}"
+
+#: araradock/widgets.py
+msgid "Sem registros ainda"
+msgstr "No records yet"
+
+#: araradock/widgets.py
+msgid "Em reprodução"
+msgstr "Now playing"
+
+#: araradock/widgets.py
+msgid "Anterior"
+msgstr "Previous"
+
+#: araradock/widgets.py
+msgid "Reproduzir"
+msgstr "Play"
+
+#: araradock/widgets.py
+msgid "Próxima"
+msgstr "Next"
+
+#: araradock/widgets.py
+msgid "Pausar"
+msgstr "Pause"
+
+#: araradock/widgets.py
+msgid "Automático · {name}"
+msgstr "Automatic · {name}"
+
+#: araradock/widgets.py
+msgid "Buscando letra…"
+msgstr "Looking for lyrics…"
+
+#: araradock/widgets.py
+msgid "Faixa instrumental"
+msgstr "Instrumental track"
+
+#: araradock/widgets.py
+msgid "Letra indisponível no momento"
+msgstr "Lyrics unavailable at the moment"
+
+#: araradock/widgets.py
+msgid "Letra não encontrada"
+msgstr "Lyrics not found"
+
+#: araradock/widgets.py
+msgid "Clique para avançar ou retroceder"
+msgstr "Click to seek"
+
+#: araradock/palettes/ameixa.json
+msgid "Ameixa"
+msgstr "Plum"
+
+#: araradock/palettes/areia.json
+msgid "Areia"
+msgstr "Sand"
+
+#: araradock/palettes/brasa.json
+msgid "Brasa"
+msgstr "Ember"
+
+#: araradock/palettes/lavanda.json
+msgid "Lavanda"
+msgstr "Lavender"
+
+#: araradock/palettes/mata.json
+msgid "Mata"
+msgstr "Forest"
+
+#: araradock/palettes/neve.json
+msgid "Neve"
+msgstr "Snow"
+
+#: araradock/palettes/noite.json
+msgid "Noite"
+msgstr "Night"
+
+#: araradock/palettes/oceano.json
+msgid "Oceano"
+msgstr "Ocean"
+
+#: araradock/palettes/vidro.json
+msgid "Vidro"
+msgstr "Glass"

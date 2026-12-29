@@ -16,6 +16,7 @@ from .settings import Settings, monitor_id
 from .tips import Tips
 from .placement import Watch, dodged, on_monitor
 from .edges import placed, upright
+from .i18n import tr, use
 from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
     strut_values
 
@@ -86,6 +87,7 @@ class Dock(Gtk.ApplicationWindow):
         issues = []
         # saved is what goes to disk; prefs is saved plus the profile of the monitor in use.
         self.saved = load(self.path, issues)
+        use(self.saved['language'])
         if self.saved['pins'] is None:
             self.saved['pins'] = initial_pins()
         self.usage_history, self.alerts = Monitor(), (Alert(95), Alert(90))
@@ -125,8 +127,8 @@ class Dock(Gtk.ApplicationWindow):
         self.followed, self.follow_handler = None, None
         self.follow_active()
         if issues:
-            self.error('Algumas preferências não foram reconhecidas e voltaram ao padrão. '
-                       'Uma cópia foi salva em settings.json.bak.')
+            self.error(tr('Algumas preferências não foram reconhecidas e voltaram ao padrão. '
+                          'Uma cópia foi salva em settings.json.bak.'))
 
     def follow_active(self, *_):
         """React to focus and fullscreen at once; the timer stays as the fallback."""
@@ -220,8 +222,9 @@ class Dock(Gtk.ApplicationWindow):
             message = message[:MAX_MESSAGE - 1] + '…'
         message = message.encode('utf8', 'replace').decode('utf8')
         dialog = Gtk.MessageDialog(transient_for=self.panel or self, modal=True,
-                                   message_type=Gtk.MessageType.WARNING,
-                                   buttons=Gtk.ButtonsType.CLOSE, text=message)
+                                   message_type=Gtk.MessageType.WARNING, text=message)
+        # Not one of GTK's own buttons, which speak the language of the session.
+        dialog.add_button(tr('Fechar'), Gtk.ResponseType.CLOSE)
         for label in dialog.get_message_area().get_children():
             label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)  # An address has no spaces.
         dialog.connect('response', lambda w, _: w.destroy())
@@ -299,7 +302,7 @@ class Dock(Gtk.ApplicationWindow):
     def keep(self, **changes):
         """Save what was changed on the bar itself; False if it has to stay as it was."""
         if self.panel:
-            self.error('Feche as preferências antes de mudar os atalhos.')
+            self.error(tr('Feche as preferências antes de mudar os atalhos.'))
             return False
         try:
             save(self.path, dict(self.saved, **changes))
@@ -506,6 +509,7 @@ class Dock(Gtk.ApplicationWindow):
         self.reserve()
 
     def build(self):
+        use(self.saved['language'])  # Before the old bar goes: a failure here would leave none.
         if self.get_child():
             # Seen with GTK 3.24: the scrolled window lets go of the list without destroying it,
             # and a list left alive keeps answering every window and icon signal.
@@ -556,8 +560,8 @@ class Dock(Gtk.ApplicationWindow):
         if not self.prefs['clipboard']:
             self.clipboard = clipboard_service(self.clipboard, False)
         shelf.add(rule(column))
-        config = styled(Gtk.Button(tooltip_text='Preferências do Arara'), 'config')
-        config.get_accessible().set_name('Preferências do Arara')
+        config = styled(Gtk.Button(tooltip_text=tr('Preferências do Arara')), 'config')
+        config.get_accessible().set_name(tr('Preferências do Arara'))
         if column:
             config.set_halign(Gtk.Align.CENTER)
         glyph = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
@@ -579,6 +583,7 @@ class Application(Gtk.Application):
     def __init__(self):
         super().__init__(application_id='io.github.thierryrene.AraraDock')
         self.dock = None
+        use()  # Until the preferences are read, and in case they cannot be.
 
     def do_shutdown(self):
         if self.dock:  # Quitting without closing the window still keeps the traffic.
@@ -594,7 +599,7 @@ class Application(Gtk.Application):
             self.dock.settings()
             return
         if not Gdk.Display.get_default().__class__.__name__.startswith('X11'):
-            print('Arara Dock requer uma sessão X11.', file=sys.stderr)
+            print(tr('Arara Dock requer uma sessão X11.'), file=sys.stderr)
             self.quit()
             return
         css = Gtk.CssProvider()
@@ -606,5 +611,5 @@ class Application(Gtk.Application):
         try:
             self.dock = Dock(self)
         except (OSError, ValueError) as exc:
-            print('Verifique ~/.config/arara-dock/settings.json:', exc, file=sys.stderr)
+            print(tr('Verifique ~/.config/arara-dock/settings.json:'), exc, file=sys.stderr)
             self.quit()

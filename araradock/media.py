@@ -2,6 +2,8 @@
 import time
 from gi.repository import Gio, GLib
 
+from .i18n import tr
+
 PREFIX = 'org.mpris.MediaPlayer2.'
 PATH = '/org/mpris/MediaPlayer2'
 PLAYER = 'org.mpris.MediaPlayer2.Player'
@@ -142,7 +144,7 @@ class Player:
                 if action == 'SetPosition':
                     self.sync_position()
             except GLib.Error:
-                self.error('O reprodutor não aceitou o comando.')
+                self.error(tr('O reprodutor não aceitou o comando.'))
 
         self.proxy.call(action, params, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, finished)
 

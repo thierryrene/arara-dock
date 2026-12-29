@@ -5,6 +5,7 @@ one signal of the desktop settings. Nothing is ever polled.
 """
 import sys
 from gi.repository import Gdk, Gio, GLib, Gtk
+from .i18n import tr
 from .themes import Library, BASE, hexadecimal, highlights, indicator, ink, system_is_dark
 
 INTERFACE = 'org.gnome.desktop.interface'
@@ -43,12 +44,12 @@ class Appearance:
                 Gio.FileMonitorFlags.WATCH_MOVES, None)
             self.monitor.connect('changed', self.folder_changed)
         except (OSError, GLib.Error) as exc:
-            print('Temas próprios não serão recarregados:', exc, file=sys.stderr)
+            print(tr('Temas próprios não serão recarregados:'), exc, file=sys.stderr)
         self.reload()
 
     def reload(self):
         for problem in self.library.reload():
-            print('Tema', problem, file=sys.stderr)
+            print(tr('Tema {problem}').format(problem=problem), file=sys.stderr)
 
     def folder_changed(self, *_):
         if self.timer is not None:

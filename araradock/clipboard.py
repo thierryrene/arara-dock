@@ -7,6 +7,7 @@ copy still passes through the memory of the dock once before it is dropped.
 import struct
 from .widgets import Gtk, Gdk, Panel, column, icon, line, styled
 from .history import MAX_BYTES, History, secret, shorten, wanted
+from .i18n import tr
 
 LONG = struct.calcsize('l')  # what a 32 bit item of a selection takes in memory
 EXCERPT = 500  # characters of a text in the tooltip of its row
@@ -106,18 +107,18 @@ class HistoryPanel(Panel):
         self.watch = watch
         box = column(8)
         box.set_size_request(340, -1)
-        box.add(line('Área de transferência', 'heading'))
-        box.add(line('Só na memória: some ao encerrar o Arara', 'minor'))
+        box.add(line(tr('Área de transferência'), 'heading'))
+        box.add(line(tr('Só na memória: some ao encerrar o Arara'), 'minor'))
         self.listing = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
         self.listing.connect('row-activated', self.choose)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.scroll.add(self.listing)
         box.add(self.scroll)
-        self.empty = line('Nada copiado desde que o histórico foi ligado.', 'minor')
+        self.empty = line(tr('Nada copiado desde que o histórico foi ligado.'), 'minor')
         self.empty.set_no_show_all(True)
         box.add(self.empty)
-        self.clear = styled(Gtk.Button(label='Limpar histórico'), 'tile')
+        self.clear = styled(Gtk.Button(label=tr('Limpar histórico')), 'tile')
         self.clear.connect('clicked', lambda *_: watch.clear())
         box.add(self.clear)
         self.tallest = max(160, min(420, anchor.get_toplevel().workarea().height - 260))
@@ -158,10 +159,10 @@ class HistoryPanel(Panel):
 
 class ClipboardTile(Gtk.Button):
     def __init__(self, watch):
-        super().__init__(image=icon('edit-paste', 24), tooltip_text='Área de transferência')
+        super().__init__(image=icon('edit-paste', 24), tooltip_text=tr('Área de transferência'))
         styled(self, 'tile')
         self.set_valign(Gtk.Align.CENTER)
-        self.get_accessible().set_name('Área de transferência')
+        self.get_accessible().set_name(tr('Área de transferência'))
         self.watch, self.pop = watch, None
         self.connect('clicked', self.expand)
 

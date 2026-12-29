@@ -3,6 +3,7 @@ import math
 import os
 import stat
 import time
+from datetime import date
 import cairo
 import gi
 gi.require_version('Gtk', '3.0')
@@ -11,6 +12,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
 from .edges import beside, upright
 from .glass import surface, rounded
+from .i18n import later, short_date, tr, trn
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
 from .themes import look_of
@@ -69,7 +71,7 @@ class Panel(Gtk.Window):
         self.set_application(parent.get_application())
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_keep_above(True)
-        self.set_title('Arara • Detalhes')
+        self.set_title(tr('Arara • Detalhes'))
         styled(self, 'arara')
         styled(box, 'panel')
         surface(box, parent.prefs, panel=True)
@@ -169,12 +171,14 @@ def span(seconds):
     hours, minutes = divmod(int(seconds) // 60, 60)
     days, hours = divmod(hours, 24)
     if days:
-        return f'{days} d {hours} h {minutes} min'
-    return f'{hours} h {minutes} min' if hours else f'{minutes} min'
+        text = tr('{days} d {hours} h {minutes} min')
+    else:
+        text = tr('{hours} h {minutes} min') if hours else tr('{minutes} min')
+    return text.format(days=days, hours=hours, minutes=minutes)
 
 
-BATTERY = {'Charging': 'carregando', 'Discharging': 'descarregando', 'Full': 'completa',
-           'Not charging': 'sem carregar'}
+BATTERY = {'Charging': later('carregando'), 'Discharging': later('descarregando'),
+           'Full': later('completa'), 'Not charging': later('sem carregar')}
 
 
 def fixed(chars, xalign=0, kind='figures'):
@@ -188,12 +192,13 @@ def system_lines(m, rate_text=speed):
     """Text of each optional system line; None hides the line."""
     load = m.load and ' · '.join(f'{value:.2f}' for value in m.load)
     if load and m.cores:
-        load += f'  ({len(m.cores)} núcleos)'
-    disk = m.storage and (f'{m.storage[0] / 2**30:.0f} de {m.storage[1] / 2**30:.0f} GiB  ·  '
-                          f'{m.storage[2] / 2**30:.0f} livres')
+        cores = len(m.cores)
+        load += '  ' + trn('({count} núcleo)', '({count} núcleos)', cores).format(count=cores)
+    disk = m.storage and tr('{used:.0f} de {total:.0f} GiB  ·  {free:.0f} livres').format(
+        **{name: size / 2**30 for name, size in zip(('used', 'total', 'free'), m.storage)})
     battery = m.battery and f'{m.battery[0]}%'
     if battery and m.battery[1] in BATTERY:
-        battery += ' · ' + BATTERY[m.battery[1]]
+        battery += ' · ' + tr(BATTERY[m.battery[1]])
     return [load,
             None if m.uptime is None else span(m.uptime),
             None if m.temperature is None else f'{m.temperature:.0f} °C',
@@ -213,7 +218,7 @@ class Metrics(Gtk.Button):
         narrow is the form for a side edge, no wider than the ring: the numbers go below it, in
         the colours of its arcs instead of beside their names.
         """
-        super().__init__(tooltip_text='Desempenho • últimos 60 registros')
+        super().__init__(tooltip_text=tr('Desempenho • últimos 60 registros'))
         styled(self, 'tile', 'usage')
         self.monitor, self.alerts = monitor, alerts
         self.rate_text = bit_rate if bits else speed  # The style of the network widget.
@@ -225,7 +230,8 @@ class Metrics(Gtk.Button):
         self.mini.set_valign(Gtk.Align.CENTER)
         self.add(self.mini)
         if narrow:
-            self.set_tooltip_text(self.get_tooltip_text() + '\nDe cima para baixo: CPU e RAM')
+            self.set_tooltip_text(self.get_tooltip_text() + '\n' +
+                                  tr('De cima para baixo: CPU e RAM'))
         self.compact = []
         for title, series, color in self.rows:
             if narrow:
@@ -290,15 +296,15 @@ class Metrics(Gtk.Button):
             self.pop.destroy()
             return
         box = column(12)
-        box.add(line('Desempenho', 'heading'))
-        box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
+        box.add(line(tr('Desempenho'), 'heading'))
+        box.add(line(tr('Últimas 60 amostras  ·  intervalo de 1 s'), 'minor'))
         self.monitor.open_details()
         self.detail = self.build(box, CURVE, 57)
         self.usage = line('', 'minor')
         box.add(self.usage)
         self.extra = line('', 'minor')
         box.add(self.extra)
-        box.add(line('Processadores lógicos'))
+        box.add(line(tr('Processadores lógicos')))
         self.grid = Gtk.Grid(row_spacing=7, column_spacing=8, column_homogeneous=True)
         self.grid.set_margin_end(6)
         self.cores = {}
@@ -335,16 +341,16 @@ class Metrics(Gtk.Button):
 
     def build_system(self):
         side = column(8)
-        side.add(line('Processos mais pesados'))
-        side.add(line('CPU: % da máquina toda, como no anel', 'minor'))
+        side.add(line(tr('Processos mais pesados')))
+        side.add(line(tr('CPU: % da máquina toda, como no anel'), 'minor'))
         table = Gtk.Grid(row_spacing=5, column_spacing=10)
-        for x, (title, chars, align) in enumerate((('Processo', 20, 0), ('CPU', 6, 1),
-                                                   ('Memória', 8, 1))):
+        for x, (title, chars, align) in enumerate(((tr('Processo'), 20, 0), ('CPU', 6, 1),
+                                                   (tr('Memória'), 8, 1))):
             head = fixed(chars, align, 'minor')
             head.set_text(title)
             table.attach(head, x, 0, 1, 1)
-        head.set_tooltip_text('Memória residente somada por nome; partes compartilhadas '
-                              'entre processos contam mais de uma vez')
+        head.set_tooltip_text(tr('Memória residente somada por nome; partes compartilhadas '
+                                 'entre processos contam mais de uma vez'))
         self.processes = []
         for y in range(1, TOP_PROCESSES + 1):
             row = fixed(20), fixed(6, 1), fixed(8, 1)
@@ -352,12 +358,13 @@ class Metrics(Gtk.Button):
                 table.attach(label, x, y, 1, 1)
             self.processes.append(row)
         side.add(table)
-        title = line('Sistema')
+        title = line(tr('Sistema'))
         title.set_margin_top(6)
         side.add(title)
         info = Gtk.Grid(row_spacing=5, column_spacing=10)
         self.system = []
-        titles = ('Carga 1/5/15 min', 'Ligado há', 'Temperatura da CPU', 'Disco (/)', 'Rede', 'Bateria')
+        titles = (tr('Carga 1/5/15 min'), tr('Ligado há'), tr('Temperatura da CPU'),
+                  tr('Disco (/)'), tr('Rede'), tr('Bateria'))
         for y, title in enumerate(titles):
             row = fixed(17, kind='minor'), fixed(29)
             row[0].set_text(title)
@@ -399,14 +406,17 @@ class Metrics(Gtk.Button):
         if self.detail:
             self.refresh_system()
             m = self.monitor
-            self.usage.set_text('RAM indisponível' if not m.total else
-                                f'{m.used / 2**20:.1f} de {m.total / 2**20:.1f} GiB em uso')
+            self.usage.set_text(tr('RAM indisponível') if not m.total else
+                                tr('{used:.1f} de {total:.1f} GiB em uso').format(
+                                    used=m.used / 2**20, total=m.total / 2**20))
 
-            swap = '—' if not m.swap else ('desligada' if not m.swap[1] else
+            swap = '—' if not m.swap else (tr('desligada') if not m.swap[1] else
                     f'{m.swap[0]/2**20:.1f}/{m.swap[1]/2**20:.1f} GiB')
             psi = '—' if m.pressure is None else f'{m.pressure:.1f}%'
-            self.extra.set_text(f'Swap: {swap}   ·   Pressão (10 s): {psi}')
-            self.extra.set_tooltip_text('PSI: tempo com pelo menos uma tarefa aguardando memória')
+            self.extra.set_text(tr('Swap: {swap}   ·   Pressão (10 s): {pressure}').format(
+                swap=swap, pressure=psi))
+            self.extra.set_tooltip_text(
+                tr('PSI: tempo com pelo menos uma tarefa aguardando memória'))
             if self.cores.keys() != m.cores.keys():
                 for child in self.grid.get_children():
                     child.destroy()
@@ -429,8 +439,10 @@ class Metrics(Gtk.Button):
         self.monitor.sample(details=bool(self.detail))
         for alert, (label, series, _) in zip(self.alerts, self.rows):
             if alert.push(series[-1]):
-                notification = Gio.Notification.new('Arara · Uso elevado de ' + label)
-                notification.set_body(f'{series[-1]:.0f}% em uso agora.')
+                notification = Gio.Notification.new(
+                    tr('Arara · Uso elevado de {name}').format(name=label))
+                notification.set_body(
+                    tr('{percent:.0f}% em uso agora.').format(percent=series[-1]))
                 self.get_toplevel().get_application().send_notification('arara-' + label, notification)
         if self.get_mapped() or self.detail or self.last is None:
             self.refresh()
@@ -438,15 +450,15 @@ class Metrics(Gtk.Button):
 
 
 def compact(size, smallest=0):
-    """At most four characters with a one-letter binary unit: 850M, 1,2G. Nothing below the
-    smallest unit (an index into BKMGT) is shown."""
+    """At most four characters with a one-letter binary unit: 850M, 1,2G (1.2G in English).
+    Nothing below the smallest unit (an index into BKMGT) is shown."""
     units = 'BKMGT'
     index = smallest
     size /= 1024 ** smallest
     while size >= 999.5 and index < len(units) - 1:
         size, index = size / 1024, index + 1
     decimals = 1 if index > smallest and size < 9.95 else 0
-    return f'{size:.{decimals}f}'.replace('.', ',') + units[index]
+    return f'{size:.{decimals}f}'.replace('.', tr(',')) + units[index]
 
 
 def short_bits(rate):
@@ -465,11 +477,11 @@ def volume(size):
 
 
 # Letters for the tile, in the order of Traffic.totals(); the tooltip spells them out.
-PERIODS = ('H', 'S', 'M')
+PERIODS = (later('H'), later('S'), later('M'))
 
 
-DIRECTIONS = (('↓', 'Download', 'download', (.33, .93, .78)),
-              ('↑', 'Upload', 'upload', (.44, .74, 1)))
+DIRECTIONS = (('↓', later('Download'), 'download', (.33, .93, .78)),
+              ('↑', later('Upload'), 'upload', (.44, .74, 1)))
 
 
 def reserved(value, template):
@@ -495,14 +507,16 @@ class Network(Gtk.Button):
 
         narrow is the form for a side edge: only the two rates, in the short notation.
         """
-        super().__init__(tooltip_text='Download e upload por segundo; os totais ficam no painel' if narrow else
-                         'H hoje, S semana, M mês: download + upload desde o início dos registros')
+        super().__init__(
+            tooltip_text=tr('Download e upload por segundo; os totais ficam no painel') if narrow
+            else tr('H hoje, S semana, M mês: download + upload desde o início dos registros'))
         styled(self, 'tile', 'usage', 'network')
-        self.get_accessible().set_name('Rede')
+        self.get_accessible().set_name(tr('Rede'))
         self.traffic, self.bits, self.narrow = traffic, bits, narrow
         self.rate_text, self.total_text = (bit_rate, bit_total) if bits else (speed, volume)
         if bits:
-            self.set_tooltip_text(self.get_tooltip_text() + '\nEm bits: divida por 8 para bytes')
+            self.set_tooltip_text(self.get_tooltip_text() + '\n' +
+                                  tr('Em bits: divida por 8 para bytes'))
         self.set_valign(Gtk.Align.CENTER)  # Same band as the other tiles.
         self.pop = None
         self.detail = False
@@ -532,7 +546,7 @@ class Network(Gtk.Button):
         self.period_totals = []
         for letter in () if narrow else PERIODS:
             row = Gtk.Box(spacing=1)
-            name = line(letter, 'period')
+            name = line(tr(letter), 'period')
             name.set_size_request(8, -1)
             name.set_xalign(.5)
             row.add(name)
@@ -604,17 +618,18 @@ class Network(Gtk.Button):
             return
         traffic = self.traffic
         box = column(10)
-        box.add(line('Rede', 'heading'))
-        box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
+        box.add(line(tr('Rede'), 'heading'))
+        box.add(line(tr('Últimas 60 amostras  ·  intervalo de 1 s'), 'minor'))
         if self.bits:
-            box.add(line('Valores em bits (base 1000): divida por 8 para obter bytes.', 'minor'))
+            box.add(line(tr('Valores em bits (base 1000): divida por 8 para obter bytes.'), 'minor'))
         self.curves = []
         for (arrow, title, kind, color), series in zip(DIRECTIONS, (traffic.down, traffic.up)):
             row = Gtk.Box(spacing=8)
             row.add(line(arrow, kind))
             area = Gtk.DrawingArea()
             area.set_size_request(330, 46)
-            area.get_accessible().set_name('Gráfico de ' + title.lower())
+            area.get_accessible().set_name(tr('Gráfico de {name}').format(
+                name=tr(title).lower()))
             area.connect('draw', self.curve, series, color)
             row.add(area)
             box.add(row)
@@ -637,21 +652,23 @@ class Network(Gtk.Button):
             box.add(grid)
             return cells
 
-        self.now = table(('Velocidade', 'Atual', 'Pico (60 s)'), ('Download', 'Upload'), 11)
-        title = line('Tráfego total')
+        self.now = table((tr('Velocidade'), tr('Atual'), tr('Pico (60 s)')),
+                         (tr('Download'), tr('Upload')), 11)
+        title = line(tr('Tráfego total'))
         title.set_margin_top(4)
         box.add(title)
-        self.totals = table(('Período', 'Download', 'Upload', 'Total'),
-                            ('Hoje', 'Esta semana', 'Este mês'), 11 if self.bits else 9)
-        box.add(line('Modo: todas, exceto loopback (inclui Docker)' if traffic.every
-                     else 'Modo: somente interfaces físicas', 'minor'))
+        self.totals = table((tr('Período'), tr('Download'), tr('Upload'), tr('Total')),
+                            (tr('Hoje'), tr('Esta semana'), tr('Este mês')),
+                            11 if self.bits else 9)
+        box.add(line(tr('Modo: todas, exceto loopback (inclui Docker)') if traffic.every
+                     else tr('Modo: somente interfaces físicas'), 'minor'))
         self.interfaces = fixed(40, kind='minor')
         box.add(self.interfaces)
         self.since = line('', 'minor')
         box.add(self.since)
         if traffic.damaged:
-            box.add(line('O histórico anterior não pôde ser lido por inteiro.\n'
-                         'Cópia guardada em traffic.json.bak.', 'minor'))
+            box.add(line(tr('O histórico anterior não pôde ser lido por inteiro.\n'
+                            'Cópia guardada em traffic.json.bak.'), 'minor'))
         self.detail = True
         self.refresh_panel()
         self.pop = popup(self, box)
@@ -666,15 +683,16 @@ class Network(Gtk.Button):
             peak = max((v for v in series if v is not None), default=None)
             put(cells[0], '—' if traffic.rate is None else self.rate_text(traffic.rate[i]))
             put(cells[1], '—' if peak is None else self.rate_text(peak))
-        put(self.ceiling, 'Topo dos gráficos: ' + self.rate_text(self.scale()))
+        put(self.ceiling, tr('Topo dos gráficos: {rate}').format(rate=self.rate_text(self.scale())))
         for cells, (down, up) in zip(self.totals, traffic.totals()):
             for label, size in zip(cells, (down, up, down + up)):
                 put(label, self.total_text(size))
-        names = ', '.join(traffic.interfaces) or 'nenhuma'
-        put(self.interfaces, 'Interfaces contadas: ' + names)
+        names = ', '.join(traffic.interfaces) or tr('nenhuma')
+        put(self.interfaces, tr('Interfaces contadas: {names}').format(names=names))
         self.interfaces.set_tooltip_text(names)
-        since = traffic.since and '/'.join(traffic.since.split('-')[::-1])
-        put(self.since, 'Registros desde ' + since if since else 'Sem registros ainda')
+        since = traffic.since and short_date(date(*map(int, traffic.since.split('-'))), year=True)
+        put(self.since, tr('Registros desde {date}').format(date=since) if since
+            else tr('Sem registros ainda'))
         for area in self.curves:
             area.queue_draw()
 
@@ -720,7 +738,7 @@ class Music(Gtk.Box):
         self.player = self.pop = self.pixbuf = self.url = None
         self.cover_ticket = None
         styled(self, 'media')
-        self.anchor = styled(Gtk.Button(tooltip_text='Em reprodução'), 'tile')
+        self.anchor = styled(Gtk.Button(tooltip_text=tr('Em reprodução')), 'tile')
         contents = Gtk.Box(spacing=10)
         self.cover = self.art(36 if narrow else 40)
         contents.add(self.cover)
@@ -775,9 +793,9 @@ class Music(Gtk.Box):
 
     def controls(self, container, size):
         buttons = {}
-        for action, image, label in [('Previous', 'skip-backward', 'Anterior'),
-                                     ('PlayPause', 'start', 'Reproduzir'),
-                                     ('Next', 'skip-forward', 'Próxima')]:
+        for action, image, label in [('Previous', 'skip-backward', tr('Anterior')),
+                                     ('PlayPause', 'start', tr('Reproduzir')),
+                                     ('Next', 'skip-forward', tr('Próxima'))]:
             btn = button('media-playback-start' if action == 'PlayPause' else 'media-' + image,
                          label, lambda _, cmd=action: self.player and self.player.send(cmd), size)
             btn.set_valign(Gtk.Align.CENTER)
@@ -797,7 +815,7 @@ class Music(Gtk.Box):
         if name != toggle.icon_name:
             toggle.set_image(icon(name, size))
             toggle.icon_name = name
-        tip = 'Pausar' if playing else 'Reproduzir'
+        tip = tr('Pausar') if playing else tr('Reproduzir')
         toggle.set_tooltip_text(tip)
         toggle.get_accessible().set_name(tip)
         for action, btn in buttons.items():
@@ -818,7 +836,8 @@ class Music(Gtk.Box):
         self.title.set_text(title)
         self.artist.set_text(artist)
         if self.narrow:  # The tooltip is where the track can be read without the panel.
-            self.anchor.set_tooltip_text('\n'.join(filter(None, (title, artist))) or 'Em reprodução')
+            self.anchor.set_tooltip_text('\n'.join(filter(None, (title, artist))) or
+                                         tr('Em reprodução'))
         self.update_buttons(self.buttons, 15)
         if url != self.url:
             self.load_cover(url)
@@ -827,7 +846,7 @@ class Music(Gtk.Box):
             self.big_title.set_text(title)
             self.big_artist.set_text(artist)
             self.updating = True
-            entries = [('auto', 'Automático · ' + self.player.name[:20])]
+            entries = [('auto', tr('Automático · {name}').format(name=self.player.name[:20]))]
             entries += [(key, f'{number} · {player.name[:24]}')
                         for number, (key, player) in enumerate(visible.items(), 1)]
             if entries != self.source_entries:  # Refilling would close an open dropdown.
@@ -976,10 +995,10 @@ class Music(Gtk.Box):
             self.lyrics_scroll.get_vadjustment().set_value(0)
             self.lyrics_box.set_visible_child_name('plain')
         else:
-            message = ('Buscando letra…' if result is None else
-                       {'instrumental': 'Faixa instrumental',
-                        'failed': 'Letra indisponível no momento'}.get(result.kind,
-                                                                      'Letra não encontrada'))
+            message = (tr('Buscando letra…') if result is None else
+                       {'instrumental': tr('Faixa instrumental'),
+                        'failed': tr('Letra indisponível no momento')}.get(
+                            result.kind, tr('Letra não encontrada')))
             self.show_lyric_lines(['', '', message, '', ''])
 
     def follow_lyrics(self, position):
@@ -1061,7 +1080,8 @@ class Music(Gtk.Box):
             self.last_sync = time.time()
         self.seek_area.set_visible(valid)
         self.seek_area.set_sensitive(self.player.can_seek())
-        self.seek_area.set_tooltip_text('Clique para avançar ou retroceder' if self.player.can_seek() else None)
+        self.seek_area.set_tooltip_text(tr('Clique para avançar ou retroceder')
+                                        if self.player.can_seek() else None)
         self.bar.set_visible(valid)
         self.time.set_visible(valid)
         if valid and elapsed is not None:

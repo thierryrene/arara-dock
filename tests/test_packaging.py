@@ -55,6 +55,8 @@ class Layouts(unittest.TestCase):
         lines = self.entry(root)
         self.assertIn('Exec="%s"' % (root / 'arara-dock'), lines)
         self.assertIn('Icon=preferences-desktop', lines)
+        self.assertIn('Comment=Applications, tabs, music and performance', lines)
+        self.assertIn('Comment[pt_BR]=' + integrate.COMMENT, lines)
 
     def test_packaged_entry_runs_the_command(self):
         lines = self.entry(self.packaged())
@@ -84,35 +86,58 @@ class Layouts(unittest.TestCase):
 
 
 class Archives(unittest.TestCase):
-    """A theme file left out would not fail: the dock would quietly draw the default instead."""
+    """A theme or a catalog left out would not fail: the dock would quietly use the default."""
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.tmp = Path(folder.name)
         self.palettes = {path.name for path in (ROOT / 'araradock/palettes').glob('*.json')}
         self.assertTrue(self.palettes)
+        self.catalogs = {path.parts[-3] for path in (ROOT / 'araradock/locale').glob('*/*/*.mo')}
+        self.assertTrue(self.catalogs)
+        # Without these the browser would refuse the extension.
+        self.messages = {path.relative_to(ROOT).as_posix()
+                         for path in (ROOT / 'browser').glob('*/_locales/*/messages.json')}
+        self.assertTrue(self.messages)
 
     @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
                          'no sources or no dpkg-deb')
-    def test_deb_ships_the_themes(self):
+    def test_deb_ships_the_themes_and_languages(self):
         build = subprocess.run([str(ROOT / 'tools/build-deb.sh'), str(self.tmp)], check=True,
                                stdout=subprocess.PIPE, universal_newlines=True)
         listing = subprocess.run(['dpkg-deb', '--contents', build.stdout.strip()], check=True,
                                  stdout=subprocess.PIPE, universal_newlines=True).stdout
         found = re.findall(r' \./usr/lib/arara-dock/araradock/palettes/(\S+\.json)$', listing, re.M)
         self.assertEqual(set(found), self.palettes)
+        found = re.findall(r' \./usr/lib/arara-dock/araradock/locale/(\w+)/LC_MESSAGES/arara-dock\.mo$',
+                           listing, re.M)
+        self.assertEqual(set(found), self.catalogs)
+        found = re.findall(r' \./usr/lib/arara-dock/(browser/\S+/messages\.json)$', listing, re.M)
+        self.assertEqual(set(found), self.messages)
+        # Unpacked anywhere, the code finds them beside itself.
+        subprocess.run(['dpkg-deb', '-x', build.stdout.strip(), str(self.tmp / 'root')], check=True)
+        said = subprocess.run(
+            [sys.executable, '-c', 'from araradock import i18n; i18n.use("en"); print(i18n.tr("Fechar"))'],
+            cwd=str(self.tmp / 'root/usr/lib/arara-dock'), check=True, stdout=subprocess.PIPE,
+            env={'PATH': os.environ['PATH'], 'LANG': 'pt_BR.UTF-8'}, universal_newlines=True).stdout
+        self.assertEqual(said, 'Close\n')
 
     @unittest.skipUnless((ROOT / 'tools/package.py').exists(), 'installed tree')
-    def test_portable_archive_ships_the_themes(self):
+    def test_portable_archive_ships_the_themes_and_languages(self):
         (self.tmp / 'tools').mkdir()  # It packs the folder it is in, so work on a copy.
         shutil.copy(str(ROOT / 'tools/package.py'), str(self.tmp / 'tools'))
         shutil.copytree(str(ROOT / 'araradock'), str(self.tmp / 'araradock'))
+        shutil.copytree(str(ROOT / 'browser'), str(self.tmp / 'browser'))
         subprocess.run([sys.executable, str(self.tmp / 'tools/package.py')], check=True,
                        stdout=subprocess.DEVNULL)
         with ZipFile(self.tmp / 'dist/arara-dock-x11.zip') as archive:
             found = {Path(name).name for name in archive.namelist()
                      if name.startswith('arara-dock/araradock/palettes/')}
-        self.assertEqual(found, self.palettes)
+            languages = {Path(name).parts[-3] for name in archive.namelist() if name.endswith('.mo')}
+            messages = {name.partition('/')[2] for name in archive.namelist()
+                        if name.endswith('/messages.json')}
+        self.assertEqual((found, languages, messages),
+                         (self.palettes, self.catalogs, self.messages))
 
 
 if __name__ == '__main__':

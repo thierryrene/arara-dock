@@ -2,6 +2,8 @@
 import json
 from gi.repository import Gio, GLib
 
+from .i18n import tr
+
 PREFIX = 'io.github.thierryrene.AraraDock.Tabs.'
 PATH = '/io/github/thierryrene/AraraDock/Tabs'
 INTERFACE = 'io.github.thierryrene.AraraDock.Tabs'
@@ -30,7 +32,7 @@ def parse(rows):
         title = row.get('title')
         if isinstance(title, str):
             title = ' '.join(title.replace('\x00', '').split())[:160]
-            result.append((row['window'], row['id'], title or 'Sem título',
+            result.append((row['window'], row['id'], title or tr('Sem título'),
                            row.get('active') is True, row.get('audible') is True))
     return result
 
