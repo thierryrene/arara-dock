@@ -15,6 +15,12 @@ MODIFIERS = 0xff
 KEYS = ((Gdk.ModifierType.CONTROL_MASK, Gdk.KEY_Control_L), (Gdk.ModifierType.MOD1_MASK, Gdk.KEY_Alt_L),
         (Gdk.ModifierType.SHIFT_MASK, Gdk.KEY_Shift_L), (Gdk.ModifierType.SUPER_MASK, Gdk.KEY_Super_L),
         (Gdk.ModifierType.MOD4_MASK, Gdk.KEY_Super_L))
+# One of these at least, or the key would write in the application in use if nobody took it.
+CHORD = (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK | Gdk.ModifierType.SUPER_MASK
+         | Gdk.ModifierType.MOD4_MASK)
+# Where each letter is on a plain US keyboard.
+US = {ord(letter): code for first, row in ((24, 'qwertyuiop'), (38, 'asdfghjkl'), (52, 'zxcvbnm'))
+      for code, letter in enumerate(row, first)}
 
 
 def on_x11(environment):
@@ -22,10 +28,20 @@ def on_x11(environment):
     return not environment.get('WAYLAND_DISPLAY') and environment.get('XDG_SESSION_TYPE') != 'wayland'
 
 
+def modifier(key):
+    """Shift, Caps Lock and their like. Alone they open nothing, and a lock would stay on."""
+    return (Gdk.KEY_Shift_L <= key <= Gdk.KEY_Hyper_R
+            or Gdk.KEY_ISO_Lock <= key <= Gdk.KEY_ISO_Level5_Lock
+            or key in (Gdk.KEY_Mode_switch, Gdk.KEY_Num_Lock, Gdk.KEY_Scroll_Lock))
+
+
 def keysyms(accelerator):
-    """The keys of '<Super>a' and the like, modifiers first; None if one of them has no key here."""
+    """The keys of '<Super>a' and the like, modifiers first; None if it is not one to send."""
     key, modifiers = Gtk.accelerator_parse(accelerator)
-    if not key:
+    if not key or modifier(key):
+        return None
+    special = Gdk.KEY_F1 <= key <= Gdk.KEY_F35 or key >> 16 == 0x1008  # XF86: the media keys.
+    if not modifiers & CHORD and not special:
         return None
     wanted = [code for mask, code in KEYS if modifiers & mask]
     for mask, _ in KEYS:
@@ -33,14 +49,16 @@ def keysyms(accelerator):
     return None if modifiers else list(dict.fromkeys(wanted)) + [key]
 
 
-def pick(entries, group):
-    """The physical key of a symbol: in the layout in use if it is there, and the least shifted.
+def pick(symbol, entries):
+    """The physical key the window manager listens to for a symbol, or None.
 
-    entries are (keycode, layout, level). The window manager looks in the other layouts as well,
-    so that a shortcut with a Latin letter works on a Greek keyboard.
+    entries are (keycode, level) in the layout in use, and the least shifted wins. Mutter does not
+    look in the other layouts of the user: for a layout without the Latin letters, such as the
+    Greek one, it takes their places on a US keyboard. A key it does not listen to would reach the
+    application in use.
     """
     usable = [entry for entry in entries if 8 <= entry[0] <= 255]  # Others are an X error.
-    return min(usable, key=lambda entry: (entry[1] != group, entry[1], entry[2]))[0] if usable else None
+    return min(usable, key=lambda entry: entry[1])[0] if usable else US.get(symbol)
 
 
 def load():
@@ -69,8 +87,15 @@ def state(x11, display):
 
 def keycodes(symbols, group):
     keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
-    found = [pick([(key.keycode, key.group, key.level)
-                   for key in keymap.get_entries_for_keyval(symbol)[1]], group)
+
+    def in_use(key):
+        """F2 or Super have a single layout, whichever the keyboard is in: ask which one applies."""
+        known, _, layout, *_ = keymap.translate_keyboard_state(
+            key.keycode, Gdk.ModifierType(0), group)
+        return known and key.group == layout
+
+    found = [pick(symbol, [(key.keycode, key.level)
+                           for key in keymap.get_entries_for_keyval(symbol)[1] if in_use(key)])
              for symbol in symbols]
     return None if None in found else found
 

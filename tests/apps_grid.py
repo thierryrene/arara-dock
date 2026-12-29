@@ -1,4 +1,5 @@
 """Component tests of the applications button, with a stand-in for GNOME Shell on the test bus."""
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from araradock import xkeys
@@ -152,13 +153,39 @@ class AppsGrid:
         self.assertEqual(xkeys.keysyms('<Primary><Alt>F2'),
                          [Gdk.KEY_Control_L, Gdk.KEY_Alt_L, Gdk.KEY_F2])
         self.assertEqual(xkeys.keysyms('<Mod4>space'), [Gdk.KEY_Super_L, Gdk.KEY_space])
-        for unusable in ('', 'disabled', '<Super>', '<Super>Above_Tab', '<Hyper>a'):
+        self.assertEqual(xkeys.keysyms('<Shift>F5'), [Gdk.KEY_Shift_L, Gdk.KEY_F5])
+        self.assertEqual(xkeys.keysyms('XF86LaunchA'), [0x1008ff4a])
+        for unusable in ('', 'disabled', '<Super>', '<Super>Above_Tab', '<Hyper>a',
+                         # These would write in the application in use if nobody took them.
+                         'a', 'Return', 'Delete', '<Shift>a',
+                         # And these are no shortcut, or leave a lock on.
+                         'Super_L', '<Super>Super_L', 'Caps_Lock', '<Super>Num_Lock',
+                         '<Super>ISO_Level3_Shift'):
             self.assertIsNone(xkeys.keysyms(unusable), unusable)
-        # The layout in use, then the least shifted; a Latin letter may be in another layout.
-        self.assertEqual(xkeys.pick([(24, 0, 0), (38, 1, 1), (38, 1, 0)], 1), 38)
-        self.assertEqual(xkeys.pick([(24, 0, 0)], 1), 24)
-        self.assertIsNone(xkeys.pick([(3, 0, 0)], 0))
-        self.assertIsNone(xkeys.pick([], 0))
+        self.assertEqual(xkeys.pick(Gdk.KEY_a, [(38, 1), (24, 0)]), 24)  # The least shifted.
+        self.assertIsNone(xkeys.pick(Gdk.KEY_F2, [(3, 0)]))
+        self.assertEqual([xkeys.pick(ord(letter), []) for letter in 'qpalzm'],
+                         [24, 33, 38, 46, 52, 58])  # Where Mutter looks for a Greek keyboard.
+        for other in (Gdk.KEY_ntilde, Gdk.KEY_semicolon, Gdk.KEY_F2):
+            self.assertIsNone(xkeys.pick(other, []))
+
+    def test_shortcut_only_in_the_layout_in_use(self):
+        """Mutter takes nothing from the other layouts, and the key would go to the application."""
+        keys = {Gdk.KEY_Super_L: [(133, 0)], Gdk.KEY_a: [(24, 1), (38, 2)], Gdk.KEY_ntilde: [(47, 3)]}
+        keymap = SimpleNamespace(  # Greek, French, US and Spanish; Super has a single layout.
+            get_entries_for_keyval=lambda symbol: (True, [
+                SimpleNamespace(keycode=code, group=group, level=0) for code, group in keys[symbol]]),
+            translate_keyboard_state=lambda code, _, group: (
+                True, 0, 0 if code == 133 else group, 0, 0))
+        with patch.object(xkeys.Gdk.Keymap, 'get_for_display', return_value=keymap):
+            for group, code in enumerate((38, 24, 38, 38)):
+                self.assertEqual(xkeys.keycodes([Gdk.KEY_Super_L, Gdk.KEY_a], group), [133, code])
+            for group, codes in enumerate((None, None, None, [133, 47])):
+                self.assertEqual(xkeys.keycodes([Gdk.KEY_Super_L, Gdk.KEY_ntilde], group), codes)
+        # And with the keyboard of the test: these keys are the same in any layout.
+        single = [Gdk.KEY_Super_L, Gdk.KEY_F2]
+        self.assertTrue(xkeys.keycodes(single, 0))
+        self.assertEqual(xkeys.keycodes(single, 1), xkeys.keycodes(single, 0))
 
     def test_no_key_without_what_it_takes(self):
         x11, tst = Mock(), Mock()
@@ -169,15 +196,27 @@ class AppsGrid:
                 tst.reset_mock()
                 return xkeys.press(keys, environment), tst.XTestFakeKeyEvent.call_count
             self.assertEqual(sent('<Super>a'), (True, 4))
-            self.assertEqual([call[0][2] for call in tst.XTestFakeKeyEvent.call_args_list],
-                             [True, True, False, False])
+            first, last = xkeys.keycodes([Gdk.KEY_Super_L, Gdk.KEY_a], 0)
+
+            def order():
+                return [call[0][1:3] for call in tst.XTestFakeKeyEvent.call_args_list]
+            whole = [(first, True), (last, True), (last, False), (first, False)]
+            self.assertEqual(order(), whole)
+            tst.XTestFakeKeyEvent.side_effect = [1, OSError('half way'), 1, 1]
+            x11.XCloseDisplay.reset_mock()
+            with self.assertRaises(OSError):
+                sent('<Super>a')
+            tst.XTestFakeKeyEvent.side_effect = None
+            self.assertEqual(order(), whole)  # Both go up, whichever went down.
+            x11.XCloseDisplay.assert_called_once_with(1)
+            x11.XCloseDisplay.reset_mock()
             self.assertEqual(sent('nada', '<Super>a'), (True, 4))
             state.return_value = (xkeys.HARMLESS, 0)
             self.assertEqual(sent('<Super>a'), (True, 4))
             state.return_value = (Gdk.ModifierType.SHIFT_MASK, 0)  # Held by the user.
             self.assertEqual(sent('<Super>a'), (False, 0))
             state.return_value = (0, 0)
-            self.assertEqual(x11.XCloseDisplay.call_count, 4)
+            self.assertEqual(x11.XCloseDisplay.call_count, 3)
             load.reset_mock()
             for keys, environment in (((), {}), (('nada',), {}),
                                       (('<Super>a',), {'WAYLAND_DISPLAY': 'wayland-0'}),
