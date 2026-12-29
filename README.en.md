@@ -48,7 +48,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 | Network widget and lyrics | New. Checked on a nested X server. Lyrics have not been tried with a real player yet, nor the totals over a full month. |
 | Menu, counters, drag and drop, trash, folders, clipboard, theme files and hiding from maximized windows | New. Checked on a nested X server, with test windows. Not tried yet with real applications that publish counters, with the GNOME trash (GVfs), with drags from a file manager, with a password manager or with two physical monitors. |
 | Bouncing icons, window highlight, side edges, the English interface and the Transparent theme | New. Checked only on a nested X server, with test windows and drawn backgrounds. Still to be tried: real apps, a real session with the dock on a side edge, two physical monitors, high density displays and real wallpapers. |
-| Applications grid button, panels that follow the theme and memory given back when the panels close | New in 0.2.0. Checked only on a nested X server, with a stand-in for GNOME Shell in the case of the button. Still to be done: a real session of GNOME Shell, on each version, and measuring the memory in real use. |
+| Applications grid button, panels that follow the theme and less memory held after use | New in 0.2.0. Checked only on a nested X server, with a stand-in for GNOME Shell in the case of the button. Still to be done: a real session of GNOME Shell, on each version, and measuring the memory in real use. |
 | Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Features
@@ -159,7 +159,7 @@ Lyrics come from [LRCLIB](https://lrclib.net), an open lyrics database. Turn on 
 
 Spotify's own lyrics are not used, because Spotify has no public API for them. There is no like button and no link to your Spotify account.
 
-The dock reads playback information from MPRIS and never captures audio.
+The dock reads playback information from MPRIS and never captures audio. A cover of more than 36 million pixels (6000x6000) is not shown.
 
 ### System load
 
@@ -245,7 +245,7 @@ The click opens the overview, one step away from the grid, when the shortcut can
 - the shortcut has no Super, Ctrl or Alt, and is not a function or media key;
 - the key of the shortcut is not in the keyboard layout in use (the letters A to Z also work in layouts such as Greek and Russian);
 - you are holding Shift, Ctrl, Alt or Super;
-- the libXtst library is missing.
+- the libXtst library, which the [`.deb` package](#the-deb-package) recommends, is missing.
 
 If nothing works, the dock says why. On other desktops, such as KDE, XFCE and Budgie, the button is not shown, and its option is disabled in the preferences.
 
@@ -329,12 +329,16 @@ A theme is a `.json` file in `~/.config/arara-dock/themes/`. It appears in the l
 | `mode` | `dark` or `light` | `dark` |
 | `text` | `#rrggbb`: text color of the bar and the panels | Light or dark, depending on `mode` |
 | `accent` | `#rrggbb`: accent color | The dock's default colors |
-| `panel` | ID of another theme of the same mode (`dark` or `light`) whose colors the panels should use | The theme itself |
+| `panel` | ID of another theme of the same mode, light or dark, whose colors the panels should use | The theme itself |
 | `transparency` | 0 to 0.35: share of the chosen opacity that the theme takes away; with `floating`, it lowers the greatest opacity of the plates | 0 |
 | `shine` | 0 to 0.4: strength of the shine | 0.12 |
 | `floating` | `true` or `false`: no bar, with a plate in the color of `body` behind each tile except pinned folders | `false` |
 
-An invalid value falls back to the default and does not stop the dock from opening. A `panel` of the other mode is ignored, and the panels use the colors of the theme itself. Older files of light themes that named a dark one keep working, now with light panels. Problems are written only to the terminal, so run `./arara-dock` from one while you edit.
+An invalid value falls back to the default and does not stop the dock from opening. Problems are written only to the terminal, so run `./arara-dock` from one while you edit.
+
+A `panel` that is unknown or of the other mode is ignored without a warning, and the panels use the colors of the theme itself. Older files of light themes that named a dark one keep working, now with light panels.
+
+Panels show all of `body` and `rim`, even in a theme with `floating`. If the text does not have a contrast of 4.5:1 with both, the terminal warns you and the dock adjusts the panels only: it changes the text color or uses a single background color. The bar stays as the file says. Whether a panel is light or dark depends on the colors of the theme, even if `mode` says otherwise.
 
 </details>
 
@@ -389,7 +393,7 @@ Want to help with another language? See [how to translate](CONTRIBUTING.md#trans
 
 - **No telemetry**, and no capture of the screen for the glass effect.
 - **Window previews read the contents of other windows.** To draw the thumbnails, the dock reads the windows of the app whose panel is open. This happens on your computer and only while that panel is open: once when it opens, then once per second, and again if its list of windows changes. Each reading is scaled down right away. Only the small copy is kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent anywhere.
-- **The highlight reads the window at full size.** While a window is highlighted on the screen, a whole picture of it, and only of it, is kept in the memory of the X server.<!-- TODO-0.2.0 --> It is read when the highlight starts and at most once per second while it lasts. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
+- **The highlight reads the window at full size.** While a window is highlighted on the screen, a whole picture of it, and only of it, is kept in the memory of the X server. It is read when the highlight starts and at most once per second while it lasts. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
 - **Private browser windows appear in thumbnails like any other window.** X11 does not tell the dock which ones are private. Previews are on by default; to stop them, turn off **Window previews in the panel** under **Behavior**.
 - **Process names only.** While the performance panel is open, the dock reads the name and the CPU and memory counters of each process, never its command line.
 - **Traffic totals stay on this computer.** The network tile saves the bytes received and sent per day in `~/.local/share/arara-dock/traffic.json`, a file only your user can read, for about 400 days. It records amounts, never sites or programs, and is never sent anywhere.
@@ -409,7 +413,7 @@ A window or tab title can itself be personal. Turn off **Show window and tab tit
 
 ## Install
 
-**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for the symbolic icons. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. On Ubuntu 20.04:
+**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for the symbolic icons. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. The [`.deb` package](#the-deb-package) recommends `libxtst6`, which `apt` installs along with it in its default configuration; to run from the folder, install it separately if it is missing. On Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -555,6 +559,7 @@ This compares Arara Dock with the original Plank, 0.11.89 plus its 2023 commits.
 | CPU and RAM | Rings, history, cores, swap, PSI, alerts and the five heaviest processes | CPU monitor docklet |
 | Network | Speed and data used per day, week and month on the dock, with graphs in the panel | Not among the bundled docklets |
 | Trash, clock, battery, show desktop and clipboard history | Bundled tiles | Bundled docklets |
+| Applications button | Bundled; opens the GNOME applications grid | Bundled docklet |
 | Extensible with docklets | No; the eleven tiles are part of the dock | Yes, seven bundled |
 | Settings per monitor | Yes, in one dock | Through separate docks |
 | Interface languages | Brazilian Portuguese and English | About 60 translations |
@@ -578,13 +583,18 @@ Medians of three 20-second runs on 28 December 2026, in a nested X server, with 
 
 **What works all the time, in the default configuration,** is the CPU and memory tile, the network tile and the full screen check, once per second each. The network totals come from memory, and the history is written at most once a minute.
 
-**A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted. Reading a 1366x740 window at full size took about 2 ms<!-- TODO-0.2.0 -->, once per second, and the picture took 3.9 MiB<!-- TODO-0.2.0 --> until the highlight ended.
-
+**A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted.
 **Everything else waits for signals.** Counters, trash, themes and windows only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
 
 **Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
 
-**When a panel closes, free memory goes back to the system.** To draw the previews, the dock reads each window at full size, about 8 MiB for one of 1920x1080. Those pictures are dropped, but the C library kept the free space. The dock now returns it once when the last panel closes, and once after it first appears on the screen; none of this runs while idle. On a nested X server, on 29 December 2026, with three 1920x1080 windows and ten uses of the panel in a row, the memory left at the end fell from about 53<!-- TODO-0.2.0 --> to 35 MiB<!-- TODO-0.2.0 --> (PSS, median of three runs of each version). Reading a window still takes about 4 to 6 ms<!-- TODO-0.2.0 -->. The space given back has to be requested again at the next use: that cost ranged from nothing measurable to about 25 ms<!-- TODO-0.2.0 --> of CPU per use, depending on the run. The peak with the panel open stays the same, and on systems whose C library has no such call, such as those using musl, the memory is not returned. The gain on a real desktop has not been measured yet.
+**When a panel closes, free memory goes back to the system.** To draw the previews, the dock reads each window at full size, about 8 MiB for one of 1920x1080. Those pictures are dropped, but the C library kept the free space. The dock now returns it once when the last panel closes, and once after it first appears on the screen; none of this runs while idle. On a nested X server, on 29 December 2026, with three 1920x1080 windows and ten uses of the panel in a row, the memory left at the end fell from about 53<!-- TODO-0.2.0 --> to 35 MiB<!-- TODO-0.2.0 --> (PSS, median of three runs of each version). Reading a window still takes about 4 to 6 ms<!-- TODO-0.2.0 -->. The space given back has to be requested again at the next use: that cost ranged from nothing measurable to about 25 ms<!-- TODO-0.2.0 --> of CPU per use, depending on the run. The peak with the panel open stays the same, and on systems whose C library has no such call, such as those using musl, the memory is not returned.
+
+**The player holds less memory after covers and lyrics.** Network answers are read in pieces of 64 KiB. Before, on Python 3.8, each reading set aside the largest size accepted at once: 8 MiB for a cover and 1 MiB for lyrics. A cover of more than 1024x1024 pixels in total, or in a format other than PNG and JPEG, is decoded in a separate process, which gives the memory back when it ends and has at most 10 seconds to do it. On the nested server, the anonymous memory of the dock at the end fell from about 46<!-- TODO-0.2.0 --> to 39 MiB<!-- TODO-0.2.0 --> with remote covers, and from 65<!-- TODO-0.2.0 --> to 40 MiB<!-- TODO-0.2.0 --> with local 3000x3000 PNG covers. With ordinary local covers it did not change.
+
+**The picture of the highlighted window stays in the X server.** Before, it was read into the dock, and painting it made the Cairo library reserve 64 MiB of shared memory addresses; part of them stayed in use until the dock quit. The copy is now made in the X server itself and released when the highlight ends. Copying a 1366x740 window at full size takes about 2 ms<!-- TODO-0.2.0 -->, once per second, and the picture takes 3.9 MiB<!-- TODO-0.2.0 --> in the X server while the highlight lasts. On the nested server, after five highlights in a row of a 1400x777 window, the memory of the dock fell from about 40<!-- TODO-0.2.0 --> to 31 MiB<!-- TODO-0.2.0 --> (PSS).
+
+The gain of these three changes on a real desktop has not been measured yet.
 
 **Plank is lighter in isolation.** In an old single 5-second run, idle Plank used 17.2 MiB of PSS and Arara Dock 28.8 MiB. In one 20-second reading on a real session with both open, they were in the same range: 21.9 and 22.0 MiB. That is too small a sample to name a winner.
 
@@ -648,6 +658,7 @@ flowchart LR
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Clipboard history in memory, and its tile |
 | [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Clock, battery, workspaces and show desktop |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | MPRIS players, and optional covers from the known hosts |
+| [`artwork.py`](araradock/artwork.py), [`bounded.py`](araradock/bounded.py) | Decoding of covers at the size shown, in a separate process for large or unusual ones, and bounded reading of network answers |
 | [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Reading and checking themes, the ten bundled ones, reloading and the system's light or dark mode |

@@ -48,7 +48,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 | Widget de rede e letra da música | Novos. Conferidos em um servidor X aninhado. A letra ainda não foi testada com um player real, nem os totais ao longo de um mês inteiro. |
 | Menu, contadores, arrastar e soltar, lixeira, pastas, área de transferência, temas em arquivo e ocultação com janela maximizada | Novos. Conferidos em um servidor X aninhado, com janelas de teste. Ainda não foram testados com aplicativos reais que publicam contadores, com a lixeira do GNOME (GVfs), com arrastes a partir de um gerenciador de arquivos, com um gerenciador de senhas nem com dois monitores físicos. |
 | Ícones que saltam, destaque da janela, bordas laterais, interface em inglês e tema Transparente | Novos. Conferidos só em um servidor X aninhado, com janelas de teste e fundos desenhados. Faltam aplicativos reais, uma sessão real com o dock na lateral, dois monitores físicos, telas de alta densidade e papéis de parede reais. |
-| Botão da grade de aplicativos, painéis que seguem o tema e memória devolvida ao fechar os painéis | Novos na 0.2.0. Conferidos só em um servidor X aninhado, com um substituto do GNOME Shell no caso do botão. Faltam uma sessão real do GNOME Shell, em cada versão, e a medida da memória em uso real. |
+| Botão da grade de aplicativos, painéis que seguem o tema e menos memória retida depois do uso | Novos na 0.2.0. Conferidos só em um servidor X aninhado, com um substituto do GNOME Shell no caso do botão. Faltam uma sessão real do GNOME Shell, em cada versão, e a medida da memória em uso real. |
 | Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Recursos
@@ -159,7 +159,7 @@ As letras vêm do [LRCLIB](https://lrclib.net), um banco de letras aberto. Ligue
 
 As letras do próprio Spotify não são usadas, porque ele não oferece uma API pública para isso. Não há botão de curtir nem ligação com a sua conta do Spotify.
 
-O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio.
+O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio. Uma capa com mais de 36 milhões de pixels (6000x6000) não é exibida.
 
 ### Uso do sistema
 
@@ -245,7 +245,7 @@ O clique abre a visão geral, a um passo da grade, quando o atalho não pode ser
 - o atalho não tem Super, Ctrl nem Alt, e não é uma tecla de função ou de mídia;
 - a tecla do atalho não existe no layout de teclado em uso (as letras de A a Z funcionam também em layouts como o grego e o russo);
 - você está segurando Shift, Ctrl, Alt ou Super;
-- falta a biblioteca libXtst.
+- falta a biblioteca libXtst, que o [pacote `.deb`](#pacote-deb) recomenda.
 
 Se nada funcionar, o dock diz o motivo. Em outros ambientes, como KDE, XFCE e Budgie, o botão não aparece, e a opção fica desabilitada nas preferências.
 
@@ -329,12 +329,16 @@ Um tema é um arquivo `.json` em `~/.config/arara-dock/themes/`. Ele aparece na 
 | `mode` | `dark` ou `light` | `dark` |
 | `text` | `#rrggbb`: cor do texto da barra e dos painéis | Claro ou escuro, conforme `mode` |
 | `accent` | `#rrggbb`: cor de destaque | As cores padrão do dock |
-| `panel` | ID de outro tema do mesmo modo (`dark` ou `light`), para os painéis usarem as cores dele | O próprio tema |
+| `panel` | ID de outro tema do mesmo modo, claro ou escuro, para os painéis usarem as cores dele | O próprio tema |
 | `transparency` | 0 a 0,35: parte da opacidade escolhida que o tema retira; com `floating`, reduz a opacidade máxima das placas | 0 |
 | `shine` | 0 a 0,4: força do brilho | 0,12 |
 | `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco, menos as pastas fixadas | `false` |
 
-Um valor inválido volta ao padrão e não impede o dock de abrir. Um `panel` de outro modo é ignorado, e os painéis usam as cores do próprio tema. Assim, arquivos antigos de temas claros que indicavam um tema escuro continuam funcionando, agora com painéis claros. Os problemas são escritos só no terminal, então rode `./arara-dock` por lá enquanto edita.
+Um valor inválido volta ao padrão e não impede o dock de abrir. Os problemas são escritos só no terminal, então rode `./arara-dock` por lá enquanto edita.
+
+Um `panel` desconhecido ou de outro modo é ignorado sem aviso, e os painéis usam as cores do próprio tema. Assim, arquivos antigos de temas claros que indicavam um tema escuro continuam funcionando, agora com painéis claros.
+
+Os painéis mostram `body` e `rim` por inteiro, mesmo em um tema com `floating`. Se o texto não tiver contraste de 4,5:1 com os dois, o terminal avisa e o dock ajusta só os painéis: troca a cor do texto ou usa uma única cor de fundo. A barra continua como está no arquivo. Para decidir se um painel é claro ou escuro, valem as cores do tema, mesmo que `mode` diga outra coisa.
 
 </details>
 
@@ -389,7 +393,7 @@ Quer ajudar com outro idioma? Veja [como traduzir](CONTRIBUTING.md#translations)
 
 - **Sem telemetria** e sem captura da tela para o efeito de vidro.
 - **As prévias leem o conteúdo de outras janelas.** Para desenhar as miniaturas, o dock lê as janelas do aplicativo cujo painel está aberto. Isso acontece no seu computador e só enquanto esse painel está aberto: uma vez ao abrir, depois uma vez por segundo, e de novo se a lista de janelas mudar. Cada leitura é reduzida na hora. Só a cópia pequena fica guardada, em memória, e é descartada quando o painel fecha. Nada é gravado em disco nem enviado a lugar nenhum.
-- **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, uma imagem inteira dela, e só dela, fica na memória do servidor X.<!-- TODO-0.2.0 --> A leitura acontece quando o destaque começa e, enquanto ele durar, no máximo uma vez por segundo. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
+- **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, uma imagem inteira dela, e só dela, fica na memória do servidor X. A leitura acontece quando o destaque começa e, enquanto ele durar, no máximo uma vez por segundo. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
 - **Janelas privadas do navegador aparecem nas miniaturas como qualquer outra.** O X11 não informa ao dock quais são privadas. As prévias vêm ligadas; para não usá-las, desligue **Prévia das janelas no painel** na aba **Interação**.
 - **Só o nome dos processos.** Com o painel de desempenho aberto, o dock lê o nome e os contadores de CPU e memória de cada processo, nunca a linha de comando.
 - **Os totais de rede ficam neste computador.** O widget de rede grava os bytes recebidos e enviados por dia em `~/.local/share/arara-dock/traffic.json`, um arquivo que só o seu usuário pode ler, por cerca de 400 dias. Ele registra quantidades, nunca sites nem programas, e não é enviado a lugar nenhum.
@@ -409,7 +413,7 @@ O título de uma janela ou guia pode ser pessoal. Desligue **Exibir títulos de 
 
 ## Instalar
 
-**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones simbólicos. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. No Ubuntu 20.04:
+**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones simbólicos. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. O [pacote `.deb`](#pacote-deb) recomenda a `libxtst6`, que o `apt` instala junto na configuração padrão; para rodar a partir da pasta, instale-a à parte se faltar. No Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -555,6 +559,7 @@ A comparação é com o Plank original, versão 0.11.89 mais os commits de 2023.
 | CPU e RAM | Anéis, histórico, núcleos, swap, PSI, alertas e os cinco processos mais pesados | Docklet de monitor de CPU |
 | Rede | Velocidade e consumo por dia, semana e mês no dock, com gráficos no painel | Não está entre os docklets incluídos |
 | Lixeira, relógio, bateria, área de trabalho e histórico da área de transferência | Blocos incluídos | Docklets incluídos |
+| Botão de aplicativos | Incluído; abre a grade de aplicativos do GNOME | Docklet incluído |
 | Extensível com docklets | Não; os onze blocos fazem parte do dock | Sim, sete incluídos |
 | Ajustes por monitor | Sim, em um só dock | Por meio de docks separados |
 | Idiomas da interface | Português do Brasil e inglês | Cerca de 60 traduções |
@@ -578,13 +583,18 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, em um servid
 
 **O que trabalha o tempo todo, na configuração padrão,** são o bloco de CPU e memória, o de rede e a verificação de tela cheia, uma vez por segundo cada. Os totais de rede vêm da memória, e o histórico é gravado no máximo uma vez por minuto.
 
-**Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque. Ler uma janela de 1366x740 em tamanho real levou cerca de 2 ms<!-- TODO-0.2.0 -->, uma vez por segundo, e a imagem ocupou 3,9 MiB<!-- TODO-0.2.0 --> até o destaque terminar.
-
+**Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque.
 **O resto espera por sinais.** Contadores, lixeira, temas e janelas só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
 
 **Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
 
-**Ao fechar um painel, a memória livre volta para o sistema.** Para desenhar as prévias, o dock lê cada janela em tamanho real, cerca de 8 MiB em uma de 1920x1080. Essas imagens são descartadas, mas a biblioteca C guardava o espaço livre. Agora o dock o devolve uma vez quando o último painel fecha, e uma vez depois de aparecer na tela; nada disso roda em repouso. Em um servidor X aninhado, em 29 de dezembro de 2026, com três janelas de 1920x1080 e dez usos seguidos do painel, a memória ao final caiu de cerca de 53<!-- TODO-0.2.0 --> para 35 MiB<!-- TODO-0.2.0 --> (PSS, mediana de três rodadas de cada versão). Ler uma janela continua levando cerca de 4 a 6 ms<!-- TODO-0.2.0 -->. O espaço devolvido precisa ser pedido de novo no uso seguinte: o custo foi de nada mensurável a cerca de 25 ms<!-- TODO-0.2.0 --> de CPU por uso, conforme a rodada. O pico com o painel aberto continua o mesmo, e em sistemas sem essa função na biblioteca C, como os que usam musl, a devolução não acontece. O ganho em uma área de trabalho real ainda não foi medido.
+**Ao fechar um painel, a memória livre volta para o sistema.** Para desenhar as prévias, o dock lê cada janela em tamanho real, cerca de 8 MiB em uma de 1920x1080. Essas imagens são descartadas, mas a biblioteca C guardava o espaço livre. Agora o dock o devolve uma vez quando o último painel fecha, e uma vez depois de aparecer na tela; nada disso roda em repouso. Em um servidor X aninhado, em 29 de dezembro de 2026, com três janelas de 1920x1080 e dez usos seguidos do painel, a memória ao final caiu de cerca de 53<!-- TODO-0.2.0 --> para 35 MiB<!-- TODO-0.2.0 --> (PSS, mediana de três rodadas de cada versão). Ler uma janela continua levando cerca de 4 a 6 ms<!-- TODO-0.2.0 -->. O espaço devolvido precisa ser pedido de novo no uso seguinte: o custo foi de nada mensurável a cerca de 25 ms<!-- TODO-0.2.0 --> de CPU por uso, conforme a rodada. O pico com o painel aberto continua o mesmo, e em sistemas sem essa função na biblioteca C, como os que usam musl, a devolução não acontece.
+
+**O player guarda menos memória depois das capas e da letra.** As respostas da rede são lidas em partes de 64 KiB. Antes, no Python 3.8, cada leitura reservava de uma vez o maior tamanho aceito: 8 MiB para uma capa e 1 MiB para uma letra. Uma capa com mais de 1024x1024 pixels no total, ou em formato que não seja PNG nem JPEG, é decodificada em um processo separado, que devolve a memória ao terminar e tem no máximo 10 segundos para isso. No servidor aninhado, a memória anônima do dock ao final caiu de cerca de 46<!-- TODO-0.2.0 --> para 39 MiB<!-- TODO-0.2.0 --> com capas remotas, e de 65<!-- TODO-0.2.0 --> para 40 MiB<!-- TODO-0.2.0 --> com capas locais em PNG de 3000x3000. Com capas locais comuns, não mudou.
+
+**A imagem da janela em destaque fica no servidor X.** Antes, ela era lida para dentro do dock, e pintá-la fazia a biblioteca Cairo reservar 64 MiB de endereços de memória compartilhada; parte deles seguia ocupada até o dock encerrar. Agora a cópia é feita no próprio servidor X e liberada quando o destaque termina. Copiar uma janela de 1366x740 em tamanho real leva cerca de 2 ms<!-- TODO-0.2.0 -->, uma vez por segundo, e a imagem ocupa 3,9 MiB<!-- TODO-0.2.0 --> no servidor X enquanto o destaque dura. No servidor aninhado, depois de cinco destaques seguidos de uma janela de 1400x777, a memória do dock caiu de cerca de 40<!-- TODO-0.2.0 --> para 31 MiB<!-- TODO-0.2.0 --> (PSS).
+
+O ganho dessas três mudanças em uma área de trabalho real ainda não foi medido.
 
 **Isolado, o Plank é mais leve.** Em uma rodada antiga e única, de 5 segundos, o Plank em repouso usou 17,2 MiB de PSS e o Arara Dock, 28,8 MiB. Em uma leitura de 20 segundos na sessão real, com os dois abertos, ficaram na mesma faixa: 21,9 e 22,0 MiB. É uma amostra pequena demais para apontar um vencedor.
 
@@ -648,6 +658,7 @@ flowchart LR
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Histórico da área de transferência em memória, e o bloco dele |
 | [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Relógio, bateria, espaços de trabalho e área de trabalho |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | Players MPRIS e capas opcionais dos servidores conhecidos |
+| [`artwork.py`](araradock/artwork.py), [`bounded.py`](araradock/bounded.py) | Decodificação das capas no tamanho exibido, em processo separado para as grandes ou de formato incomum, e leitura limitada das respostas da rede |
 | [`lyrics.py`](araradock/lyrics.py) | Letra opcional de `lrclib.net`, mantida só em memória |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Consulta de guias por D-Bus, ponte nativa e extensões |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Leitura e validação dos temas, os dez incluídos, recarga e modo claro ou escuro do sistema |
