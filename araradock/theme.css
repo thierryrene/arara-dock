@@ -112,6 +112,8 @@ window.arara { background: transparent; }
 .arara .panel combobox button.combo arrow { color: inherit; }
 /* Its list is a window of its own, but GTK keeps the panel as the parent of its style. */
 .arara .panel window.popup { color: inherit; }
+/* Or the desktop theme draws a second, round and maybe dark, outline around the list. */
+.arara .panel window.popup decoration { box-shadow: none; border-radius: 0; }
 .arara .panel menu {
     background: @arara_panel; color: inherit; border: 1px solid alpha(currentColor,.25);
     border-radius: 0; box-shadow: none;
@@ -152,6 +154,8 @@ window.arara.peek { color: @arara_spotlight; background-color: alpha(black,.45);
     caret-color: currentColor; box-shadow: none; border-radius: 7px; padding: 3px 12px;
 }
 .arara .panel .search image { opacity: .72; }
+/* Fainter than a row: the field under it is already a little closer to the text. */
+.arara .panel .search selection { background-color: alpha(@arara_accent,.18); color: inherit; }
 .arara .panel .search:focus { border-color: @arara_accent; }
 .arara .shelf label, .arara .panel label, .arara image { color: inherit; }
 .arara .shelf label:backdrop, .arara .shelf image:backdrop,

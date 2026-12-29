@@ -1,6 +1,7 @@
 """Component tests of the panels: what is really drawn in each one, in every theme."""
 from unittest.mock import patch
 import cairo
+from gi.repository import Pango
 
 from araradock.core import OPTIONS, Process
 from araradock.dock import Gtk
@@ -181,13 +182,13 @@ class ThemedPanels:
         return len(bars)
 
     def assertSearch(self, view, figures, **case):
-        """The hint of the search field, and then what is typed in it."""
+        """The hint of the search field, then what is typed in it and the same text selected."""
         entry, hint = view.search, view.search.get_placeholder_text()
 
-        def face(text='', hint=''):
+        def face(text='', hint='', selected=0):
             entry.set_placeholder_text(hint)
             entry.set_text(text)
-            entry.select_region(0, 0)
+            entry.select_region(0, selected)
             self.until(lambda: not entry.get_text() or len(view.count.get_text()) > 9)
             self.idle()
             left, top = entry.translate_coordinates(view, 0, 0)
@@ -197,6 +198,14 @@ class ThemedPanels:
         bare = face()
         self.assertShows(face(hint=hint), bare, 'text', figures, part='hint', **case)
         self.assertShows(face('documento'), bare, 'text', figures, part='typed', **case)
+        chosen = face('documento', selected=-1)
+        unwritten = Pango.AttrList()  # The same without the letters: only what is behind them.
+        unwritten.insert(Pango.attr_foreground_alpha_new(1))
+        entry.set_attributes(unwritten)
+        fill = face('documento', selected=-1)
+        entry.set_attributes(Pango.AttrList())
+        self.assertGreater(sum(fill[at] != bare[at] for at in fill), 200)
+        self.assertShows(chosen, fill, 'text', figures, part='selected', **case)
         face(hint=hint)
 
     def assertMenu(self, selector, figures, **case):
@@ -212,6 +221,9 @@ class ThemedPanels:
             at = menu.get_allocated_width() // 2, menu.get_allocated_height() - 6
             self.assertEqual(self.seen(stripes, window)(menu)[at],
                              self.dock.prefs['look'].panel.body)
+            # The desktop theme would put an outline and a shadow of its own around it.
+            self.assertEqual((window.get_allocated_width(), window.get_allocated_height()),
+                             (menu.get_allocated_width(), menu.get_allocated_height()))
         self.assertReads(window, words, figures, state='menu', **case)
         selector.popdown()
 
