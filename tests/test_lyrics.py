@@ -1,4 +1,5 @@
 """Parsing and requests of araradock.lyrics, with canned answers: nothing here uses the network."""
+import io
 import json
 import unittest
 from unittest.mock import patch
@@ -16,10 +17,7 @@ def body(**fields):
 
 class Response:
     def __init__(self, status=200, data=b'', headers=()):
-        self.status, self.data, self.headers = status, data, dict(headers)
-
-    def read(self, limit):
-        return self.data[:limit]
+        self.status, self.read, self.headers = status, io.BytesIO(data).read, dict(headers)
 
     def getheader(self, name):
         return self.headers.get(name)

@@ -1,4 +1,5 @@
 """Compact music and resource widgets, rendered by GTK and Cairo."""
+import io
 import math
 import os
 import stat
@@ -8,7 +9,7 @@ import cairo
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango
 from .appearance import tone
 from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
 from .edges import beside, upright
@@ -891,6 +892,7 @@ class Music(Gtk.Box):
             self.loading.cancel()
         if not url:
             return
+        from .artwork import scaled
         from .covers import download, LIMIT, COVER
         path = Gio.File.new_for_uri(url).get_path() if url.startswith('file:///') else None
         if not path and not (self.remote and COVER.fullmatch(url)):
@@ -902,14 +904,15 @@ class Music(Gtk.Box):
                     info = os.stat(path)
                     if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT:
                         return
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 400, 400, True)
+                    with open(path, 'rb', buffering=0) as stream:
+                        pixbuf = scaled(stream)
                 else:
                     data = download(url)
                     if not data:
                         return
-                    stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 400, 400, True, None)
-                GLib.idle_add(loaded, pixbuf)
+                    pixbuf = scaled(io.BytesIO(data))
+                if pixbuf:
+                    GLib.idle_add(loaded, pixbuf)
             except (GLib.Error, OSError, ValueError):
                 return
 
