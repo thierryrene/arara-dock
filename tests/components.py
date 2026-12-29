@@ -4253,6 +4253,13 @@ class Components(Floating, Languages, SideEdges, unittest.TestCase):
         settle()
         self.assertEqual(radius(), 3)
 
+    def test_a_rebuild_leaves_no_catalogue_behind(self):
+        catalogue = weakref.ref(self.dock.apps.catalog()[1])
+        self.addCleanup(gc.enable)
+        gc.disable()  # Freed with the list of applications, not when the collector comes by.
+        self.dock.build()
+        self.assertIsNone(catalogue())
+
     def test_materials(self):
         for theme in ['noite', 'vidro']:
             dock = self.dock
