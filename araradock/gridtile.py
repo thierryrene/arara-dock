@@ -14,14 +14,14 @@ PROBLEMS = {
 
 
 class GridTile(Gtk.Button):
-    def __init__(self, error):
+    def __init__(self, error, size=24):
         super().__init__(valign=Gtk.Align.CENTER)
         styled(self, 'tile', 'apps-grid')
         self.error = error
         self.get_accessible().set_name(tr('Mostrar aplicativos'))
         self.set_tooltip_text(tr('Mostrar aplicativos'))
-        image = glyph(app_grid, 24)
-        image.set_size_request(30, 30)
+        image = glyph(app_grid, size)
+        image.set_size_request(30, 30)  # The tile is as large with either size of the dots.
         self.add(image)
         self.opener = Opener(self.finished)
         # On the release: with the button still down the shell could not take the pointer.

@@ -335,7 +335,7 @@ def trash_can(cr, full):
 
 
 def app_grid(cr):
-    """Nine dots, on whole pixels at 24 px."""
+    """Nine dots, on whole pixels at 24 and at 30 px."""
     for y in (8/3, 8, 40/3):
         for x in (8/3, 8, 40/3):
             cr.new_sub_path()

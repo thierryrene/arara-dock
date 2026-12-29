@@ -72,7 +72,11 @@ def desktop(dock):
 def appgrid(dock):
     from .appgrid import offered
     from .gridtile import GridTile
-    return GridTile(dock.error) if offered(os.environ) else None
+    if not offered(os.environ):
+        return None
+    # Beside the largest launchers, and nothing else, the dots of the other tiles look lost.
+    large = dock.prefs['appgrid_place'] == 'start' and dock.prefs['size'] == 52
+    return GridTile(dock.error, 30 if large else 24)
 
 
 def clipboard(dock):

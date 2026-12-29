@@ -5,6 +5,7 @@ from unittest.mock import Mock, patch
 from araradock import xkeys
 from araradock.appgrid import shortcut
 from araradock.dock import Gdk, Gtk
+from araradock.glass import glyph
 from .render import capture
 from .shell import Shell
 
@@ -138,6 +139,19 @@ class AppsGrid:
                                   else widget.get_allocated_width())
                                for widget in (tile, dock.widgets['trash'])}
                     self.assertEqual(len(middles), 1)  # In line with the others.
+
+    def test_grid_button_dots_grow_beside_large_launchers(self):
+        dock, sizes = self.dock, {}
+        for size in (32, 42, 52):
+            for place in ('start', 'order'):
+                dock.saved = dict(self.prefs, size=size, appgrid_place=place)
+                with patch('araradock.gridtile.glyph', wraps=glyph) as drawn:
+                    dock.build()
+                self.settled()
+                tile = dock.widgets['appgrid']
+                sizes[size, place] = drawn.call_args[0][1], tile.get_allocated_width()
+        width = sizes[42, 'start'][1]
+        self.assertEqual(sizes, {key: (30 if key == (52, 'start') else 24, width) for key in sizes})
 
     def test_grid_button_preferences_where_there_is_no_grid(self):
         dock = self.dock
