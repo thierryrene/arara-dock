@@ -330,8 +330,12 @@ class ReleaseCheck(unittest.TestCase):
             self.assertEqual(self.check(tag), (1, ''))
 
     def test_refuses_without_notes_or_a_dated_changelog(self):
-        (self.tmp / 'CHANGELOG.md').write_text('## [Unreleased]\n')
-        self.assertEqual(self.check('v' + __version__), (1, ''))
+        dated = '## [%s] - ' % __version__
+        for heading in ('## [Unreleased]', dated, dated + 'Unreleased', dated + '2026-12',
+                        dated.replace('.', '0') + '2026-12-31'):
+            (self.tmp / 'CHANGELOG.md').write_text(heading + '\n')
+            with self.subTest(heading=heading):
+                self.assertEqual(self.check('v' + __version__), (1, ''))
         (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
         (self.tmp / self.notes).unlink()
         self.assertEqual(self.check('v' + __version__), (1, ''))

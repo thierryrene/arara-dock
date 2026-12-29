@@ -13,5 +13,6 @@ version=$(sed -n "s/^__version__ = '\(.*\)'$/\1/p" araradock/__init__.py)
 [ "$tag" = "v$version" ] || fail "the tag is $tag, but araradock/__init__.py says $version"
 notes=docs/RELEASE-$tag.md
 [ -s "$notes" ] || fail "no release notes in $notes"
-grep -qF "## [$version] - " CHANGELOG.md || fail "CHANGELOG.md has no dated section for $version"
+heading="## \[$(echo "$version" | sed 's/\./\\./g')\] - [0-9]{4}-[0-9]{2}-[0-9]{2}"
+grep -qxE "$heading" CHANGELOG.md || fail "CHANGELOG.md has no dated section for $version"
 echo "$notes"
