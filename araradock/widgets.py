@@ -7,7 +7,7 @@ import cairo
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
 from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
 from .edges import beside, upright
 from .glass import surface, rounded
@@ -50,6 +50,12 @@ def button(name, tip, action, size=18):
 PANEL_GAP = 10  # between the bar and a panel: clear of the bar's shadow, on any edge
 
 
+def untold(widget, *_):
+    """No tooltip now. Unlike has-tooltip, this outlives a new text, such as the next track."""
+    GObject.signal_stop_emission_by_name(widget, 'query-tooltip')
+    return False
+
+
 class Panel(Gtk.Window):
     """A real transient: GTK 3 popovers can be clipped by a narrow dock."""
     def __init__(self, anchor, box, passive=False, narrow=None):
@@ -70,7 +76,8 @@ class Panel(Gtk.Window):
         if self.get_screen().get_rgba_visual():
             self.set_visual(self.get_screen().get_rgba_visual())
         self.add(box)
-        if narrow and upright(parent.prefs['edge']):
+        side = upright(parent.prefs['edge'])
+        if narrow and side:
             box.show_all()  # What is hidden has no width.
             missing = self.get_preferred_width()[1] - parent.beside_width()
             if missing > 0:
@@ -79,14 +86,19 @@ class Panel(Gtk.Window):
         self.connect("focus-out-event", self.dismiss)
         self.connect('key-press-event', self.key)
         self.handler = anchor.connect('destroy', lambda *_: self.destroy())
+        # Beside the bar and centred on the tile, as its tooltip: that would cover the panel.
+        self.hush = anchor.connect('query-tooltip', untold) if side else None
         self.connect('destroy', self.cleanup)
         self.show_all()
+        if side:
+            anchor.trigger_tooltip_query()  # One may be there already.
         if not passive:
             self.present()
 
     def cleanup(self, *_):
-        if self.anchor.handler_is_connected(self.handler):
-            self.anchor.disconnect(self.handler)
+        for handler in (self.handler, self.hush):
+            if handler and self.anchor.handler_is_connected(handler):
+                self.anchor.disconnect(handler)
 
     def key(self, widget, event):
         if event.keyval == Gdk.KEY_Escape:

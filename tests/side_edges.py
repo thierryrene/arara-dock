@@ -540,14 +540,53 @@ class SideEdges:
                 apps.open_menu(apps.launchers()[0], None)
             self.assertEqual(popup.call_args[0][1:3], corners)
 
+    def tooltip(self):
+        return next((w for w in Gtk.Window.list_toplevels()
+                     if type(w).__name__ == 'GtkTooltipWindow' and w.get_mapped()), None)
+
+    def test_side_tooltips_keep_off_the_panel_of_their_tile(self):
+        dock = self.dock
+        pointer = dock.get_display().get_default_seat().get_pointer()
+        for edge in SIDES:
+            self.column(edge)
+            folder, tray = dock.widgets['stacks'].get_children()[0], dock.widgets
+            for tile, owner, show in (
+                    (tray['media'].anchor, tray['media'], tray['media'].expand),
+                    (tray['metrics'],) * 2 + (tray['metrics'].expand,),
+                    (tray['network'],) * 2 + (tray['network'].expand,),
+                    (tray['clipboard'],) * 2 + (tray['clipboard'].expand,),
+                    (folder, folder, folder.expand),
+                    (tray['trash'], tray['trash'], tray['trash'].menu)):
+                with self.subTest(edge=edge, owner=type(owner).__name__):
+                    pointer.warp(dock.get_screen(), 700, 1100)
+                    self.until(lambda: self.tooltip() is None)
+                    x, y = tile.translate_coordinates(dock, tile.get_allocated_width() // 2,
+                                                      tile.get_allocated_height() // 2)
+                    x, y = x + dock.get_position()[0], y + dock.get_position()[1]
+                    asked = []
+                    handler = tile.connect('query-tooltip', lambda *_: asked.append(1))
+                    pointer.warp(dock.get_screen(), x, y)
+                    self.until(self.tooltip)
+                    show()
+                    self.opened(tile, owner.pop)
+                    self.until(lambda: self.tooltip() is None)  # The one already there goes.
+                    for step in (1, 2, 1, 0):
+                        count = len(asked)
+                        if tile is tray['media'].anchor:  # A new track writes the tooltip again.
+                            tile.set_tooltip_text('Faixa %d' % step)
+                        pointer.warp(dock.get_screen(), x + step, y)
+                        self.until(lambda: len(asked) > count)
+                        self.assertIsNone(self.tooltip())
+                    owner.pop.destroy()
+                    pointer.warp(dock.get_screen(), x + 1, y)
+                    self.until(self.tooltip)  # Back once the panel is closed.
+                    tile.disconnect(handler)
+
     def test_side_tooltips_open_beside_the_bar(self):
         dock = self.dock
         self.assertIsNone(dock.tips)  # GTK's own place is right along the top and the bottom.
         pointer = dock.get_display().get_default_seat().get_pointer()
-
-        def tooltip():
-            return next((w for w in Gtk.Window.list_toplevels()
-                         if type(w).__name__ == 'GtkTooltipWindow' and w.get_mapped()), None)
+        tooltip = self.tooltip
         for edge in SIDES:
             self.column(edge)
             tips = dock.tips
