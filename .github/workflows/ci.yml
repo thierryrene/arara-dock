@@ -50,9 +50,14 @@ jobs:
           dpkg-deb --info dist/*.deb
           dpkg-deb --contents dist/*.deb
 
-      - name: Build the portable archive and the checksums
+      - name: Build the portable archive twice and compare
         run: |
-          /usr/bin/python3 tools/package.py
+          /usr/bin/python3 tools/package.py dist
+          /usr/bin/python3 tools/package.py "$RUNNER_TEMP/again"
+          cmp dist/*.zip "$RUNNER_TEMP"/again/*.zip
+
+      - name: Write the checksums
+        run: |
           cd dist
           sha256sum -- *.deb *.zip > SHA256SUMS
           cat SHA256SUMS
