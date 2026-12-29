@@ -509,13 +509,13 @@ class Dock(Gtk.ApplicationWindow):
         self.reserve()
 
     def build(self):
+        use(self.saved['language'])  # Before the old bar goes: a failure here would leave none.
         if self.get_child():
             # Seen with GTK 3.24: the scrolled window lets go of the list without destroying it,
             # and a list left alive keeps answering every window and icon signal.
             self.apps.destroy()
             self.tray.destroy()
             self.get_child().destroy()
-        use(self.saved['language'])
         self.prefs, self.built = self.layout()
         column = upright(self.prefs['edge'])
         area = self.workarea()

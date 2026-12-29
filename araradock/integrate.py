@@ -7,7 +7,7 @@ import re
 import sys
 from tempfile import NamedTemporaryFile
 
-from .i18n import FALLBACK, SOURCE, later, read, tr, use
+from .i18n import FALLBACK, SOURCE, later, load, tr, use
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_ID = 'io.github.thierryrene.AraraDock'
@@ -60,7 +60,8 @@ def shortcut(path, enabled):
     if any(c in exe for c in '\n"\\$`%'):
         raise ValueError(tr('Mova o Arara para um diretório sem caracteres especiais.'))
     # The menu chooses by the locale of the session, whatever language the dock uses.
-    english = read(FALLBACK).gettext(COMMENT)
+    # Without the English catalog both lines are Portuguese: no reason to refuse the entry.
+    english = load(FALLBACK)[1].gettext(COMMENT)
     write(path, f"""[Desktop Entry]
 Type=Application
 Name=Arara Dock

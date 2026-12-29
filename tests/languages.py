@@ -3,7 +3,9 @@ import os
 import re
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from string import Formatter
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from araradock import i18n
@@ -261,3 +263,19 @@ class Languages:
         dock.update_layout()
         with patch('araradock.i18n.session', return_value='pt_BR'):
             self.assertEqual(choose('auto'), 'Preferências do Arara')
+
+    def test_a_damaged_catalog_keeps_the_bar(self):
+        dock = self.dock
+        self.addCleanup(i18n.use, 'pt_BR')
+        with TemporaryDirectory() as folder, patch.object(i18n, 'FOLDER', Path(folder)):
+            path = Path(folder, 'en/LC_MESSAGES/arara-dock.mo')
+            path.parent.mkdir(parents=True)
+            path.write_bytes((catalog.PACKAGE / 'locale/en/LC_MESSAGES/arara-dock.mo')
+                             .read_bytes()[:2000])
+            dock.settings()
+            dock.panel.fields['language'].set_active_id('en')
+            with patch('araradock.settings.save'):
+                dock.panel.apply()
+        self.assertIsNone(dock.panel)
+        self.assertEqual(dock.saved['language'], 'en')  # Kept, for when the file is repaired.
+        self.assertEqual(dock.shelf.get_children()[-1].get_tooltip_text(), 'Preferências do Arara')

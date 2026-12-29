@@ -6,6 +6,8 @@ dictionary lookup. The catalogs are made by tools/catalog.py from the .po files 
 """
 import gettext
 import os
+import struct
+from io import BytesIO
 from pathlib import Path
 
 DOMAIN = 'arara-dock'
@@ -36,22 +38,36 @@ def session(env=os.environ):
 
 
 def read(code):
+    """The catalog of a language; OSError if it is missing or damaged."""
     if code == SOURCE:
         return gettext.NullTranslations()
-    with (FOLDER / code / 'LC_MESSAGES' / (DOMAIN + '.mo')).open('rb') as source:
-        return gettext.GNUTranslations(source)
+    path = FOLDER / code / 'LC_MESSAGES' / (DOMAIN + '.mo')
+    data = path.read_bytes()
+    try:
+        if data[-2:-1] == b'\0':
+            # Its last text is never empty. Zeros are what a power cut leaves of a file, and they
+            # would pass for texts that GTK then refuses.
+            raise ValueError()
+        return gettext.GNUTranslations(BytesIO(data))
+    except (struct.error, ValueError, LookupError) as exc:
+        # An empty file, one cut short, or bytes that are no text, charset or plural rule.
+        raise OSError(str(path)) from exc
+
+
+def load(code):
+    """(language, catalog), or those of the source language if the catalog cannot be read."""
+    try:
+        return code, read(code)
+    except OSError:  # That must not keep the dock from opening, or an entry from being written.
+        return SOURCE, gettext.NullTranslations()
 
 
 def use(choice='auto'):
     """Speak the language chosen in the preferences; 'auto' is the one of the session."""
     global language, catalog
     code = choice if choice in LANGUAGES else session()
-    if code == language:
-        return
-    try:
-        language, catalog = code, read(code)
-    except OSError:  # A missing catalog must not keep the dock from opening.
-        language, catalog = SOURCE, gettext.NullTranslations()
+    if code != language:
+        language, catalog = load(code)
 
 
 def tr(text):

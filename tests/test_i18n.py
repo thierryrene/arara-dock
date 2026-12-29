@@ -7,13 +7,14 @@ from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 from string import Formatter
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from araradock import i18n
 from araradock.clocktile import face
 from araradock.core import DEFAULTS, absence, recover, validate
 from araradock.folders import Listing
-from araradock.integrate import COMMENT
+from araradock.integrate import COMMENT, shortcut
 from araradock.launcher import menu_model
 from araradock.themes import Library
 from tools import catalog
@@ -63,6 +64,45 @@ class Language(unittest.TestCase):
         with patch.object(i18n, 'FOLDER', ROOT / 'nowhere'):
             i18n.use('en')
         self.assertEqual((i18n.language, i18n.tr('Fechar')), ('pt_BR', 'Fechar'))
+
+    def test_a_damaged_catalog_leaves_the_source_language(self):
+        whole = (i18n.FOLDER / 'en/LC_MESSAGES/arara-dock.mo').read_bytes()
+        size, header = len(whole), whole.index(b'Project-Id-Version')
+        damaged = {'empty': b'', 'no charset': whole.replace(b'charset=UTF-8', b'charset=UTF-0'),
+                   'no plural': whole.replace(b'nplurals=2; plural=n != 1;',
+                                              b'nplurals=2, plural=n != 1,')}
+        self.assertNotIn(whole, damaged.values())
+        for length in (1, 4, 20, 27, 28, 100, 2000, 5000, size - 1):
+            damaged['cut at %d' % length] = whole[:length]
+        for length in (28, 2000, header, header + 500, size - 500, size - 2):
+            damaged['zeros after %d' % length] = whole[:length] + bytes(size - length)
+        with TemporaryDirectory() as folder, patch.object(i18n, 'FOLDER', Path(folder)):
+            path = Path(folder, 'en/LC_MESSAGES/arara-dock.mo')
+            path.parent.mkdir(parents=True)
+            for name, data in damaged.items():
+                with self.subTest(name):
+                    path.write_bytes(data)
+                    with self.assertRaises(OSError):
+                        i18n.read('en')
+                    i18n.use('en')
+                    self.assertEqual((i18n.language, i18n.tr('Fechar')), ('pt_BR', 'Fechar'))
+            path.write_bytes(whole)
+            i18n.use('en')  # Asked again, a repaired file is read.
+            self.assertEqual(i18n.tr('Fechar'), 'Close')
+
+    def test_an_entry_needs_no_catalog(self):
+        with TemporaryDirectory() as folder, patch.object(i18n, 'FOLDER', Path(folder)):
+            catalog_path = Path(folder, 'en/LC_MESSAGES/arara-dock.mo')
+            catalog_path.parent.mkdir(parents=True)
+            for damage in (None, b'', b'cut short'):
+                with self.subTest(damage=damage):
+                    if damage is not None:
+                        catalog_path.write_bytes(damage)
+                    entry = Path(folder, 'entry.desktop')
+                    shortcut(entry, True)
+                    lines = entry.read_text(encoding='utf8').splitlines()
+                    self.assertIn('Comment=' + COMMENT, lines)
+                    self.assertIn('Comment[pt_BR]=' + COMMENT, lines)
 
     def test_plurals_and_dates(self):
         def said():
