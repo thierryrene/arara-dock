@@ -6,6 +6,8 @@ from bisect import bisect_right
 from collections import OrderedDict, namedtuple
 from urllib.parse import urlencode
 
+from .bounded import bounded
+
 HOST = 'lrclib.net'
 AGENT = 'Arara Dock'
 LIMIT = 1024 * 1024
@@ -89,7 +91,7 @@ def fetch(path):
         if response.status == 429:
             wait = (response.getheader('Retry-After') or '').strip()
             blocked_until = time.monotonic() + (min(int(wait), MAX_WAIT) if wait.isdecimal() else 60)
-        return interpret(response.status, response.read(LIMIT + 1))
+        return interpret(response.status, bounded(response, LIMIT))
     except (OSError, ValueError, http.client.HTTPException):
         return FAILED
     finally:
