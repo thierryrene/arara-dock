@@ -16,7 +16,7 @@
 
 **Português do Brasil** • [English](README.en.md)
 
-<img src="docs/arara.png" alt="Arara Dock no tema Noite: seis aplicativos, player de música, anéis de CPU e RAM, velocidade da rede com o consumo de hoje, da semana e do mês, lixeira e botão de preferências" width="100%">
+<img src="docs/arara.png" alt="Arara Dock no tema Noite: botão da grade de aplicativos, seis aplicativos, player de música, anéis de CPU e RAM, velocidade da rede com o consumo de hoje, da semana e do mês, lixeira e botão de preferências" width="100%">
 
 </div>
 
@@ -62,7 +62,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 - Um segundo clique em um aplicativo lento não abre outra cópia.
 - Se preferir, veja só as janelas do espaço de trabalho atual ou só as do monitor em que o dock está.
 
-![A barra do dock sozinha, sem fundo: aplicativos, player de música, CPU e RAM, rede, lixeira e preferências](docs/dock.png)
+![A barra do dock sozinha, sem fundo: grade de aplicativos, aplicativos, player de música, CPU e RAM, rede, lixeira e preferências](docs/dock.png)
 
 | Gesto no ícone | O que acontece |
 | --- | --- |
@@ -208,7 +208,7 @@ O bloco vem ligado. Para tirá-lo, desligue **Rede: velocidade e consumo** na ab
 
 ### Outros blocos da barra
 
-![A barra no tema Mata com todos os blocos ligados: um ícone com contador e progresso, outro com o contorno âmbar de atenção, cinco pastas, CPU e RAM, rede, relógio, bateria, espaço de trabalho, área de trabalho, área de transferência e lixeira](docs/tiles.png)
+![A barra no tema Mata com todos os blocos ligados: a grade de aplicativos, um ícone com contador e progresso, outro com o contorno âmbar de atenção, cinco pastas, CPU e RAM, rede, relógio, bateria, espaço de trabalho, área de trabalho, área de transferência e lixeira](docs/tiles.png)
 
 Na aba **Widgets** você liga, desliga e põe em ordem cada bloco da barra. Um bloco desligado não é nem criado: não lê nada e não tem timer.
 
@@ -284,11 +284,11 @@ São dez temas: os escuros **Noite** (o padrão), **Oceano**, **Vidro**, **Ameix
 
 Os painéis (desempenho, rede, música, janelas, pastas, lixeira e área de transferência) seguem o tema escolhido: claros nos temas claros, escuros nos escuros. Eles são sempre opacos, em qualquer tema e com qualquer opacidade, para o texto não se misturar com o que está atrás.
 
-![Arara Dock no tema Vidro sobre uma paisagem ilustrada](docs/vidro.png)
+![Arara Dock no tema Vidro sobre uma paisagem ilustrada, com o botão da grade de aplicativos no início da barra](docs/vidro.png)
 
 **Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e o botão de preferências ficam sem placa, como os ícones.
 
-![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura; e o botão de preferências, à direita, também fica sem placa](docs/transparente.png)
+![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; a grade de aplicativos, o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura; e o botão de preferências, à direita, também fica sem placa](docs/transparente.png)
 
 - **As marcas ganham uma linha escura em volta:** assim, o ponto do aplicativo aberto, o traço do ativo e o contorno âmbar de atenção aparecem sobre fundos claros e escuros.
 - **Opacidade do fundo** e **Cantos da barra** valem para as placas. Com a opacidade em 65%, elas ficam com 70% de opacidade real; em 98%, com cerca de 90%. Com o dock na lateral, os cantos da placa do player não mudam.
@@ -301,7 +301,7 @@ Outras opções valem para todos os temas:
 - **Claro ou escuro conforme o sistema.** Com **Seguir claro ou escuro do sistema**, você escolhe um tema para cada modo, e o dock troca junto com o sistema. Nesse modo, os dois temas valem para todos os monitores. O Transparente serve para os dois modos, porque não depende do que está atrás.
 - **Cor de destaque.** Use a do tema ou escolha azul, turquesa, verde, laranja, rosa ou roxo. O dock clareia ou escurece a cor só o necessário para que ela apareça sobre o tema.
 
-![A barra no tema claro Lavanda, com todos os blocos ligados](docs/theme-light.png)
+![A barra no tema claro Lavanda, com todos os blocos ligados, a começar pela grade de aplicativos](docs/theme-light.png)
 
 O sistema informa o modo pela chave `color-scheme` do GNOME. Versões antigas, como a 3.36, não têm essa chave; nelas, o dock se guia pelo nome do tema GTK, como `Yaru-dark`.
 
@@ -346,7 +346,7 @@ O vidro é transparência real desenhada com Cairo. Ele não desfoca o que está
 
 ### Em qualquer borda da tela
 
-<img src="docs/side.png" alt="O dock em coluna na borda esquerda, com aplicativos, CPU e RAM, rede, lixeira e preferências, e o painel de três janelas aberto ao lado dele" width="100%">
+<img src="docs/side.png" alt="O dock em coluna na borda esquerda, com a grade de aplicativos no alto, aplicativos, CPU e RAM, rede, lixeira e preferências, e o painel de três janelas aberto ao lado dele" width="100%">
 
 O dock fica em cima, embaixo, à esquerda ou à direita. Escolha em **Posição**, na aba **Aparência**. Nas laterais, ele vira uma coluna da largura de um ícone, e os painéis, os menus e as dicas abrem ao lado dela.
 
@@ -381,7 +381,7 @@ Só o modo **Nunca** reserva espaço. Uma opção separada esconde o dock em tel
 
 ### Idioma
 
-![A barra em inglês, com todos os blocos ligados: as letras dos totais de rede são T, W e M, e a data é Sat 26 Dec](docs/bar-en.png)
+![A barra em inglês, com todos os blocos ligados, a começar pela grade de aplicativos: as letras dos totais de rede são T, W e M, e a data é Sat 26 Dec](docs/bar-en.png)
 
 A interface está em português do Brasil e em inglês. Ela segue o idioma da sessão; uma sessão em qualquer outro idioma fica em inglês. Para escolher, use **Idioma**, na aba **Interação**. A troca vale assim que você clica em **Aplicar**, sem reiniciar.
 
@@ -479,7 +479,7 @@ Clique no botão com dois controles na ponta do dock. Nada é salvo até você c
 <td align="center"><b>Interação</b>, para janelas, avisos e painel</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/widgets.png" alt="Aba Widgets com um interruptor para cada bloco da barra e as opções de capas, letra, alertas e rede"></td>
+<td width="50%"><img src="docs/widgets.png" alt="Aba Widgets com a grade de aplicativos e a posição do botão no alto, um interruptor para cada bloco da barra e as opções de capas, letra, alertas e rede; as demais aparecem ao rolar"></td>
 <td width="50%"><img src="docs/apps.png" alt="Aba Aplicativos com busca, lista de aplicativos fixados, botão Adicionar separador e botão Fixar pasta"></td>
 </tr>
 <tr>

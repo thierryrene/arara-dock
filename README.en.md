@@ -16,7 +16,7 @@
 
 [Português do Brasil](README.md) • **English**
 
-<img src="docs/arara.png" alt="Arara Dock in the Night theme: six launchers, a music player, CPU and RAM rings, network speed with the data used today, this week and this month, the trash and the preferences button" width="100%">
+<img src="docs/arara.png" alt="Arara Dock in the Night theme: the applications grid button, six launchers, a music player, CPU and RAM rings, network speed with the data used today, this week and this month, the trash and the preferences button" width="100%">
 
 </div>
 
@@ -62,7 +62,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 - A second click on a slow app does not open a second copy.
 - Optionally, list only windows from the current workspace, or only those on the dock's monitor.
 
-![The dock bar on its own, without a background: launchers, music player, CPU and RAM, network, trash and preferences](docs/dock.png)
+![The dock bar on its own, without a background: applications grid, launchers, music player, CPU and RAM, network, trash and preferences](docs/dock.png)
 
 | Gesture on an icon | What happens |
 | --- | --- |
@@ -208,7 +208,7 @@ The tile is on by default. To remove it, turn off **Network: speed and usage** u
 
 ### Other tiles on the bar
 
-![The bar in the Forest theme with every tile on: one icon with a counter and progress, another with the amber attention outline, five folders, CPU and RAM, network, clock, battery, workspace, show desktop, clipboard and trash](docs/tiles.png)
+![The bar in the Forest theme with every tile on: the applications grid, one icon with a counter and progress, another with the amber attention outline, five folders, CPU and RAM, network, clock, battery, workspace, show desktop, clipboard and trash](docs/tiles.png)
 
 Under **Widgets** you turn each tile of the bar on or off and set their order. A tile that is off is not even created: it reads nothing and has no timer.
 
@@ -284,11 +284,11 @@ Ten themes. The dark ones are **Night** (*Noite*, the default), **Ocean** (*Ocea
 
 The panels (performance, network, music, windows, folders, trash and clipboard) follow the chosen theme: light in the light themes, dark in the dark ones. They are always solid, in every theme and at any opacity, so their text never mixes with what is behind it.
 
-![Arara Dock in the Glass theme over an illustrated landscape](docs/vidro.png)
+![Arara Dock in the Glass theme over an illustrated landscape, with the applications grid button at the start of the bar](docs/vidro.png)
 
 **Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the preferences button have no plate, like the icons.
 
-![The bar in the Transparent theme over the same landscape: five apps float with nothing behind them, one with a counter and a progress bar; the player, CPU and RAM, network, clock and trash each have a dark plate; and the preferences button, on the right, has no plate either](docs/transparente.png)
+![The bar in the Transparent theme over the same landscape: five apps float with nothing behind them, one with a counter and a progress bar; the applications grid, the player, CPU and RAM, network, clock and trash each have a dark plate; and the preferences button, on the right, has no plate either](docs/transparente.png)
 
 - **The marks get a dark line around them:** this way the dot of a running app, the dash of the active one and the amber attention outline show over light and dark backgrounds.
 - **Background opacity** and **Bar corners** apply to the plates. With the opacity at 65%, their real opacity is 70%; at 98%, about 90%. With the dock on a side edge, the corners of the player's plate do not change.
@@ -301,7 +301,7 @@ Other options apply to every theme:
 - **Light or dark with the system.** With **Follow the system light or dark mode**, you choose a theme for each mode and the dock switches along with the system. In this mode, the two themes apply to every monitor. Transparent suits both modes, because it does not depend on what is behind it.
 - **Accent color.** Use the one from the theme or choose blue, teal, green, orange, pink or purple. The dock lightens or darkens the color only as far as needed for it to show on the theme.
 
-![The bar in the light theme Lavender, with every tile on](docs/theme-light.png)
+![The bar in the light theme Lavender, with every tile on, starting with the applications grid](docs/theme-light.png)
 
 The system reports the mode through GNOME's `color-scheme` key. Older versions, such as 3.36, do not have it; there, the dock goes by the name of the GTK theme, such as `Yaru-dark`.
 
@@ -346,7 +346,7 @@ The glass is real transparency drawn with Cairo. It does not blur what is behind
 
 ### On any edge of the screen
 
-<img src="docs/side.png" alt="The dock as a column on the left edge, with apps, CPU and RAM, network, trash and preferences, and the panel of three windows open beside it" width="100%">
+<img src="docs/side.png" alt="The dock as a column on the left edge, with the applications grid at the top, apps, CPU and RAM, network, trash and preferences, and the panel of three windows open beside it" width="100%">
 
 The dock sits at the top, at the bottom, on the left or on the right. Choose it in **Position**, under **Appearance**. On the side edges it becomes a column as wide as an icon, and panels, menus and tooltips open beside it.
 
@@ -381,7 +381,7 @@ Only the **Never** mode reserves space. A separate option hides the dock in full
 
 ### Language
 
-![The bar in English, with every tile on: the letters of the network totals are T, W and M, and the date is Sat 26 Dec](docs/bar-en.png)
+![The bar in English, with every tile on, starting with the applications grid: the letters of the network totals are T, W and M, and the date is Sat 26 Dec](docs/bar-en.png)
 
 The interface is in Brazilian Portuguese and in English. It follows the language of the session; a session in any other language gets English. To choose one, use **Language**, under **Behavior**. The change takes effect as soon as you click **Apply**, without a restart.
 
@@ -479,7 +479,7 @@ Click the button with two sliders at the end of the dock. Nothing is saved until
 <td align="center"><b>Behavior</b>, for windows, marks and the panel</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/widgets-en.png" alt="Widgets tab with a switch for each tile of the bar and the options for covers, lyrics, alerts and network"></td>
+<td width="50%"><img src="docs/widgets-en.png" alt="Widgets tab with the applications grid and the position of its button at the top, a switch for each tile of the bar and the options for covers, lyrics, alerts and network; the others appear when you scroll"></td>
 <td width="50%"><img src="docs/apps-en.png" alt="Applications tab with a search field, the list of pinned apps, the Add separator button and the Pin folder button"></td>
 </tr>
 <tr>
