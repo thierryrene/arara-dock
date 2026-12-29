@@ -47,6 +47,15 @@ jobs:
         run: |
           (cd dist && sha256sum --check --strict SHA256SUMS)
           notes=$(tools/check-release.sh "$GITHUB_REF_NAME")
+          # --verify-tag only asks whether the tag exists. If it moved since the checkout, these
+          # packages belong to another commit. The full ref is needed: with tags/<name> alone,
+          # GitHub does not find an annotated tag.
+          tagged=$(gh api "repos/$GH_REPO/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)
+          built=$(git rev-parse HEAD)
+          if [ "$tagged" != "$built" ]; then
+            echo "::error::$GITHUB_REF_NAME now points at $tagged, but this run built $built; nothing was published"
+            exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Arara Dock $GITHUB_REF_NAME" --notes-file "$notes" \
             dist/*.deb dist/*.zip dist/SHA256SUMS
