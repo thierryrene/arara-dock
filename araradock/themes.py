@@ -3,6 +3,11 @@
 A theme is one JSON object. body, rim and reflection are the three colours of the glass;
 everything else is optional. Nothing in a theme file can stop the dock from opening: a bad
 value falls back to the one of the plain dark or light theme.
+
+With floating the bar has no body, only what is on it: the icons stand on the desktop, and each
+tile on a plate of its own in the colour of body. The opacity the user chose is then the one of
+the plates: PLATE for the least choice, so the text does not depend on the wallpaper, and up to
+nearly solid for the greatest one, transparency being what the theme takes away from that.
 """
 import json
 import re
@@ -12,14 +17,19 @@ from pathlib import Path
 from .i18n import later, tr
 
 BUILTIN = Path(__file__).with_name('palettes')
-SHIPPED_IDS = ('noite', 'oceano', 'neve', 'vidro', 'ameixa', 'mata', 'brasa', 'areia', 'lavanda')
+SHIPPED_IDS = ('noite', 'oceano', 'neve', 'vidro', 'ameixa', 'mata', 'brasa', 'areia', 'lavanda',
+               'transparente')
 # The rest is the file name without .json. A surrogate stands for a byte that is not UTF-8, which
 # neither GTK nor the settings file can hold.
 USER_ID = re.compile(r'user:[^/\x00-\x1f\x7f\ud800-\udfff]{1,64}')
 MAX_BYTES, MAX_USER, MAX_NAME = 64 * 1024, 64, 32
 RANGES = dict(transparency=(0, .35), shine=(0, .4))
 
-Theme = namedtuple('Theme', 'id name mode body rim reflection text accent panel transparency shine')
+PLATE = .7  # least opacity of a plate: enough for text of the usual colours over any wallpaper
+CHOICES = 65, 98  # The least and the greatest opacity of the preferences.
+
+Theme = namedtuple('Theme', 'id name mode body rim reflection text accent panel transparency shine '
+                            'floating', defaults=(False,))
 # What a theme is drawn with: itself, the dark theme of its panels and the accent, if any.
 Look = namedtuple('Look', 'theme panel accent')
 
@@ -70,6 +80,20 @@ def contrast(first, second):
 def middle(theme):
     """The body halfway down the bar, between the gradient stops at 0 and .68."""
     return mix(theme.body, theme.rim, .5/.68)
+
+
+def plate(theme, opacity):
+    """Opacity of what is behind each tile of a floating theme."""
+    low, high = CHOICES
+    return PLATE + (1-PLATE) * (1-theme.transparency) * (opacity-low) / (high-low)
+
+
+def ground(theme):
+    """What the text of the bar is read on: the body or, with none, the thinnest plate over the
+    wallpaper that suits it least."""
+    if theme.floating:
+        return mix(BLACK if theme.mode == 'light' else WHITE, theme.body, PLATE)
+    return middle(theme)
 
 
 def shift(rgb, ground, towards, ratio=3):
@@ -128,8 +152,12 @@ def parse(data, theme_id, default_name):
                 key=key, low=low, high=high))
             value = getattr(base, key)
         values[key] = value
+    values['floating'] = data.get('floating', False)
+    if type(values['floating']) is not bool:
+        problems.append(tr('floating: use true ou false'))
+        values['floating'] = False
     theme = Theme(**values)
-    if contrast(theme.text, middle(theme)) < 4.5:
+    if contrast(theme.text, ground(theme)) < 4.5:
         problems.append(tr('text: contraste com o fundo abaixo de 4,5:1'))
     known = set(Theme._fields) - {'id'} | {'version'}
     problems += [tr('{key}: chave desconhecida').format(key=key) for key in sorted(set(data) - known)]

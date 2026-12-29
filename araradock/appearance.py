@@ -6,7 +6,8 @@ one signal of the desktop settings. Nothing is ever polled.
 import sys
 from gi.repository import Gdk, Gio, GLib, Gtk
 from .i18n import tr
-from .themes import Library, BASE, hexadecimal, highlights, indicator, ink, system_is_dark
+from .themes import (Library, BASE, hexadecimal, highlights, indicator, ink, plate,
+                     system_is_dark)
 
 INTERFACE = 'org.gnome.desktop.interface'
 KEYS = ('color-scheme', 'gtk-theme')
@@ -24,7 +25,9 @@ def dress(shelf, look):
     theme = look.theme
     context = shelf.get_style_context()
     context.add_class(theme.mode)
-    if theme.transparency:
+    if theme.floating:
+        context.add_class('floating')
+    elif theme.transparency:
         context.add_class('clear')
     if theme.text != BASE[theme.mode].text:  # The stylesheet already has the usual two.
         context.add_provider(stylesheet('* { color: %s; }' % hexadecimal(theme.text)),
@@ -102,15 +105,18 @@ class Appearance:
         """The look of the preferences in effect, which also becomes the accent of the panels."""
         self.follow(prefs['follow_system'])
         look = self.library.compose(prefs, self.dark())
-        self.paint(look)
+        self.paint(look, prefs['opacity'])
         return look
 
-    def paint(self, look):
+    def paint(self, look, opacity):
         # The panels are always dark, so the bar needs its own shade of the same accent.
         bar = indicator(look)
         colours = zip(('accent', 'mark', 'bar', 'bar_ink'), highlights(look) + (bar, ink(bar)))
         rules = ' '.join('@define-color arara_%s %s;' % (name, hexadecimal(rgb))
                          for name, rgb in colours)
+        if look.theme.floating:
+            rules += ' @define-color arara_plate alpha(%s, %.3f);' % (
+                hexadecimal(look.theme.body), plate(look.theme, opacity))
         if rules == self.rules:
             return
         self.drop_colours()

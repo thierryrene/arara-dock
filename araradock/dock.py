@@ -6,7 +6,7 @@ from pathlib import Path
 import cairo
 from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel, PANEL_GAP
 from .bar import Strip, populate, rule
-from .glass import surface, symbol, shadow, SHADOW
+from .glass import bodiless, surface, symbol, shadow, SHADOW
 from .xstrut import Strut
 from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
@@ -294,7 +294,7 @@ class Dock(Gtk.ApplicationWindow):
             for m in self.monitors()))
 
     def draw_shadow(self, window, cr):
-        if self.margin:
+        if self.margin and not bodiless(self.prefs['look'].theme, True):
             bar = self.shelf.get_allocation()
             shadow(cr, bar.x, bar.y, bar.width, bar.height, self.prefs['corners'])
         return False

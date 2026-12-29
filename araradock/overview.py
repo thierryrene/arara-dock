@@ -4,7 +4,7 @@ from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
 from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
 from .i18n import tr, trn
-from .glass import cross, emblem, glyph, rounded, texture
+from .glass import bodiless, cross, emblem, glyph, rounded, texture
 from .preview import Camera
 from .peek import SETTLE, Peek
 
@@ -402,11 +402,18 @@ class Overview(Panel):
         return None
 
     def spared(self):
-        """What a highlight must leave in sight: the bar and this panel, with their corners."""
+        """What a highlight must leave in sight: the bar and this panel, with their corners.
+
+        A bar without a body is dimmed with the rest: sparing it would leave a lit rectangle of
+        the desktop around the icons.
+        """
         dock, corners = self.get_transient_for(), self.anchor.get_toplevel().prefs['corners']
         _, x, y = self.get_window().get_origin()
         panel = x, y, self.get_allocated_width(), self.get_allocated_height()
-        return [(dock.bounds, min(corners, *(n / 2 for n in dock.bounds[2:]))), (panel, min(corners, 16))]
+        panel = panel, min(corners, 16)
+        if bodiless(dock.prefs['look'].theme, self.get_screen().is_composited()):
+            return [panel]
+        return [(dock.bounds, min(corners, *(n / 2 for n in dock.bounds[2:]))), panel]
 
     def dock_corner(self):
         """Of the dock's window, which is larger than its bar, on the screen."""

@@ -10,9 +10,10 @@ from araradock.core import TRAFFIC_DAYS, Traffic, add_traffic, traffic_totals
 from araradock.core import battery, cpu_temperature, disk_usage, load_average, uptime
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
-from araradock.core import body_alpha
-from araradock.themes import (ACCENTS, BADGE, SHIPPED, TRACK, TRACK_ALPHA, WHITE, Library, colour,
-                             contrast, highlights, indicator, ink, middle, mix, progress)
+from araradock.core import OPTIONS, body_alpha
+from araradock.themes import (ACCENTS, BADGE, BLACK, SHIPPED, TRACK, TRACK_ALPHA, WHITE, Library,
+                             colour, contrast, highlights, indicator, ink, middle, mix, plate,
+                             progress)
 from araradock.core import search
 from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
@@ -594,6 +595,8 @@ class Contrast(unittest.TestCase):
         css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
         muted = float(re.search(r'\.arara \.muted \{[^}]*opacity: ([.\d]+)', css)[1])
         for key, theme in SHIPPED.items():
+            if theme.floating:  # No body behind the text: see the next test.
+                continue
             light = theme.mode == 'light'  # Worst backdrop: the opposite of the text.
             backdrop = (0, 0, 0) if light else (255, 255, 255)
             body = mix(backdrop, middle(theme), body_alpha(key, 90))
@@ -606,6 +609,47 @@ class Contrast(unittest.TestCase):
                     with self.subTest(theme=key, background=background, alpha=alpha):
                         self.assertGreaterEqual(
                             contrast(mix(background, theme.text, alpha), background), 4.5)
+
+    def test_a_bar_without_a_body_over_any_wallpaper(self):
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        # The small print is not faded there, so its colour is the one of the rest.
+        self.assertRegex(css, r'\.floating \.minor, \.arara \.floating \.muted, '
+                              r'\.arara \.shelf\.floating label\.period \{ opacity: 1; \}')
+        arrows = [colour(re.search(r'label\.%s:backdrop \{\s*color: (#\w{6})' % name, css)[1])
+                  for name in ('download', 'upload')]
+        load = [colour(re.search(r'\.side\.floating label\.%s \{ color: (#\w{6})' % name, css)[1])
+                for name in ('cpu', 'ram')]
+        ring = colour(re.search(r'\.floating button\.launcher\.urgent \{[^}]*3px (#\w{6})', css)[1])
+        themes = [theme for theme in SHIPPED.values() if theme.floating]
+        self.assertTrue(themes)
+        # A light one of the user, which has colours of its own for the arrows and the load.
+        light = themes[0]._replace(id='claro', mode='light', body=SHIPPED['neve'].body,
+                                   text=SHIPPED['neve'].text)
+        dark = [colour(re.search(r'\.floating\.light label\.%s \{ color: (#\w{6})' % name, css)[1])
+                for name in ('download:backdrop', 'upload:backdrop', 'cpu', 'ram')]
+        for backdrop in (WHITE, BLACK):
+            ground = mix(backdrop, light.body, plate(light, min(OPTIONS['opacity'])))
+            for rgb, least in zip([light.text] + dark[2:] + dark[:2], (4.5, 4.5, 4.5, 3, 3)):
+                with self.subTest(theme=light.id, backdrop=backdrop, rgb=rgb):
+                    self.assertGreaterEqual(contrast(rgb, ground), least)
+        for theme in themes:
+            for backdrop in (WHITE, BLACK):
+                for opacity in OPTIONS['opacity']:
+                    ground = mix(backdrop, theme.body, plate(theme, opacity))
+                    with self.subTest(theme=theme.id, backdrop=backdrop, opacity=opacity):
+                        # Text, with the load of CPU and RAM in colours on a side edge.
+                        for rgb in [theme.text] + load:
+                            self.assertGreaterEqual(contrast(rgb, ground), 4.5)
+                        for rgb in arrows:
+                            self.assertGreaterEqual(contrast(rgb, ground), 3)
+                for choice in ACCENTS:
+                    mark = indicator(Library().compose(dict(theme=theme.id, accent=choice)))
+                    outline = mix(backdrop, ink(mark), .8)
+                    with self.subTest(theme=theme.id, backdrop=backdrop, accent=choice):
+                        self.assertGreaterEqual(contrast(mark, outline), 3)
+                        self.assertGreaterEqual(
+                            max(contrast(rgb, backdrop) for rgb in (mark, outline)), 3)
+                        self.assertGreaterEqual(contrast(ring, BLACK), 3)  # Its own outline.
 
     def test_marks_show_on_every_theme_with_every_accent(self):
         library = Library()

@@ -119,7 +119,8 @@ class Settings(Gtk.Window):
         row('size', tr('Tamanho dos ícones'), {32: '32 px', 42: '42 px', 52: '52 px'})
         row('corners', tr('Cantos da barra'), {
             v: f'{tr(name)} · {v} px' for v, name in CORNERS.items()})
-        row('opacity', tr('Opacidade do fundo'), {i: f'{i}%' for i in (65, 80, 90, 98)})
+        row('opacity', tr('Opacidade do fundo'), {i: f'{i}%' for i in (65, 80, 90, 98)},
+            tip=tr('Num tema sem barra, como o Transparente, vale para a placa atrás de cada bloco'))
         row('zoom', tr('Ampliação ao passar o mouse'), {
             100: tr('Desligada'), 115: '115%', 130: '130%', 150: '150%'})
         row('hide', tr('Ocultar o dock'), {

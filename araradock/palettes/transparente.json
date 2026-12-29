@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Transparente",
+  "mode": "dark",
+  "body": "#05080e",
+  "rim": "#05080e",
+  "reflection": "#ffffff",
+  "panel": "noite",
+  "transparency": 0.35,
+  "floating": true
+}
