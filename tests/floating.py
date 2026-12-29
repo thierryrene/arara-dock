@@ -220,6 +220,18 @@ class Floating:
                 self.assertEqual(painted(edge, (counter, (1,))),
                                  painted(edge, (counter, ()), (None, (1,))))
 
+    def test_the_menu_of_a_launcher_keeps_its_lines(self):
+        """GTK styles it as part of the bar, where this theme hides the separators."""
+        for theme in ('noite', THEME):
+            self.dock.saved = dict(self.prefs, theme=theme)
+            self.dock.build()
+            menu, line = Gtk.Menu(), Gtk.SeparatorMenuItem()
+            menu.append(line)
+            menu.attach_to_widget(self.dock.apps.launchers()[0], None)
+            self.addCleanup(menu.destroy)
+            context = line.get_style_context()
+            self.assertGreater(context.get_background_color(context.get_state()).alpha, .2, theme)
+
     def test_the_marks_of_a_launcher_need_no_bar(self):
         for edge in ('bottom', 'left'):
             dock = self.floating(edge)
