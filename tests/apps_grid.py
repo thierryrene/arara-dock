@@ -139,6 +139,24 @@ class AppsGrid:
                                for widget in (tile, dock.widgets['trash'])}
                     self.assertEqual(len(middles), 1)  # In line with the others.
 
+    def test_grid_button_preferences_where_there_is_no_grid(self):
+        dock = self.dock
+        dock.saved = dict(dock.saved, appgrid_place='order')
+        with patch.dict('os.environ', XDG_CURRENT_DESKTOP='KDE'):
+            dock.build()
+            dock.settings()
+        panel = dock.panel
+        self.addCleanup(panel.destroy)
+        for key in ('appgrid', 'appgrid_place'):
+            self.assertFalse(panel.fields[key].get_sensitive(), key)
+        self.assertIn('em outros ambientes', panel.fields['appgrid'].get_tooltip_text())
+        self.assertNotIn('appgrid', panel.order_list.shown())
+        self.assertEqual(panel.order_list.shown()[0], 'stacks')
+        with patch('araradock.settings.save') as save, patch('araradock.settings.shortcut'):
+            panel.apply()  # The same file may serve a GNOME session too.
+        saved = save.call_args[0][1]
+        self.assertEqual((saved['appgrid'], saved['appgrid_place']), (True, 'order'))
+
     def test_grid_button_preferences(self):
         dock = self.dock
         dock.settings()

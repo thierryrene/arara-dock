@@ -716,8 +716,8 @@ msgid "Entre os widgets"
 msgstr "Among the widgets"
 
 #: araradock/settings.py
-msgid "Entre os widgets, o lugar é o da lista Ordem na barra"
-msgstr "Among the widgets, the place is the one in the Order on the bar list"
+msgid "No início, fica antes dos aplicativos. Entre os widgets, segue a lista Ordem na barra, no fim desta página."
+msgstr "At the start, it sits before the applications. Among the widgets, it follows the Order on the bar list, at the end of this page."
 
 #: araradock/settings.py
 msgid "Carregar capas HTTPS do Spotify"

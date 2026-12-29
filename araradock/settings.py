@@ -1,4 +1,7 @@
+import os
+
 from .widgets import Gtk, Gdk, Gio, Pango, button, column, line, styled
+from .appgrid import offered
 from .apps import desktop
 from .glass import miniature
 from .i18n import LANGUAGES, tr
@@ -58,6 +61,7 @@ class Settings(Gtk.Window):
         outer.pack_start(switcher, False, False, 0)
         outer.pack_start(stack, True, True, 0)
         self.fields = {}
+        self.grid_offered = offered(os.environ)
         self.apply_btn = apply_btn
 
         def page(key, title):
@@ -160,7 +164,8 @@ class Settings(Gtk.Window):
             if spec.key == 'appgrid':
                 row('appgrid_place', tr('Grade: posição do botão'), {
                     'start': tr('Início da barra'), 'order': tr('Entre os widgets')},
-                    tip=tr('Entre os widgets, o lugar é o da lista Ordem na barra'))
+                    tip=tr('No início, fica antes dos aplicativos. Entre os widgets, segue a lista '
+                           'Ordem na barra, no fim desta página.'))
             elif spec.key == 'media':
                 row('remote', tr('Carregar capas HTTPS do Spotify'),
                     tip=tr('Acessa apenas i.scdn.co e i.spotifycdn.com'))
@@ -196,6 +201,9 @@ class Settings(Gtk.Window):
                                ('titles', 'tabs'), ('hover', 'delay'), ('previews', 'highlight'),
                                ('animations', 'zoom'), ('animations', 'bounce')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
+        if not self.grid_offered:  # The tooltip of the row says why. The preference is kept.
+            for key in ('appgrid', 'appgrid_place'):
+                self.fields[key].set_sensitive(False)
         for target, flags in [('theme', 6), ('theme_light', 2), ('theme_dark', 2)]:  # 6 inverts.
             self.fields['follow_system'].bind_property('active', self.fields[target], 'sensitive', flags)
         apps = styled(column(10), 'sheet')
@@ -255,9 +263,9 @@ class Settings(Gtk.Window):
         return True
 
     def ordered(self, key):
-        """On, and not kept at the start of the bar whatever the order."""
+        """On, and neither kept at the start of the bar whatever the order nor missing from it."""
         return self.fields[key].get_active() and (
-            key != 'appgrid' or self.read('appgrid_place') == 'order')
+            key != 'appgrid' or self.grid_offered and self.read('appgrid_place') == 'order')
 
     def update_dirty(self, *_):
         changed = (self.pins != self.dock.saved['pins'] or
