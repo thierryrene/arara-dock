@@ -3,11 +3,25 @@
 Usage: tools/package.py [output-directory]
 """
 import hashlib
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 root = Path(__file__).resolve().parents[1]
+
+
+def tracked():
+    """Paths git knows here; empty without git or outside a checkout, as in the extracted zip."""
+    try:
+        done = subprocess.run(['git', 'ls-files', '-z'], cwd=str(root), stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL)
+    except OSError:
+        return set()
+    return set(os.fsdecode(done.stdout).split('\0')) - {''} if done.returncode == 0 else set()
+
+
 # Read, not imported: an import would leave bytecode in the tree.
 version = re.search(r"^__version__ = '(.+)'$", (root / 'araradock/__init__.py').read_text(encoding='utf-8'), re.M)
 if not version:
@@ -15,12 +29,16 @@ if not version:
 out = Path(''.join(sys.argv[1:2]) or root / 'dist')  # Empty means the default, as in build-deb.sh.
 out.mkdir(parents=True, exist_ok=True)
 out = out / ('arara-dock-%s-x11.zip' % version.group(1))
+# A used checkout has notes, backups and pictures of its own; only what git knows is published.
+known = tracked()
 with ZipFile(out, 'w') as z:
     for p in sorted(root.rglob('*')):
         rel = p.relative_to(root)
         if rel.parts[0] not in ('araradock', 'browser', 'docs', 'tests', 'tools', 'arara-dock',
                                 'integrar', 'arara-dock.desktop', 'LICENSE', 'PLANO.md', 'README.md', 'README.en.md',
                                 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md'):
+            continue
+        if known and rel.as_posix() not in known:
             continue
         if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc':
             info = ZipInfo('arara-dock/' + rel.as_posix())

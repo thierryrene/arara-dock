@@ -141,6 +141,78 @@ class Archives(unittest.TestCase):
                          (self.palettes, self.catalogs, self.messages))
 
 
+@unittest.skipUnless((ROOT / 'tools/package.py').exists() and shutil.which('git'), 'installed tree or no git')
+class UsedCheckout(unittest.TestCase):
+    """Built where somebody works: what git does not track stays out of both archives."""
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name).resolve()
+        self.tree = self.tmp / 'tree'
+        self.tree.mkdir()
+        for name in ('araradock', 'browser', 'docs', 'tools'):
+            shutil.copytree(str(ROOT / name), str(self.tree / name), ignore=shutil.ignore_patterns('__pycache__'))
+        for name in ('arara-dock', 'integrar', 'arara-dock.desktop', 'LICENSE'):
+            shutil.copy(str(ROOT / name), str(self.tree))
+        # Not the environment of the caller: in a git hook, GIT_DIR names the real repository.
+        self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.tmp)}
+        # The index is enough for git ls-files, so no commit and no identity.
+        self.run_in_tree('git', 'init', '-q')
+        self.run_in_tree('git', 'add', '.')
+
+    def run_in_tree(self, *command):
+        return subprocess.run(command, cwd=str(self.tree), env=self.env, check=True,
+                              stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+
+    def dirty(self):
+        (self.tree / '.gitignore').write_text('*.log\n')
+        for name in ('araradock/note.txt', 'araradock/debug.log', 'araradock/dock.py.orig', 'araradock/.hidden',
+                     'browser/screen.png', 'browser/a "quoted" é.txt', 'docs/note.md', 'tools/package.py~',
+                     'araradock/__pycache__/dock.cpython-38.pyc'):
+            path = self.tree / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b'stray')
+
+    def zip(self, name):
+        said = self.run_in_tree(sys.executable, 'tools/package.py', str(self.tmp / name))
+        archive = 'arara-dock-%s-x11.zip' % __version__
+        self.assertEqual(said.split()[0], archive)
+        self.assertEqual([path.name for path in (self.tmp / name).iterdir()], [archive])
+        return self.tmp / name / archive
+
+    def deb(self, name):
+        return Path(self.run_in_tree('tools/build-deb.sh', str(self.tmp / name)))
+
+    def test_portable_archive(self):
+        clean = self.zip('clean').read_bytes()
+        self.dirty()
+        self.assertEqual(self.zip('used').read_bytes(), clean)
+        self.assertFalse((self.tree / 'dist').exists())
+
+    @unittest.skipUnless(shutil.which('dpkg-deb'), 'no dpkg-deb')
+    def test_deb(self):
+        clean = self.deb('clean').read_bytes()
+        self.dirty()
+        self.assertEqual(self.deb('used').read_bytes(), clean)
+
+    def test_tracked_files_enter_as_they_are_on_disk(self):
+        (self.tree / 'docs/extra é.md').write_text('added\n')
+        self.run_in_tree('git', 'add', 'docs')
+        (self.tree / 'LICENSE').write_text('changed\n')
+        (self.tree / 'integrar').unlink()
+        with ZipFile(self.zip('changed')) as archive:
+            self.assertEqual(archive.read('arara-dock/LICENSE'), b'changed\n')
+            self.assertIn('arara-dock/docs/extra é.md', archive.namelist())
+            self.assertNotIn('arara-dock/integrar', archive.namelist())
+
+    def test_without_a_checkout_the_folder_is_the_list(self):
+        shutil.rmtree(str(self.tree / '.git'))
+        (self.tree / 'docs/new.md').write_text('new\n')
+        with ZipFile(self.zip('folder')) as archive:
+            self.assertIn('arara-dock/docs/new.md', archive.namelist())
+            self.assertIn('arara-dock/araradock/__init__.py', archive.namelist())
+
+
 @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
                      'no sources or no dpkg-deb')
 class MaintainerScripts(unittest.TestCase):

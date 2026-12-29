@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build dist/arara-dock_<version>_all.deb with dpkg-deb alone: no root, no network, no debhelper.
 # Usage: tools/build-deb.sh [output-directory]
-# The same sources and SOURCE_DATE_EPOCH give the same bytes.
+# The same sources and SOURCE_DATE_EPOCH give the same bytes. In a git checkout only tracked files enter.
 set -eu
 export LC_ALL=C
 umask 022
@@ -36,9 +36,16 @@ put() {  # mode source destination
 # Core dumps are left out by name; core.py is a module. The dock reads the .mo of a language,
 # made from the .po by tools/catalog.py.
 find araradock browser -type f ! -path '*/__pycache__/*' ! -name '*.py[co]' ! -name '.*' \
-    ! -name '*~' ! -name '*.po' ! -name core ! -name 'core.[0-9]*' | sort | while IFS= read -r path; do
+    ! -name '*~' ! -name '*.po' ! -name core ! -name 'core.[0-9]*' | sort > "$work/files"
+# A used checkout has notes and other strays that no pattern foresees. Without git, or with nothing
+# tracked here, as in the extracted zip, the folder itself is the list.
+if git ls-files -z araradock browser > "$work/tracked" 2>/dev/null && [ -s "$work/tracked" ]; then
+    tr '\0' '\n' < "$work/tracked" | sort -u | comm -12 "$work/files" - > "$work/both"
+    mv "$work/both" "$work/files"
+fi
+while IFS= read -r path; do
     put 644 "$path" "$lib/$path"
-done
+done < "$work/files"
 chmod 755 "$lib/browser/host"
 put 755 arara-dock "$lib/arara-dock"
 put 755 integrar "$lib/integrar"
