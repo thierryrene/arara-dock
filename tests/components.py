@@ -43,6 +43,7 @@ from araradock.appearance import Appearance
 from araradock.themes import SHIPPED, contrast, highlights, indicator, progress
 from araradock.bounce import PERIOD
 from .render import capture, glass_preview
+from .side_edges import SideEdges
 
 
 def settle(ms=100):
@@ -51,7 +52,7 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(unittest.TestCase):
+class Components(SideEdges, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -2745,7 +2746,8 @@ class Components(unittest.TestCase):
         def right(widget):
             return widget.translate_coordinates(dock.shelf, 0, 0)[0] + widget.get_allocated_width()
 
-        with patch('araradock.workspaces.Workspaces', lambda: Workspaces(screen)), \
+        with patch('araradock.workspaces.Workspaces',
+                   lambda **options: Workspaces(screen, **options)), \
                 patch.object(dock, 'workarea', workarea):
             for width in (1366, 1280, 1080):
                 for size, unit in ((42, 'bytes'), (52, 'bits')):
