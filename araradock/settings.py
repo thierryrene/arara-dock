@@ -157,7 +157,11 @@ class Settings(Gtk.Window):
         grid = page('widgets', tr('Widgets'))
         for spec in WIDGETS:
             row(spec.key, tr(spec.title), tip=spec.tip and tr(spec.tip))
-            if spec.key == 'media':
+            if spec.key == 'appgrid':
+                row('appgrid_place', tr('Grade: posição do botão'), {
+                    'start': tr('Início da barra'), 'order': tr('Entre os widgets')},
+                    tip=tr('Entre os widgets, o lugar é o da lista Ordem na barra'))
+            elif spec.key == 'media':
                 row('remote', tr('Carregar capas HTTPS do Spotify'),
                     tip=tr('Acessa apenas i.scdn.co e i.spotifycdn.com'))
                 row('lyrics', tr('Mostrar letra da música (LRCLIB)'),
@@ -183,12 +187,12 @@ class Settings(Gtk.Window):
                             'Todas as interfaces: inclui as virtuais, como as do Docker,\n'
                             'e o tráfego entre contêineres passa a contar.'), 'minor'),
                     0, len(grid.get_children()) // 2, 2, 1)
-        self.order_list = OrderList(saved['widget_order'],
-                                    lambda key: self.fields[key].get_active(), self.update_dirty)
+        self.order_list = OrderList(saved['widget_order'], self.ordered, self.update_dirty)
         widgets_page.pack_start(self.order_list, False, False, 0)
         for spec in WIDGETS:
             self.fields[spec.key].connect('notify::active', self.order_list.refresh)
-        for source, target in [('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
+        self.fields['appgrid_place'].connect('changed', self.order_list.refresh)
+        for source, target in [('appgrid', 'appgrid_place'), ('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
                                ('titles', 'tabs'), ('hover', 'delay'), ('previews', 'highlight'),
                                ('animations', 'zoom'), ('animations', 'bounce')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)
@@ -249,6 +253,11 @@ class Settings(Gtk.Window):
         else:
             return False
         return True
+
+    def ordered(self, key):
+        """On, and not kept at the start of the bar whatever the order."""
+        return self.fields[key].get_active() and (
+            key != 'appgrid' or self.read('appgrid_place') == 'order')
 
     def update_dirty(self, *_):
         changed = (self.pins != self.dock.saved['pins'] or

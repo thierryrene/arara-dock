@@ -3,6 +3,7 @@
 Internal only: nothing is discovered or loaded from outside the package. The factories import
 what they build when called, so core can read the declarations without GTK.
 """
+import os
 import sys
 from collections import namedtuple
 from pathlib import Path
@@ -68,6 +69,12 @@ def desktop(dock):
     return ShowDesktop()
 
 
+def appgrid(dock):
+    from .appgrid import offered
+    from .gridtile import GridTile
+    return GridTile(dock.error) if offered(os.environ) else None
+
+
 def clipboard(dock):
     from .clipboard import ClipboardTile, service
     dock.clipboard = service(dock.clipboard, True)  # The same watcher across rebuilds.
@@ -81,7 +88,10 @@ def trash(dock):
 
 # In the default order on the bar.
 WIDGETS = (
-    # In the group of the media tile: both sit with the applications, unseparated.
+    # In the group of the media tile: all three sit with the applications, unseparated.
+    Spec('appgrid', later('Grade de aplicativos do GNOME'), True, appgrid,
+         later('Abre a grade de aplicativos do GNOME Shell; em outros ambientes o botão não aparece'),
+         group='media'),
     Spec('stacks', later('Pastas fixadas'), True, stacks,
          later('Escolha as pastas na página Aplicativos'), group='media'),
     Spec('media', later('Mídia em reprodução'), True, media, group='media'),

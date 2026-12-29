@@ -51,6 +51,7 @@ window.arara { background: transparent; }
 .arara .still button.launcher:hover { background-color: alpha(currentColor,.13); }
 .arara .still button.launcher:active { background-color: alpha(currentColor,.22); }
 .arara button.action:disabled { opacity: .38; }
+.arara button.apps-grid:disabled > * { opacity: .38; }  /* What is behind it stays. */
 .arara button:focus { outline-color: @arara_accent; }
 .arara .minor, .preferences .minor { font-size: 12px; font-weight: 500; opacity: .88; }
 .arara .muted { font-size: 12px; opacity: .85; }

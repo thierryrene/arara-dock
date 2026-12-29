@@ -84,6 +84,12 @@ def populate(dock, row, strip):
         styled(widget, 'stacks' if key == 'stacks' else 'plate')
         if column:  # As narrow as it needs, in the middle of the column.
             widget.set_halign(Gtk.Align.CENTER)
+        if key == 'appgrid' and dock.prefs['appgrid_place'] == 'start':
+            # Before the launchers, where opening an application does not move it.
+            dock.shelf.add(widget)
+            dock.shelf.reorder_child(widget, 0)
+            widgets[key] = widget
+            continue
         line = separator(column)
         row.add(line)
         row.add(widget)
