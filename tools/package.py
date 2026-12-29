@@ -1,10 +1,20 @@
-"""Create a deterministic portable archive without user data or bytecode."""
+"""Create a deterministic portable archive without user data or bytecode.
+
+Usage: tools/package.py [output-directory]
+"""
 import hashlib
+import re
+import sys
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 root = Path(__file__).resolve().parents[1]
-out = root / 'dist/arara-dock-x11.zip'
-out.parent.mkdir(exist_ok=True)
+# Read, not imported: an import would leave bytecode in the tree.
+version = re.search(r"^__version__ = '(.+)'$", (root / 'araradock/__init__.py').read_text(encoding='utf-8'), re.M)
+if not version:
+    sys.exit('No version in araradock/__init__.py')
+out = Path(''.join(sys.argv[1:2]) or root / 'dist')  # Empty means the default, as in build-deb.sh.
+out.mkdir(parents=True, exist_ok=True)
+out = out / ('arara-dock-%s-x11.zip' % version.group(1))
 with ZipFile(out, 'w') as z:
     for p in sorted(root.rglob('*')):
         rel = p.relative_to(root)

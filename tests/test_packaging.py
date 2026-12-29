@@ -128,9 +128,10 @@ class Archives(unittest.TestCase):
         shutil.copy(str(ROOT / 'tools/package.py'), str(self.tmp / 'tools'))
         shutil.copytree(str(ROOT / 'araradock'), str(self.tmp / 'araradock'))
         shutil.copytree(str(ROOT / 'browser'), str(self.tmp / 'browser'))
-        subprocess.run([sys.executable, str(self.tmp / 'tools/package.py')], check=True,
-                       stdout=subprocess.DEVNULL)
-        with ZipFile(self.tmp / 'dist/arara-dock-x11.zip') as archive:
+        # An empty argument is the default folder, not the current one.
+        subprocess.run([sys.executable, str(self.tmp / 'tools/package.py'), ''], check=True,
+                       cwd=str(self.tmp), stdout=subprocess.DEVNULL)
+        with ZipFile(self.tmp / ('dist/arara-dock-%s-x11.zip' % __version__)) as archive:
             found = {Path(name).name for name in archive.namelist()
                      if name.startswith('arara-dock/araradock/palettes/')}
             languages = {Path(name).parts[-3] for name in archive.namelist() if name.endswith('.mo')}
