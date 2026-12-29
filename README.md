@@ -38,9 +38,9 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 
 | Tema | Hoje |
 | --- | --- |
-| Versões | Nenhuma publicada ainda. O código já traz o número 0.1.0 e gera um [pacote `.deb`](#pacote-deb), que ainda não foi instalado com o `apt` em nenhuma máquina. O que falta está no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
+| Versões | A primeira é a 0.1.0. Quando publicada, ela aparece na [página de releases](https://github.com/thierryrene/arara-dock/releases), com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que falta está no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
 | Servidor gráfico | Só X11. Não há backend Wayland, e o dock encerra com um aviso se a sessão não for X11. |
-| Testado em | Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12. O dock em si não foi testado em outras versões e distribuições. |
+| Testado em | Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12, e instala o pacote e abre o dock por dez segundos em contêineres do Ubuntu 20.04, 22.04 e 24.04. Ninguém usou o dock ainda em uma sessão GNOME de outra versão ou distribuição. |
 | Idioma da interface | Português do Brasil e [inglês](#idioma), conforme a sessão ou a sua escolha. O inglês é novo e ainda não foi usado em uma sessão real. |
 | Extensão do navegador | Não publicada em lojas. É carregada manualmente e foi testada com um navegador simulado, não com navegadores reais. |
 | Escala fracionária | Não testada. |
@@ -388,16 +388,23 @@ Antes, encerre um Plank que esteja na mesma borda. Abrir o Arara Dock com ele j�
 
 ### Pacote `.deb`
 
-Ainda não há versão publicada para baixar, mas você pode gerar o pacote a partir da pasta do projeto. O comando precisa só do `dpkg-deb` e não pede sudo; a instalação pede.
+Baixe o `.deb` da [página de releases](https://github.com/thierryrene/arara-dock/releases) e, se quiser conferir o arquivo, também o `SHA256SUMS`. Na pasta dos downloads:
 
 ```sh
-tools/build-deb.sh
-sudo apt install ./dist/arara-dock_0.1.0_all.deb
+sha256sum --check --ignore-missing SHA256SUMS
+sudo apt install ./arara-dock_0.1.0_all.deb
 ```
 
-O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Ele foi montado e conferido por dentro, mas ainda não foi instalado com o `apt`.
+Se a página ainda estiver vazia, ou se preferir gerar o pacote, rode `tools/build-deb.sh` na pasta do projeto. O comando precisa só do `dpkg-deb`, não pede sudo e deixa o arquivo em `dist/`.
+
+O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na instalação, os módulos são compilados para bytecode pelo Python da sua máquina, o que poupou cerca de 45 ms por abertura na máquina de desenvolvimento. Eles são compilados de novo quando uma atualização do Ubuntu troca a versão do Python. Remover o pacote apaga também esses arquivos.
+
+**O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt` em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
+
+O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima.
 
 - **Se você já usava o dock a partir da pasta**, rode antes `./integrar uninstall` nela. Os atalhos antigos têm prioridade sobre os do pacote e continuariam abrindo a pasta.
+- **Depois de atualizar o pacote**, encerre o dock e abra-o de novo: o que está aberto continua na versão anterior. Se usa a extensão do navegador, registre o navegador de novo para renovar a cópia da ponte.
 - **Antes de remover o pacote**, rode `/usr/lib/arara-dock/integrar uninstall`. O `apt` não apaga o que foi criado na sua conta.
 
 ### Integração com a sua conta
@@ -606,17 +613,17 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 268 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 279 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
 | Componentes, 162 testes, cerca de 180 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
-O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` duas vezes, confere que as cópias são idênticas e guarda o resultado como artefato. As suítes que precisam de um servidor X só rodam à mão.
+O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` duas vezes, confere que as cópias são idênticas, [instala, atualiza e remove](#pacote-deb) o resultado em contêineres limpos e guarda os pacotes como artefato. As suítes de componentes e gráfica só rodam à mão.
 
 As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes chega perto do limite de 200 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=400`.
 
-Contagens de 28 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Se uma falhar aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
+Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Se uma falhar aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` gera o [pacote `.deb`](#pacote-deb), e `/usr/bin/python3 tools/package.py`, um pacote portátil em `dist/arara-dock-x11.zip`. Nenhum dos dois inclui preferências pessoais.
 
@@ -624,7 +631,7 @@ Contagens de 28 de dezembro de 2026. Três verificações sensíveis a tempo fal
 
 Os itens abertos estão na [página de issues](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
-1. **Concluir a verificação em sessões reais e publicar a primeira versão:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb`.
+1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
 2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
 3. **Avaliar outros provedores de guias**, como editores de código, só onde for possível listar e ativar guias de forma confiável.
 

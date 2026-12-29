@@ -140,5 +140,206 @@ class Archives(unittest.TestCase):
                          (self.palettes, self.catalogs, self.messages))
 
 
+@unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
+                     'no sources or no dpkg-deb')
+class MaintainerScripts(unittest.TestCase):
+    """The bytecode of the installed package, made and removed by postinst and prerm.
+
+    dpkg names another root folder in DPKG_ROOT, so no test needs root or touches the system.
+    """
+    @classmethod
+    def setUpClass(cls):
+        folder = TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.tmp = Path(folder.name).resolve()
+        cls.deb = subprocess.run([str(ROOT / 'tools/build-deb.sh'), str(cls.tmp)], check=True,
+                                 stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+
+    def setUp(self):
+        folder = TemporaryDirectory(dir=str(self.tmp))
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / 'root'
+        self.lib = self.root / 'usr/lib/arara-dock'
+        self.init = self.lib / 'araradock/__init__.py'
+
+    def unpack(self):
+        subprocess.run(['dpkg-deb', '-R', self.deb, str(self.root)], check=True)
+
+    def script(self, name, *args):
+        done = subprocess.run([str(self.root / 'DEBIAN' / name), *args], stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, universal_newlines=True,
+                              env={'PATH': os.environ['PATH'], 'DPKG_ROOT': str(self.root)})
+        self.assertEqual(done.returncode, 0, done.stdout)
+        return done.stdout
+
+    def modules(self):
+        return {path.relative_to(self.lib).with_suffix('') for path in self.lib.rglob('*.py')}
+
+    def compiled(self):
+        return {path.parent.parent.relative_to(self.lib) / path.name.split('.')[0]
+                for path in self.lib.rglob('*.pyc')}
+
+    def test_only_these_two_scripts_and_no_bytecode_inside(self):
+        self.unpack()
+        control = {path.name: path.stat().st_mode & 0o777 for path in (self.root / 'DEBIAN').iterdir()}
+        self.assertEqual(control, dict(control=0o644, md5sums=0o644, postinst=0o755, prerm=0o755))
+        for name in ('postinst', 'prerm'):
+            subprocess.run(['sh', '-n', str(self.root / 'DEBIAN' / name)], check=True)
+        self.assertTrue(self.modules())
+        self.assertEqual(self.compiled(), set())
+        self.assertEqual(list(self.root.rglob('__pycache__')), [])
+
+    def test_compiles_every_module_and_removes_all_of_it(self):
+        self.unpack()
+        before = sorted(self.root.rglob('*'))
+        self.assertEqual(self.script('postinst', 'configure', ''), '')
+        self.assertEqual(self.compiled(), self.modules())
+        # Left by the Python the system had before a distribution upgrade.
+        (self.init.parent / '__pycache__/dock.cpython-30.pyc').write_bytes(b'')
+        self.script('prerm', 'remove')
+        self.assertEqual(sorted(self.root.rglob('*')), before)
+
+    def rtupdate(self, *args):
+        hook = self.root / 'usr/share/python3/runtime.d/arara-dock.rtupdate'
+        # Run directly, as python3 does, which skips a hook that is not executable.
+        done = subprocess.run([str(hook), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              universal_newlines=True,
+                              env={'PATH': os.environ['PATH'], 'DPKG_ROOT': str(self.root)})
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_another_default_python_compiles_again(self):
+        self.unpack()
+        cache = self.init.parent / '__pycache__'
+        cache.mkdir()
+        old = cache / 'dock.cpython-30.pyc'
+        old.write_bytes(b'')
+        self.rtupdate('post-rtupdate', 'python3.0', sys.executable)
+        self.assertEqual(list(self.lib.rglob('*.pyc')), [old])
+        self.rtupdate('rtupdate', 'python3.0', sys.executable)
+        self.assertFalse(old.exists())
+        self.assertEqual(self.compiled(), self.modules())
+        # Failing here would leave python3 itself half configured.
+        self.rtupdate('rtupdate', 'python3.0', 'python-that-is-not-here')
+        shutil.rmtree(str(self.lib))
+        self.rtupdate('rtupdate', 'python3.0', sys.executable)
+
+    def test_a_module_that_does_not_compile_is_not_fatal(self):
+        self.unpack()
+        (self.lib / 'araradock/newer.py').write_text('match = = 1\n')
+        self.assertIn('newer.py', self.script('postinst', 'configure', ''))
+        self.assertEqual(self.modules() - self.compiled(), {Path('araradock/newer')})
+
+    def test_removal_survives_a_missing_folder(self):
+        self.unpack()
+        shutil.rmtree(str(self.lib))
+        self.script('prerm', 'remove')
+
+    def dpkg(self, *args):
+        done = subprocess.run(
+            ['fakeroot', 'dpkg', '--root=' + str(self.root), '--log=/dev/null',
+             '--force-script-chrootless', '--force-bad-path', '--force-depends', *args],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def version(self):
+        return subprocess.run([sys.executable, str(self.lib / 'arara-dock'), '--version'], check=True,
+                              stdout=subprocess.PIPE, universal_newlines=True).stdout.split()[-1]
+
+    @unittest.skipUnless(shutil.which('dpkg') and shutil.which('fakeroot'), 'no dpkg or no fakeroot')
+    def test_dpkg_installs_upgrades_and_removes(self):
+        """The real dpkg, on an empty folder with its own database."""
+        (self.root / 'var/lib/dpkg/updates').mkdir(parents=True)
+        (self.root / 'var/lib/dpkg/info').mkdir()
+        (self.root / 'var/lib/dpkg/status').write_text('')
+        self.dpkg('--install', self.deb)
+        self.assertEqual(self.compiled(), self.modules())
+        self.assertEqual(self.version(), __version__)
+
+        # Same size and timestamp, as every build gives: stale bytecode would pass for current.
+        following = re.sub(r'\d', '9', __version__)
+        tree = self.root.parent / 'following'
+        subprocess.run(['dpkg-deb', '-R', self.deb, str(tree)], check=True)
+        for path, old in ((tree / 'usr/lib/arara-dock/araradock/__init__.py', "'%s'"),
+                          (tree / 'DEBIAN/control', 'Version: %s\n')):
+            times = path.stat()
+            text = path.read_text()
+            self.assertIn(old % __version__, text)
+            path.write_text(text.replace(old % __version__, old % following))
+            os.utime(str(path), ns=(times.st_atime_ns, times.st_mtime_ns))
+        subprocess.run(['dpkg-deb', '-b', str(tree), str(tree) + '.deb'], check=True,
+                       stdout=subprocess.DEVNULL)
+        self.dpkg('--install', str(tree) + '.deb')
+        self.assertEqual(self.compiled(), self.modules())
+        self.assertEqual(self.version(), following)
+
+        self.dpkg('--remove', 'arara-dock')
+        self.assertEqual([path for path in self.root.rglob('*') if 'arara' in path.name.lower()], [])
+
+
+class StartCheck(unittest.TestCase):
+    """The start of the installed dock in CI, here with stand-ins for the dock and the X server."""
+    def start(self, dock, window):
+        with TemporaryDirectory() as folder:
+            for name, body in (('arara-dock', dock), ('xwininfo', window)):
+                path = Path(folder) / name
+                path.write_text('#!/bin/sh\n%s\n' % body)
+                path.chmod(0o755)
+            done = subprocess.run(['sh', str(ROOT / 'tests/start.sh')], timeout=30,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
+                                  env={'PATH': folder + ':' + os.environ['PATH'], 'ARARA_SECONDS': '.3'})
+        return done.returncode, done.stdout.splitlines()[-1]
+
+    def test_wants_the_bar_on_the_screen(self):
+        shown = '[ "$*" = "-name Arara Dock" ] && echo "  Map State: IsViewable"'
+        self.assertEqual(self.start('exec sleep 60', shown), (0, 'the bar is on the screen'))
+
+    def test_refuses_a_dock_without_a_bar(self):
+        missing = 'echo "xwininfo: error: No window with name Arara Dock exists!" >&2; exit 1'
+        for dock, window, code in (('exec sleep 60', missing, 137), ('exit 3', missing, 3),
+                                   ('exec sleep 60', 'echo "  Map State: IsUnMapped"', 137)):
+            with self.subTest(dock=dock, window=window):
+                self.assertEqual(self.start(dock, window), (
+                    1, 'no bar on the screen (the dock ended with code %d)' % code))
+
+
+@unittest.skipUnless((ROOT / 'tools/check-release.sh').exists(), 'installed tree')
+class ReleaseCheck(unittest.TestCase):
+    """What the release workflow asks of a tag before it builds anything."""
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        for name in ('tools', 'araradock', 'docs'):
+            (self.tmp / name).mkdir()
+        shutil.copy(str(ROOT / 'tools/check-release.sh'), str(self.tmp / 'tools'))
+        shutil.copy(str(ROOT / 'araradock/__init__.py'), str(self.tmp / 'araradock'))
+        self.notes = 'docs/RELEASE-v%s.md' % __version__
+        (self.tmp / self.notes).write_text('Notes\n')
+        (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
+
+    def check(self, tag):
+        done = subprocess.run([str(self.tmp / 'tools/check-release.sh'), tag], stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True)
+        return done.returncode, done.stdout.strip()
+
+    def test_names_the_notes_of_the_tag(self):
+        self.assertEqual(self.check('v' + __version__), (0, self.notes))
+
+    def test_refuses_another_version(self):
+        for tag in (__version__, 'v%s.1' % __version__, 'v'):
+            self.assertEqual(self.check(tag), (1, ''))
+
+    def test_refuses_without_notes_or_a_dated_changelog(self):
+        dated = '## [%s] - ' % __version__
+        for heading in ('## [Unreleased]', dated, dated + 'Unreleased', dated + '2026-12',
+                        dated.replace('.', '0') + '2026-12-31'):
+            (self.tmp / 'CHANGELOG.md').write_text(heading + '\n')
+            with self.subTest(heading=heading):
+                self.assertEqual(self.check('v' + __version__), (1, ''))
+        (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
+        (self.tmp / self.notes).unlink()
+        self.assertEqual(self.check('v' + __version__), (1, ''))
+
+
 if __name__ == '__main__':
     unittest.main()

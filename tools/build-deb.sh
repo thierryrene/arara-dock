@@ -89,6 +89,45 @@ and the extension ID.
 .I ~/.config/arara\\-dock/settings.json
 EOF
 
+# Bytecode belongs to one Python version and this package serves several, so it is made on the machine
+# that installs it, by the interpreter in the first line of the launcher. py3compile is not used: for a
+# private folder it takes the oldest supported version, which may not be the default one.
+# dpkg leaves DPKG_ROOT empty, except when it installs into another folder, as the tests do.
+cat > "$stage/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+case "$1" in
+    configure|abort-upgrade|abort-remove|abort-deconfigure)
+        # Only the start gets faster, so a failure must not leave the package half configured.
+        /usr/bin/python3 -I -m compileall -q -f "${DPKG_ROOT:-}/usr/lib/arara-dock" || true ;;
+esac
+EOF
+# On upgrades too: every file has the timestamp of the commit, and Python tells an old cache by
+# timestamp and size. Whole folders go, so caches of an earlier Python leave with them.
+cat > "$stage/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+set -e
+lib=${DPKG_ROOT:-}/usr/lib/arara-dock
+if [ -d "$lib" ]; then
+    find "$lib" -type d -name __pycache__ -prune -exec rm -rf {} + || true
+fi
+EOF
+# An upgrade of Ubuntu brings another Python and leaves this package, so its postinst, alone. The python3
+# package runs this hook then: https://www.debian.org/doc/packaging-manuals/python-policy/
+hook=$stage/usr/share/python3/runtime.d/$name.rtupdate
+mkdir -p "$(dirname "$hook")"
+cat > "$hook" <<'EOF'
+#!/bin/sh
+# Called as: rtupdate <old python> <new python>. A failure would leave python3 itself half configured.
+lib=${DPKG_ROOT:-}/usr/lib/arara-dock
+if [ "$1" = rtupdate ] && [ -d "$lib" ]; then
+    find "$lib" -type d -name __pycache__ -prune -exec rm -rf {} +
+    "$3" -I -m compileall -q -f "$lib"
+fi
+exit 0
+EOF
+chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/prerm" "$hook"
+
 find "$stage" -type d -exec chmod 755 {} +
 chmod 644 "$doc/copyright" "$doc/changelog.gz" "$stage/usr/share/man/man1/$name.1.gz"
 
@@ -102,8 +141,8 @@ Version: $version
 Architecture: all
 Maintainer: $maintainer
 Installed-Size: $size
-Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, libx11-6
-Recommends: librsvg2-common, ca-certificates
+Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, libx11-6, librsvg2-common
+Recommends: ca-certificates
 Section: x11
 Priority: optional
 Homepage: $homepage

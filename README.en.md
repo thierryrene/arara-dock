@@ -38,9 +38,9 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 
 | Topic | Today |
 | --- | --- |
-| Releases | None yet. The code already carries the number 0.1.0 and builds a [`.deb` package](#the-deb-package), which has not been installed with `apt` on any machine yet. What is left is in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
+| Releases | The first one is 0.1.0. Once published, it appears on the [releases page](https://github.com/thierryrene/arara-dock/releases) with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is left is in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
 | Display server | X11 only. There is no Wayland backend, and the dock exits with a message if the session is not X11. |
-| Tested on | Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8. Continuous integration also runs the tests that need no display on Ubuntu 24.04 with Python 3.12. The dock itself is untested on other versions and distributions. |
+| Tested on | Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8. Continuous integration also runs the tests that need no display on Ubuntu 24.04 with Python 3.12, and installs the package and opens the dock for ten seconds in containers of Ubuntu 20.04, 22.04 and 24.04. Nobody has used the dock yet on a GNOME session of another version or distribution. |
 | Interface language | Brazilian Portuguese and [English](#language), following the session or your choice. English is new and has not been used on a real session yet. |
 | Browser extension | Not published in any store. It is loaded by hand, and has been tested with a simulated browser, not with real ones. |
 | Fractional scaling | Not tested. |
@@ -388,16 +388,23 @@ Close any Plank on the same edge first. Opening Arara Dock while it is running s
 
 ### The `.deb` package
 
-There is no published release to download yet, but you can build the package from the project folder. The command needs only `dpkg-deb` and no sudo; installing does.
+Download the `.deb` from the [releases page](https://github.com/thierryrene/arara-dock/releases) and, to check the file, `SHA256SUMS` too. In the downloads folder:
 
 ```sh
-tools/build-deb.sh
-sudo apt install ./dist/arara-dock_0.1.0_all.deb
+sha256sum --check --ignore-missing SHA256SUMS
+sudo apt install ./arara-dock_0.1.0_all.deb
 ```
 
-The package installs the `arara-dock` command and the entry in the applications menu. It has been built and its contents checked, but it has not been installed with `apt` yet.
+If the page is still empty, or if you would rather build the package, run `tools/build-deb.sh` in the project folder. It needs only `dpkg-deb` and no sudo, and leaves the file in `dist/`.
+
+The package installs the `arara-dock` command and the entry in the applications menu. On installation, the Python of your machine compiles the modules to bytecode, which saved about 45 ms per start on the development machine. They are compiled again when an upgrade of Ubuntu changes the Python version. Removing the package deletes those files too.
+
+**What was tested:** before each release, continuous integration installs the package with `apt` in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
+
+The zip on the same page is the project folder, to run without installing. It does not install the requirements above.
 
 - **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the folder.
+- **After upgrading the package**, quit the dock and open it again: the one that is open stays on the previous version. If you use the browser extension, register the browser again to renew the copy of the bridge.
 - **Before removing the package**, run `/usr/lib/arara-dock/integrar uninstall`. `apt` does not delete what was created in your account.
 
 ### Integration with your account
@@ -606,17 +613,17 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 268 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 279 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
 | Components, 162 tests, about 180 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
-[GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package twice, checks that the copies are identical and keeps the result as an artifact. The suites that need an X server run only by hand.
+[GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package twice, checks that the copies are identical, [installs, upgrades and removes](#the-deb-package) the result in clean containers and keeps the packages as an artifact. The component and graphical suites run only by hand.
 
 The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite comes close to its limit of 200 seconds; on a slow machine, use `ARARA_TIMEOUT=400`.
 
-Counts are from 28 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. If one fails for you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
+Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. If one fails for you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` builds the [`.deb` package](#the-deb-package), and `/usr/bin/python3 tools/package.py` a portable archive at `dist/arara-dock-x11.zip`. Neither includes personal settings.
 
@@ -624,7 +631,7 @@ Counts are from 28 December 2026. Three timing sensitive checks have failed once
 
 The open items are on the [issues page](https://github.com/thierryrene/arara-dock/issues), in two milestones: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). In order of priority:
 
-1. **Finish acceptance on real sessions and publish the first version:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb`.
+1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb` on a computer in use.
 2. **Try the tab extension in real browsers**, including Snap packages, and then publish it.
 3. **Consider other tab providers**, such as code editors, only where they can list and activate tabs reliably.
 

@@ -2,7 +2,9 @@
 
 ## Supported versions
 
-There are no releases yet. Only the latest commit on `main` receives fixes.
+Only the latest version on the [releases page](https://github.com/thierryrene/arara-dock/releases) and the
+latest commit on `main` are supported. A fix goes into `main` and reaches users in a new release; older
+releases are not changed.
 
 ## Reporting a vulnerability
 

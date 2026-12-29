@@ -3,8 +3,8 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-No version has been released yet. The milestones below were reconstructed from the
-project notes; their dates are the days the work was recorded, not release dates.
+The development milestones at the end were reconstructed from the project notes; their
+dates are the days the work was recorded, not release dates.
 
 ## [Unreleased]
 
@@ -77,9 +77,19 @@ project notes; their dates are the days the work was recorded, not release dates
   (`netscope`). The defaults did not change.
 - Version number 0.1.0, `arara-dock --version` and `tools/build-deb.sh`, which builds a
   reproducible `.deb` without root.
+- The installed package compiles its modules to bytecode with the Python of the machine, which saved
+  about 45 ms per start on the development machine, and deletes it on upgrade and removal. It
+  compiles them again when an upgrade of Ubuntu changes the default Python. A failure there does not block
+  the installation.
+- Continuous integration installs the `.deb` with `apt` in clean Ubuntu 20.04, 22.04 and 24.04
+  containers, starts the dock on a virtual X server, upgrades it, removes it and checks that nothing is
+  left.
+- A tag `v*` publishes a release with the tested `.deb`, the zip and a `SHA256SUMS` file.
 
 ### Changed
 
+- The `.deb` requires `librsvg2-common`, for the symbolic icons, and `python3-cairo`, which the code
+  imports directly.
 - The performance panel has two columns.
 - Maximised windows keep 6 px clear of the bar instead of touching it.
 - Panels open 10 px away from the bar, on any edge.
