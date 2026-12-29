@@ -567,7 +567,7 @@ msgstr "Animations and zoom"
 
 #: araradock/settings.py
 msgid "Ícones saltam ao abrir e ao pedir atenção"
-msgstr "Bounce launchers on open and for attention"
+msgstr "Bounce launchers that open or need attention"
 
 #: araradock/settings.py
 msgid "Interação"
