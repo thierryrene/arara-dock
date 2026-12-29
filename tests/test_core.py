@@ -653,6 +653,8 @@ class Contrast(unittest.TestCase):
 
     def test_marks_show_on_every_theme_with_every_accent(self):
         library = Library()
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        veil = float(re.search(r'\.peek \{[^}]*background-color: alpha\(black,([.\d]+)\)', css)[1])
         for key in SHIPPED:
             for choice in ACCENTS:
                 look = library.compose(dict(theme=key, accent=choice))
@@ -664,8 +666,10 @@ class Contrast(unittest.TestCase):
                     self.assertGreaterEqual(contrast(selection, faintest(look.panel)), 3)
                     self.assertGreaterEqual(contrast(mark, row), 3)
                     self.assertGreaterEqual(contrast(look.panel.text, row), 4.5)
-                    # The screen around the highlighted window is dimmed, whatever the theme.
+                    # The screen around the highlighted window is dimmed, whatever the theme. Where
+                    # it was white, white itself is only 3.4 to 1.
                     self.assertGreaterEqual(contrast(spotlight(look), mix(BLACK, WHITE, .2)), 3)
+                    self.assertGreaterEqual(contrast(spotlight(look), mix(WHITE, BLACK, veil)), 1.8)
                     # The workspace number is written on the mark itself.
                     self.assertGreaterEqual(contrast(ink(indicator(look)), indicator(look)), 4.5)
                     for art in ((0, 0, 0), WHITE):  # The icon under the track of a progress bar.

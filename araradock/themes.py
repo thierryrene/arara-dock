@@ -295,8 +295,9 @@ def highlights(look):
 
 
 def spotlight(look):
-    """Outline of the highlighted window: bright on every theme, for the screen is dimmed."""
-    return shift(look.accent, middle(BASE['dark']), WHITE, 5) if look.accent else SELECTION
+    """Outline of the highlighted window: bright on every theme, for the screen is dimmed. What was
+    white there is a middle grey, on which white itself has no more than 3.4:1."""
+    return shift(look.accent, middle(BASE['dark']), WHITE, 9) if look.accent else SELECTION
 
 
 def system_is_dark(scheme, gtk_theme):
