@@ -303,6 +303,14 @@ class SideEdges:
                     self.assertEqual(dock.bounds, bounds)
                     apps.hovered = None
 
+    def painted(self, window):
+        """Wait until the window holds what it draws now."""
+        clock, frames = window.get_frame_clock(), []
+        handler = clock.connect('after-paint', frames.append)
+        window.queue_draw()
+        self.until(lambda: frames)
+        clock.disconnect(handler)
+
     def test_side_highlight_keeps_a_bouncing_icon_in_sight(self):
         def margin():
             """What the veil's window holds beside the bar, where only a bouncing icon gets."""
@@ -326,6 +334,7 @@ class SideEdges:
                 view, _ = self.peeking(self.watched_windows(2))
                 self.aim(view, 0)
                 self.until(lambda: view.peek.veil and view.peek.veil.get_mapped())
+                self.painted(view.peek.veil)  # Mapped comes first: until then it holds anything.
                 still = margin()
                 with self.held():
                     bouncer.open(tile.group_key)
