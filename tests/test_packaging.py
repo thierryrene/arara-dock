@@ -252,5 +252,40 @@ class MaintainerScripts(unittest.TestCase):
         self.assertEqual([path for path in self.root.rglob('*') if 'arara' in path.name.lower()], [])
 
 
+@unittest.skipUnless((ROOT / 'tools/check-release.sh').exists(), 'installed tree')
+class ReleaseCheck(unittest.TestCase):
+    """What the release workflow asks of a tag before it builds anything."""
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        for name in ('tools', 'araradock', 'docs'):
+            (self.tmp / name).mkdir()
+        shutil.copy(str(ROOT / 'tools/check-release.sh'), str(self.tmp / 'tools'))
+        shutil.copy(str(ROOT / 'araradock/__init__.py'), str(self.tmp / 'araradock'))
+        self.notes = 'docs/RELEASE-v%s.md' % __version__
+        (self.tmp / self.notes).write_text('Notes\n')
+        (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
+
+    def check(self, tag):
+        done = subprocess.run([str(self.tmp / 'tools/check-release.sh'), tag], stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True)
+        return done.returncode, done.stdout.strip()
+
+    def test_names_the_notes_of_the_tag(self):
+        self.assertEqual(self.check('v' + __version__), (0, self.notes))
+
+    def test_refuses_another_version(self):
+        for tag in (__version__, 'v%s.1' % __version__, 'v'):
+            self.assertEqual(self.check(tag), (1, ''))
+
+    def test_refuses_without_notes_or_a_dated_changelog(self):
+        (self.tmp / 'CHANGELOG.md').write_text('## [Unreleased]\n')
+        self.assertEqual(self.check('v' + __version__), (1, ''))
+        (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
+        (self.tmp / self.notes).unlink()
+        self.assertEqual(self.check('v' + __version__), (1, ''))
+
+
 if __name__ == '__main__':
     unittest.main()

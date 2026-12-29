@@ -1,0 +1,55 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 publishes it. Run tools/check-release.sh v0.1.0 before.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # The history of main, to look for the tagged commit in it.
+
+      - name: Version, notes and changelog match the tag
+        run: tools/check-release.sh "$GITHUB_REF_NAME"
+
+      - name: The commit is on main
+        run: git merge-base --is-ancestor HEAD origin/main
+
+  # Tests, build and the installation in clean containers. Nothing is published if any of it fails.
+  verify:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # Creates the release. The only job of the project that can write.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The same files the install jobs of this run tested, not a new build.
+      - uses: actions/download-artifact@v4
+        with:
+          name: arara-dock-packages
+          path: dist
+
+      - name: Create the release
+        run: |
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          notes=$(tools/check-release.sh "$GITHUB_REF_NAME")
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "Arara Dock $GITHUB_REF_NAME" --notes-file "$notes" \
+            dist/*.deb dist/*.zip dist/SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
