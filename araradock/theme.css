@@ -227,6 +227,8 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .floating .minor, .arara .floating .muted, .arara .shelf.floating label.period { opacity: 1; }
 /* The plates are apart as they are: only a separator among the launchers has something to say. */
 .arara .floating separator { background: transparent; }
+/* Where a list goes on past its end the desktop theme draws a line, as tall as the bar. */
+.arara .floating undershoot { background: none; box-shadow: none; }
 .arara .floating .divider separator { background: currentColor; box-shadow: 0 0 0 1px alpha(@arara_bar_ink,.5); }
 .arara .floating button.launcher.launching, .arara .floating .still button.launcher:hover,
 .arara .floating .stacks button.tile:hover, .arara .floating button.config:hover {
