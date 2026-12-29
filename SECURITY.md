@@ -115,8 +115,8 @@ offer it, or the thumbnails, to other programs.
 ### Theme files
 
 - Files ending in `.json` in `~/.config/arara-dock/themes/` are read when the dock starts and when the
-  folder changes: at most 64 files of up to 64 KiB. They hold colors, numbers and a name. Nothing in
-  them is executed, and only valid colors reach the style sheet.
+  folder changes: at most 64 files of up to 64 KiB. They hold colors, numbers, a name and
+  a few options. Nothing in them is executed, and only valid colors reach the style sheet.
 - Problems are printed to the terminal with the name of the file.
 
 ### Clipboard history

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 230" role="img" aria-labelledby="t d" font-family="Lato, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="t">Arara Dock themes</title>
-  <desc id="d">Color swatches of the nine themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda. Not screenshots.</desc>
+  <desc id="d">Color swatches of the ten themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda, Transparente. The last one has no bar: icons stand straight on a ground that is half light and half dark, and the name is on a dark plate. Not screenshots.</desc>
   <defs>
     <linearGradient id="noite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#252f44"/><stop offset="1" stop-color="#111728"/></linearGradient>
     <linearGradient id="oceano" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#114d63"/><stop offset="1" stop-color="#05273d"/></linearGradient>
@@ -11,6 +11,7 @@
     <linearGradient id="brasa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2d26"/><stop offset="1" stop-color="#22110f"/></linearGradient>
     <linearGradient id="areia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf6ec"/><stop offset="1" stop-color="#e8dcc3"/></linearGradient>
     <linearGradient id="lavanda" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f3ff"/><stop offset="1" stop-color="#ded5f6"/></linearGradient>
+    <clipPath id="desk"><rect x="690" y="120" width="160" height="100" rx="12"/></clipPath>
   </defs>
   <rect x="10" y="10" width="160" height="100" rx="12" fill="url(#noite)" stroke="#a9d3ff" stroke-width="1.5"/>
   <text x="90" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Noite</text>
@@ -27,16 +28,33 @@
   <rect x="690" y="10" width="160" height="100" rx="12" fill="url(#ameixa)" stroke="#ffbec7" stroke-width="1.5"/>
   <text x="770" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Ameixa</text>
   <text x="770" y="82" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">ameixa</text>
-  <rect x="95" y="120" width="160" height="100" rx="12" fill="url(#mata)" stroke="#bdf2c4" stroke-width="1.5"/>
-  <text x="175" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Mata</text>
-  <text x="175" y="192" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">mata</text>
-  <rect x="265" y="120" width="160" height="100" rx="12" fill="url(#brasa)" stroke="#ffd0a3" stroke-width="1.5"/>
-  <text x="345" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Brasa</text>
-  <text x="345" y="192" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">brasa</text>
-  <rect x="435" y="120" width="160" height="100" rx="12" fill="url(#areia)" stroke="#a0947b" stroke-width="1.5"/>
-  <text x="515" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#33270f">Areia</text>
-  <text x="515" y="192" text-anchor="middle" font-size="13" fill="#33270f" opacity=".75">areia</text>
-  <rect x="605" y="120" width="160" height="100" rx="12" fill="url(#lavanda)" stroke="#958cb3" stroke-width="1.5"/>
-  <text x="685" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#281f4f">Lavanda</text>
-  <text x="685" y="192" text-anchor="middle" font-size="13" fill="#281f4f" opacity=".75">lavanda</text>
+  <rect x="10" y="120" width="160" height="100" rx="12" fill="url(#mata)" stroke="#bdf2c4" stroke-width="1.5"/>
+  <text x="90" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Mata</text>
+  <text x="90" y="192" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">mata</text>
+  <rect x="180" y="120" width="160" height="100" rx="12" fill="url(#brasa)" stroke="#ffd0a3" stroke-width="1.5"/>
+  <text x="260" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Brasa</text>
+  <text x="260" y="192" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">brasa</text>
+  <rect x="350" y="120" width="160" height="100" rx="12" fill="url(#areia)" stroke="#a0947b" stroke-width="1.5"/>
+  <text x="430" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#33270f">Areia</text>
+  <text x="430" y="192" text-anchor="middle" font-size="13" fill="#33270f" opacity=".75">areia</text>
+  <rect x="520" y="120" width="160" height="100" rx="12" fill="url(#lavanda)" stroke="#958cb3" stroke-width="1.5"/>
+  <text x="600" y="168" text-anchor="middle" font-size="20" font-weight="700" fill="#281f4f">Lavanda</text>
+  <text x="600" y="192" text-anchor="middle" font-size="13" fill="#281f4f" opacity=".75">lavanda</text>
+  <!-- No bar: only the icons, their marks and the plate of a tile are drawn over the wallpaper. -->
+  <g clip-path="url(#desk)">
+    <rect x="690" y="120" width="80" height="100" fill="#e9f0f7"/>
+    <rect x="770" y="120" width="80" height="100" fill="#1d2a40"/>
+  </g>
+  <rect x="690" y="120" width="160" height="100" rx="12" fill="none" stroke="#8a99ae" stroke-width="1.5"/>
+  <rect x="705" y="129" width="24" height="24" rx="6" fill="#e2574c"/>
+  <rect x="740" y="129" width="24" height="24" rx="6" fill="#2f9e6e"/>
+  <rect x="776" y="129" width="24" height="24" rx="6" fill="#f0a63a"/>
+  <rect x="811" y="129" width="24" height="24" rx="6" fill="#3f8ae0"/>
+  <g fill="#fff" stroke="#000" stroke-opacity=".8">
+    <circle cx="717" cy="159" r="2.2"/>
+    <rect x="782" y="157" width="12" height="4" rx="2"/>
+  </g>
+  <rect x="700" y="167" width="140" height="45" rx="9" fill="#05080e" fill-opacity=".85"/>
+  <text x="770" y="187" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Transparente</text>
+  <text x="770" y="204" text-anchor="middle" font-size="13" fill="#fff" opacity=".75">transparente</text>
 </svg>

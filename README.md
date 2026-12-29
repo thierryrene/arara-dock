@@ -20,7 +20,7 @@
 
 </div>
 
-> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas pela suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números do painel de rede, os contadores sobre os ícones e a carga no bloco de bateria também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
+> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas pela suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números do painel de rede, os contadores sobre os ícones, a carga no bloco de bateria e todas as leituras na imagem do tema Transparente também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
 
 ## Por que existe
 
@@ -38,16 +38,16 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 
 | Tema | Hoje |
 | --- | --- |
-| Versões | A primeira é a 0.1.0. Quando publicada, ela aparece na [página de releases](https://github.com/thierryrene/arara-dock/releases), com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que falta está no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
+| Versões | A primeira é a 0.1.0, de 29 de dezembro de 2026. Ela está na [página de releases](https://github.com/thierryrene/arara-dock/releases), com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que ainda falta está no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
 | Servidor gráfico | Só X11. Não há backend Wayland, e o dock encerra com um aviso se a sessão não for X11. |
-| Testado em | Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12, e instala o pacote e abre o dock por dez segundos em contêineres do Ubuntu 20.04, 22.04 e 24.04. Ninguém usou o dock ainda em uma sessão GNOME de outra versão ou distribuição. |
+| Testado em | Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12, e instala o pacote e abre o dock por dez segundos em contêineres do Ubuntu 20.04, 22.04 e 24.04. O dock ainda não foi testado em uma sessão GNOME de outra versão ou distribuição. |
 | Idioma da interface | Português do Brasil e [inglês](#idioma), conforme a sessão ou a sua escolha. O inglês é novo e ainda não foi usado em uma sessão real. |
 | Extensão do navegador | Não publicada em lojas. É carregada manualmente e foi testada com um navegador simulado, não com navegadores reais. |
 | Escala fracionária | Não testada. |
 | Prévias de janelas | Novas. Conferidas com janelas de teste em um servidor X aninhado, ainda não com janelas reais aceleradas por GPU. Precisam de um compositor, que o GNOME sempre tem. |
 | Widget de rede e letra da música | Novos. Conferidos em um servidor X aninhado. A letra ainda não foi testada com um player real, nem os totais ao longo de um mês inteiro. |
 | Menu, contadores, arrastar e soltar, lixeira, pastas, área de transferência, temas em arquivo e ocultação com janela maximizada | Novos. Conferidos em um servidor X aninhado, com janelas de teste. Ainda não foram testados com aplicativos reais que publicam contadores, com a lixeira do GNOME (GVfs), com arrastes a partir de um gerenciador de arquivos, com um gerenciador de senhas nem com dois monitores físicos. |
-| Ícones que saltam, destaque da janela, bordas laterais e interface em inglês | Novos. Conferidos só em um servidor X aninhado, com janelas de teste. Faltam aplicativos reais, uma sessão real com o dock na lateral, dois monitores físicos e telas de alta densidade. |
+| Ícones que saltam, destaque da janela, bordas laterais, interface em inglês e tema Transparente | Novos. Conferidos só em um servidor X aninhado, com janelas de teste e fundos desenhados. Faltam aplicativos reais, uma sessão real com o dock na lateral, dois monitores físicos, telas de alta densidade e papéis de parede reais. |
 | Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Eles são acompanhados nas [issues](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Recursos
@@ -253,13 +253,24 @@ O histórico fica só na memória: some ao desligar o bloco ou encerrar o dock. 
 
 ### Temas e vidro
 
-<img src="docs/assets/themes.svg" alt="Amostras de cor dos nove temas: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia e Lavanda" width="100%">
+<img src="docs/assets/themes.svg" alt="Amostras de cor dos dez temas: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda e Transparente. A do Transparente não tem barra: mostra ícones direto sobre um fundo metade claro, metade escuro, e o nome em uma placa escura" width="100%">
 
-São nove temas: os escuros **Noite** (o padrão), **Oceano**, **Vidro**, **Ameixa**, **Mata** e **Brasa**, e os claros **Neve**, **Areia** e **Lavanda**. Cada um combina com quatro níveis de opacidade, quatro raios de canto, três tamanhos de ícone e ampliação de até 150%. Os ícones ocupam espaços fixos, então o zoom não empurra a barra.
+São dez temas: os escuros **Noite** (o padrão), **Oceano**, **Vidro**, **Ameixa**, **Mata**, **Brasa** e **Transparente**, e os claros **Neve**, **Areia** e **Lavanda**. Cada um combina com quatro níveis de opacidade, quatro raios de canto, três tamanhos de ícone e ampliação de até 150%. Os ícones ocupam espaços fixos, então o zoom não empurra a barra.
 
 ![Arara Dock no tema Vidro sobre uma paisagem ilustrada](docs/vidro.png)
 
-- **Claro ou escuro conforme o sistema.** Com **Seguir claro ou escuro do sistema**, você escolhe um tema para cada modo, e o dock troca junto com o sistema. Nesse modo, os dois temas valem para todos os monitores.
+**Transparente** não tem barra: os ícones ficam direto sobre a área de trabalho, sem fundo, borda nem sombra. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas ficam sem placa, como os ícones.
+
+![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso, e o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura](docs/transparente.png)
+
+- **As marcas ganham um contorno:** a de aplicativo aberto, a de ativo e a de atenção aparecem sobre fundos claros e escuros.
+- **A opacidade e os cantos valem para as placas.** Com **Opacidade do fundo** em 65%, elas ficam com 70% de opacidade real; em 98%, com cerca de 90%.
+- **O espaço reservado na tela** é o mesmo dos outros temas.
+- **Sem um compositor**, a barra aparece com um fundo comum.
+
+Outras opções valem para todos os temas:
+
+- **Claro ou escuro conforme o sistema.** Com **Seguir claro ou escuro do sistema**, você escolhe um tema para cada modo, e o dock troca junto com o sistema. Nesse modo, os dois temas valem para todos os monitores. O Transparente serve para os dois modos, porque não depende do que está atrás.
 - **Cor de destaque.** Use a do tema ou escolha azul, turquesa, verde, laranja, rosa ou roxo. O dock clareia ou escurece a cor só o necessário para que ela apareça sobre o tema.
 
 ![A barra no tema claro Lavanda, com todos os blocos ligados](docs/theme-light.png)
@@ -291,8 +302,9 @@ Um tema é um arquivo `.json` em `~/.config/arara-dock/themes/`. Ele aparece na 
 | `text` | `#rrggbb`: cor do texto da barra | Claro ou escuro, conforme `mode` |
 | `accent` | `#rrggbb`: cor de destaque | As cores padrão do dock |
 | `panel` | ID do tema escuro usado nos painéis | O próprio tema, se for escuro; senão, `noite` |
-| `transparency` | 0 a 0,35: parte da opacidade escolhida que o tema retira | 0 |
+| `transparency` | 0 a 0,35: parte da opacidade escolhida que o tema retira; com `floating`, reduz a opacidade máxima das placas | 0 |
 | `shine` | 0 a 0,4: força do brilho | 0,12 |
+| `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco | `false` |
 
 Um valor inválido volta ao padrão e não impede o dock de abrir. Os problemas são escritos só no terminal, então rode `./arara-dock` por lá enquanto edita.
 
@@ -357,7 +369,7 @@ Quer ajudar com outro idioma? Veja [como traduzir](CONTRIBUTING.md#translations)
 - **O que você solta no dock não é confiado.** Só um aplicativo já instalado pode ser fixado, e o conteúdo do atalho solto não é lido. Um arquivo solto nunca é executado, e só arquivos locais e endereços remotos comuns, como `https` e `smb`, são entregues a um aplicativo.
 - **A lixeira só mexe no que você pede.** Ela move para a lixeira o que você solta nela, recusa a sua pasta pessoal e só apaga de vez depois da sua confirmação.
 - **Contadores são dados de outros programas.** Qualquer programa da sua sessão pode publicá-los. O dock valida e limita o que recebe, guarda só em memória e nunca executa nada.
-- **Temas são só cores e números.** Um arquivo de tema não contém código.
+- **Temas são só cores, números e opções.** Um arquivo de tema não contém código.
 - **Duas conexões externas possíveis, ambas desligadas por padrão.** Nenhuma segue redirecionamentos, e o que elas trazem fica só em memória. Cada servidor também recebe seu IP.
   - **Capas do Spotify:** o dock busca imagens só em `i.scdn.co` e `i.spotifycdn.com`, que recebem o identificador da imagem.
   - **Letra:** com o painel do player aberto, o dock envia título, artista, álbum e duração da faixa atual para `lrclib.net`, uma vez por faixa. Isso vale para qualquer player selecionado, não só o Spotify. Com o painel fechado, nada é enviado.
@@ -368,10 +380,10 @@ O título de uma janela ou guia pode ser pessoal. Desligue **Exibir títulos de 
 
 ## Instalar
 
-**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf e Wnck 3. Nenhum pacote do pip. No Ubuntu 20.04:
+**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones simbólicos. Nenhum pacote do pip. No Ubuntu 20.04:
 
 ```sh
-sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0
+sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
 ```
 
 **Execute** a partir da pasta do projeto, sem sudo:
@@ -395,7 +407,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 sudo apt install ./arara-dock_0.1.0_all.deb
 ```
 
-Se a página ainda estiver vazia, ou se preferir gerar o pacote, rode `tools/build-deb.sh` na pasta do projeto. O comando precisa só do `dpkg-deb`, não pede sudo e deixa o arquivo em `dist/`.
+Se preferir gerar o pacote, rode `tools/build-deb.sh` na pasta do projeto. O comando precisa só do `dpkg-deb`, não pede sudo e deixa o arquivo em `dist/`.
 
 O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na instalação, os módulos são compilados para bytecode pelo Python da sua máquina, o que poupou cerca de 45 ms por abertura na máquina de desenvolvimento. Eles são compilados de novo quando uma atualização do Ubuntu troca a versão do Python. Remover o pacote apaga também esses arquivos.
 
@@ -450,7 +462,7 @@ As preferências ficam em `~/.config/arara-dock/settings.json`, ou em `$XDG_CONF
 
 | Chave | Valores | Padrão |
 | --- | --- | --- |
-| `theme` | `noite`, `oceano`, `neve`, `vidro`, `ameixa`, `mata`, `brasa`, `areia`, `lavanda`, ou `user:` e o nome do seu arquivo de tema, sem `.json` | `noite` |
+| `theme` | `noite`, `oceano`, `neve`, `vidro`, `ameixa`, `mata`, `brasa`, `areia`, `lavanda`, `transparente`, ou `user:` e o nome do seu arquivo de tema, sem `.json` | `noite` |
 | `follow_system` | true, false (tema claro ou escuro conforme o sistema) | false |
 | `theme_light`, `theme_dark` | os mesmos valores de `theme`, usados com `follow_system` | `neve`, `noite` |
 | `accent` | `theme` (a do tema), `blue`, `teal`, `green`, `orange`, `pink`, `purple` | `theme` |
@@ -507,7 +519,7 @@ A comparação é com o Plank original, versão 0.11.89 mais os commits de 2023.
 | Modos de ocultação | 4, mais tela cheia | 6 |
 | Ao passar o mouse | Painel com miniaturas, destaque da janela na tela e, opcionalmente, guias | Dica com o nome |
 | Menu do botão direito com ações do aplicativo | Sim | Sim |
-| Temas | 9 incluídos, temas próprios em JSON e troca entre claro e escuro com o sistema | 3 incluídos |
+| Temas | 10 incluídos, temas próprios em JSON e troca entre claro e escuro com o sistema | 3 incluídos |
 | Player de música no dock | Incluído (MPRIS), com letra opcional | Não está entre os docklets incluídos |
 | CPU e RAM | Anéis, histórico, núcleos, swap, PSI, alertas e os cinco processos mais pesados | Docklet de monitor de CPU |
 | Rede | Velocidade e consumo por dia, semana e mês no dock, com gráficos no painel | Não está entre os docklets incluídos |
@@ -603,7 +615,7 @@ flowchart LR
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | Players MPRIS e capas opcionais dos servidores conhecidos |
 | [`lyrics.py`](araradock/lyrics.py) | Letra opcional de `lrclib.net`, mantida só em memória |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Consulta de guias por D-Bus, ponte nativa e extensões |
-| [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Leitura e validação dos temas, os nove incluídos, recarga e modo claro ou escuro do sistema |
+| [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Leitura e validação dos temas, os dez incluídos, recarga e modo claro ou escuro do sistema |
 | [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materiais, sombra e ícones em Cairo, e estilos GTK |
 | [`settings.py`](araradock/settings.py) | Janela de preferências e perfis por monitor |
 | [`xstrut.py`](araradock/xstrut.py) | Reserva de espaço na tela pela libX11 |
@@ -613,15 +625,15 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 279 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 282 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
-| Componentes, 162 testes, cerca de 180 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Componentes, 175 testes, cerca de 200 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
 O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` duas vezes, confere que as cópias são idênticas, [instala, atualiza e remove](#pacote-deb) o resultado em contêineres limpos e guarda os pacotes como artefato. As suítes de componentes e gráfica só rodam à mão.
 
-As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes chega perto do limite de 200 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=400`.
+As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 360 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=600`.
 
 Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Se uma falhar aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
@@ -631,7 +643,7 @@ Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo fal
 
 Os itens abertos estão na [página de issues](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
-1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
+1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, o tema Transparente sobre papéis de parede reais, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
 2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
 3. **Avaliar outros provedores de guias**, como editores de código, só onde for possível listar e ativar guias de forma confiável.
 
