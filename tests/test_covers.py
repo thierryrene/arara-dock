@@ -1,14 +1,21 @@
-"""Reading of covers, with invented images: nothing here uses the network or a display."""
+"""Reading and decoding of covers, with invented images: nothing here uses the network or a display."""
 import io
+import json
 import os
 import struct
+import subprocess
+import sys
 import unittest
 import zlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
+from gi.repository import GLib
 
-from araradock import covers, lyrics
+from araradock import artwork, covers, lyrics
 from araradock.bounded import PIECE, bounded
 
+ROOT = Path(__file__).resolve().parents[1]
 COVER = 'https://i.scdn.co/image/ab67616d0000b273'
 
 
@@ -21,6 +28,13 @@ def png(width, height, rows=None):
     data = b''.join(packer.compress(row) for _ in range(height if rows is None else rows)) + packer.flush()
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)) +
             chunk(b'IDAT', data) + chunk(b'IEND', b''))
+
+
+def child(code, *args):
+    """What the code prints, as JSON, from an interpreter where nothing is loaded yet."""
+    done = subprocess.run([sys.executable, '-c', code] + list(args), cwd=str(ROOT), timeout=60,
+                          stdout=subprocess.PIPE, universal_newlines=True, check=True)
+    return json.loads(done.stdout)
 
 
 class Bounded(unittest.TestCase):
@@ -81,6 +95,71 @@ class Answers(unittest.TestCase):
                 self.assertEqual(lyrics.fetch('/api/get?x').kind, kind)
             self.answer(Mock(side_effect=[data[:5], ConnectionResetError]))
             self.assertEqual(lyrics.fetch('/api/get?x'), lyrics.FAILED)
+
+
+class Decoding(unittest.TestCase):
+    def size(self, stream):
+        pixbuf = artwork.scaled(stream)
+        return pixbuf and (pixbuf.get_width(), pixbuf.get_height())
+
+    def test_common_cover_needs_no_process(self):
+        with patch('subprocess.run') as run:
+            self.assertEqual(self.size(io.BytesIO(png(640, 640))), (400, 400))
+            self.assertEqual(self.size(io.BytesIO(png(1000, 500))), (400, 200))
+            self.assertEqual(self.size(io.BytesIO(png(1000, 1))), (400, 1))
+        run.assert_not_called()
+
+    def test_large_cover(self):
+        data = png(1500, 3000)
+        self.assertEqual(self.size(io.BytesIO(data)), (200, 400))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'cover.png'
+            path.write_bytes(data)
+            with open(str(path), 'rb', buffering=0) as stream:
+                self.assertEqual(self.size(stream), (200, 400))
+
+    def test_absurd_size_is_refused_before_decoding(self):
+        self.assertLess(3000 * 3000, artwork.ABSURD)
+        for width, height in [(6001, 6000), (50000, 50000)]:
+            with patch('subprocess.run') as run:
+                self.assertIsNone(self.size(io.BytesIO(png(width, height, rows=1))))
+            run.assert_not_called()
+
+    def test_broken_images(self):
+        for data in (b'', b'not an image', png(640, 640)[:40]):
+            with self.assertRaises(GLib.Error):
+                artwork.scaled(io.BytesIO(data))
+
+    def test_process_that_fails_or_takes_too_long(self):
+        for outcome in ({'return_value': Mock(returncode=1, stdout=b'')},
+                        {'side_effect': subprocess.TimeoutExpired('x', 1)}):
+            with patch('subprocess.run', **outcome):
+                self.assertIsNone(artwork.scaled(io.BytesIO(png(1500, 1500))))
+
+    def test_large_cover_leaves_no_memory_behind(self):
+        """Decoded here it would take 26 MiB, and the second one would stay in the arena."""
+        with TemporaryDirectory() as folder:
+            for name, side in (('small', 640), ('large', 3000)):
+                (Path(folder) / name).write_bytes(png(side, side))
+            grown = child('''
+import json, sys, threading
+from araradock.artwork import scaled
+def load(name):
+    with open(sys.argv[1] + '/' + name, 'rb', buffering=0) as stream:
+        assert scaled(stream).get_width() == 400
+def peak():
+    return next(int(row.split()[1]) for row in open('/proc/self/status') if row.startswith('VmHWM'))
+def work():
+    load('small')
+    before = peak()
+    for _ in range(3):
+        load('large')
+    print(json.dumps(peak() - before))
+thread = threading.Thread(target=work)
+thread.start()
+thread.join()
+''', folder)
+        self.assertLess(grown, 12 * 1024)  # kB, at the highest point and not only at the end.
 
 
 if __name__ == '__main__':
