@@ -400,6 +400,14 @@ class ReleaseCheck(unittest.TestCase):
     def test_names_the_notes_of_the_tag(self):
         self.assertEqual(self.check('v' + __version__), (0, self.notes))
 
+    def test_without_a_tag_shows_the_usage(self):
+        for args in ((), ('',), ('v' + __version__, '')):
+            done = subprocess.run([str(self.tmp / 'tools/check-release.sh'), *args], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, universal_newlines=True)
+            with self.subTest(args=args):
+                self.assertEqual((done.returncode, done.stdout, done.stderr),
+                                 (1, '', 'check-release: usage: tools/check-release.sh v<version>\n'))
+
     def test_refuses_another_version(self):
         for tag in (__version__, 'v%s.1' % __version__, 'v'):
             self.assertEqual(self.check(tag), (1, ''))
