@@ -534,6 +534,10 @@ msgid "Opacidade do fundo"
 msgstr "Background opacity"
 
 #: araradock/settings.py
+msgid "Num tema sem barra, como o Transparente, vale para a placa atrás de cada bloco"
+msgstr "In a theme without a bar, such as Transparent, it applies to the plate behind each tile"
+
+#: araradock/settings.py
 msgid "Ampliação ao passar o mouse"
 msgstr "Zoom on hover"
 
@@ -920,6 +924,10 @@ msgstr "panel: use the identifier of a dark theme"
 #: araradock/themes.py
 msgid "{key}: use um número de {low} a {high}"
 msgstr "{key}: use a number from {low} to {high}"
+
+#: araradock/themes.py
+msgid "floating: use true ou false"
+msgstr "floating: use true or false"
 
 #: araradock/themes.py
 msgid "text: contraste com o fundo abaixo de 4,5:1"
@@ -1332,6 +1340,10 @@ msgstr "Night"
 #: araradock/palettes/oceano.json
 msgid "Oceano"
 msgstr "Ocean"
+
+#: araradock/palettes/transparente.json
+msgid "Transparente"
+msgstr "Transparent"
 
 #: araradock/palettes/vidro.json
 msgid "Vidro"

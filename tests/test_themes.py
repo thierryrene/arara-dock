@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from araradock.core import DEFAULTS, THEMES, load, recover, resolve, validate
-from araradock.themes import (ACCENT_RGB, BASE, BUILTIN, MAX_BYTES, SHIPPED, SHIPPED_IDS, Library,
-                             indicator, parse, read_theme, system_is_dark)
+from araradock.core import DEFAULTS, OPTIONS, THEMES, load, recover, resolve, validate
+from araradock.themes import (ACCENT_RGB, BASE, BUILTIN, MAX_BYTES, PLATE, SHIPPED, SHIPPED_IDS,
+                             Library, indicator, parse, plate, read_theme, system_is_dark)
 
 GOOD = dict(version=1, body='#102030', rim='#000000', reflection='#ffffff')
 
@@ -38,17 +38,36 @@ class Parsing(unittest.TestCase):
                            ('rim', '#12'), ('reflection', None), ('text', [1]), ('accent', 'system'),
                            ('panel', 3), ('transparency', 2), ('transparency', True),
                            ('shine', float('nan')), ('shine', float('inf')), ('shine', '1'),
-                           ('shine', 10**400), ('transparency', -10**400), ('FillColor', 1)]:
+                           ('shine', 10**400), ('transparency', -10**400), ('floating', 1),
+                           ('floating', 'true'), ('floating', None), ('FillColor', 1)]:
             with self.subTest(key=key, value=value):
                 theme, problems = parse(dict(GOOD, **{key: value}), 'user:a', 'a')
                 self.assertTrue(any(line.startswith(key) for line in problems), problems)
-                if key in ('text', 'accent', 'panel', 'transparency', 'shine', 'mode'):
+                if key in ('text', 'accent', 'panel', 'transparency', 'shine', 'mode',
+                           'floating'):
                     self.assertEqual(getattr(theme, key), getattr(base, key))
 
     def test_low_contrast_is_only_a_warning(self):
         theme, problems = parse(dict(GOOD, text='#111111'), 'user:a', 'a')
         self.assertEqual(theme.text, (17, 17, 17))
         self.assertEqual(len(problems), 1)
+
+    def test_a_bar_without_a_body_is_asked_for(self):
+        self.assertEqual([key for key, theme in SHIPPED.items() if theme.floating],
+                         ['transparente'])
+        self.assertIs(parse(GOOD, 'user:a', 'a')[0].floating, False)
+        theme, problems = parse(dict(GOOD, floating=True), 'user:a', 'a')
+        self.assertEqual((theme.floating, problems), (True, []))
+        # Read on the plates, over the wallpaper: a text good enough on a whole body may not be.
+        grey = dict(GOOD, body='#505050', rim='#505050')
+        self.assertEqual(parse(grey, 'user:a', 'a')[1], [])
+        self.assertEqual(len(parse(dict(grey, floating=True), 'user:a', 'a')[1]), 1)
+
+    def test_every_opacity_makes_another_plate(self):
+        alphas = [plate(SHIPPED['transparente'], opacity) for opacity in OPTIONS['opacity']]
+        self.assertEqual(alphas, sorted(set(alphas)))
+        self.assertEqual(alphas[0], PLATE)  # The choice never makes the text hard to read.
+        self.assertLess(alphas[-1], 1)
 
     def test_refused_files(self):
         with tempfile.TemporaryDirectory() as folder:

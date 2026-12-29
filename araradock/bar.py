@@ -1,6 +1,6 @@
 """Puts the enabled widgets on the shelf, in the chosen order."""
 from .edges import upright
-from .widgets import Gdk, Gtk
+from .widgets import Gdk, Gtk, styled
 from .registry import BY_KEY
 
 NOTCH = 60  # logical pixels a notch of the wheel moves the widgets
@@ -80,6 +80,8 @@ def populate(dock, row, strip):
         widget = BY_KEY[key].factory(dock) if dock.prefs[key] else None
         if widget is None:
             continue
+        # Folders are icons, as the launchers: a theme without a bar puts nothing behind them.
+        styled(widget, 'stacks' if key == 'stacks' else 'plate')
         if column:  # As narrow as it needs, in the middle of the column.
             widget.set_halign(Gtk.Align.CENTER)
         line = separator(column)

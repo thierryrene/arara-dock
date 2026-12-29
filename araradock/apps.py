@@ -431,7 +431,7 @@ class Apps(Gtk.Box):
 
     def divider(self, key):
         # An event box, so the thin line can be dragged and dropped on like a launcher.
-        box = Gtk.EventBox(visible_window=False)
+        box = styled(Gtk.EventBox(visible_window=False), 'divider')
         box.add(rule(self.column))
         box.desktop_id = box.info = None
         box.group_key = key
@@ -511,7 +511,7 @@ class Apps(Gtk.Box):
         btn.image.set_size_request(*(slot[::-1] if self.column else slot))
         look = look_of(self.prefs)
         btn.image.connect('draw', paint_icon, btn, indicator(look), self.prefs['edge'],
-                          progress(look))
+                          progress(look), look.theme.floating)
         btn.add(btn.image)
         btn.xids, btn.gicon, btn.base = (), None, None
         btn.mark = None
