@@ -11,9 +11,9 @@ from araradock.core import battery, cpu_temperature, disk_usage, load_average, u
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
 from araradock.core import OPTIONS, body_alpha
-from araradock.themes import (ACCENTS, BADGE, BLACK, SHIPPED, TRACK, TRACK_ALPHA, WHITE, Library,
-                             colour, contrast, highlights, indicator, ink, middle, mix, plate,
-                             progress)
+from araradock.themes import (ACCENTS, BADGE, BLACK, CORE, CORE_TRACK, CURVES, SELECTED, SHIPPED, TRACK,
+                             TRACK_ALPHA, WHITE, Library, colour, contrast, curves, faintest,
+                             highlights, indicator, ink, middle, mix, plate, progress, spotlight)
 from araradock.core import search
 from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
@@ -653,18 +653,44 @@ class Contrast(unittest.TestCase):
 
     def test_marks_show_on_every_theme_with_every_accent(self):
         library = Library()
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        veil = float(re.search(r'\.peek \{[^}]*background-color: alpha\(black,([.\d]+)\)', css)[1])
         for key in SHIPPED:
             for choice in ACCENTS:
                 look = library.compose(dict(theme=key, accent=choice))
                 with self.subTest(theme=key, accent=choice):
                     self.assertGreaterEqual(contrast(indicator(look), middle(look.theme)), 3)
-                    for shade in highlights(look):
-                        self.assertGreaterEqual(contrast(shade, middle(look.panel)), 3)
+                    # A panel is solid, and its rows may be where its text shows least.
+                    selection, mark = highlights(look)
+                    row = mix(faintest(look.panel), selection, SELECTED)
+                    self.assertGreaterEqual(contrast(selection, faintest(look.panel)), 3)
+                    self.assertGreaterEqual(contrast(mark, row), 3)
+                    self.assertGreaterEqual(contrast(look.panel.text, row), 4.5)
+                    # The screen around the highlighted window is dimmed, whatever the theme. Where
+                    # it was white, white itself is only 3.4 to 1.
+                    self.assertGreaterEqual(contrast(spotlight(look), mix(BLACK, WHITE, .2)), 3)
+                    self.assertGreaterEqual(contrast(spotlight(look), mix(WHITE, BLACK, veil)), 1.8)
                     # The workspace number is written on the mark itself.
                     self.assertGreaterEqual(contrast(ink(indicator(look)), indicator(look)), 4.5)
                     for art in ((0, 0, 0), WHITE):  # The icon under the track of a progress bar.
                         track = mix(art, TRACK, TRACK_ALPHA)
                         self.assertGreaterEqual(contrast(progress(look), track), 3)
+
+    def test_a_selected_row_is_as_strong_as_the_contrast_counts_on(self):
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        fills = re.findall(r':selected \{[^}]*background: alpha\(@arara_accent,([.\d]+)\)', css)
+        self.assertEqual([float(fill) for fill in fills], [SELECTED] * 2)  # Rows and cards.
+
+    def test_the_curves_keep_their_usual_colours_in_the_shipped_themes(self):
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        track = re.search(r'progressbar trough \{[^}]*background: alpha\(currentColor,([.\d]+)\)', css)
+        self.assertEqual(float(track[1]), CORE_TRACK)
+        named = tuple(colour(re.search(r'arara_%s (#\w{6});' % name, css)[1])
+                      for name in ('download', 'upload', 'core'))
+        self.assertEqual(named, CURVES['dark'] + (CORE['dark'],))
+        for key, theme in SHIPPED.items():
+            self.assertEqual(curves(Library().compose(dict(theme=key))),
+                             CURVES[theme.mode] + (CORE[theme.mode],), key)
 
     def test_badge_and_urgency_on_every_theme(self):
         for red in BADGE:
@@ -683,8 +709,6 @@ class Contrast(unittest.TestCase):
     def test_body_alpha(self):
         self.assertEqual(body_alpha('noite', 65), .65)
         self.assertAlmostEqual(body_alpha('vidro', 90), .765)
-        self.assertEqual(body_alpha('vidro', 80, panel=True), .92)
-        self.assertEqual(body_alpha('noite', 98, panel=True), .98)
         self.assertEqual(body_alpha('vidro', 65, composited=False), 1)
 
     def test_preview_fit_keeps_proportions_and_never_enlarges(self):

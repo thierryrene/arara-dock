@@ -30,7 +30,7 @@ CHOICES = 65, 98  # The least and the greatest opacity of the preferences.
 
 Theme = namedtuple('Theme', 'id name mode body rim reflection text accent panel transparency shine '
                             'floating', defaults=(False,))
-# What a theme is drawn with: itself, the dark theme of its panels and the accent, if any.
+# What a theme is drawn with: itself, the theme of its panels and the accent, if any.
 Look = namedtuple('Look', 'theme panel accent')
 
 # Last resort, and the source of whatever a file leaves out.
@@ -46,7 +46,13 @@ ACCENTS = dict(theme=later('Do tema'), blue=later('Azul'), teal=later('Turquesa'
 ACCENT_RGB = dict(blue=(108, 182, 255), teal=(74, 222, 200), green=(126, 214, 110),
                   orange=(255, 164, 82), pink=(255, 128, 180), purple=(182, 150, 255))
 SELECTION = (167, 207, 255)  # Selected rows and focus rings when nothing asks for an accent.
+SELECTED = .22  # Strength of that colour behind a selected row, as in the stylesheet.
 MARK = (100, 235, 214)  # The dot beside the active window and the filled part of a progress bar.
+LIGHT_SELECTION, LIGHT_MARK = (20, 98, 168), (13, 122, 98)  # Both of them on a light panel.
+# The curves and arrows of a panel, download first, and the filled part of its core bars.
+CURVES = dict(dark=((84, 237, 199), (112, 189, 255)), light=((13, 122, 98), (20, 98, 168)))
+CORE = dict(dark=(88, 229, 204), light=(10, 106, 85))
+CORE_TRACK = .17  # Strength of the text colour behind them, as in the stylesheet.
 BLACK, WHITE = (0, 0, 0), (255, 255, 255)
 # What the launchers draw on top of any icon brings its own background, the same on every theme.
 TRACK, TRACK_ALPHA = (8, 18, 36), .86
@@ -68,11 +74,13 @@ def mix(under, over, alpha):
     return tuple(u*(1-alpha) + o*alpha for u, o in zip(under, over))
 
 
+def luminance(rgb):
+    linear = [n/255/12.92 if n/255 <= .04045 else ((n/255+.055)/1.055)**2.4 for n in rgb]
+    return .2126*linear[0] + .7152*linear[1] + .0722*linear[2]
+
+
 def contrast(first, second):
     """WCAG contrast ratio of two 0-255 colours."""
-    def luminance(rgb):
-        linear = [n/255/12.92 if n/255 <= .04045 else ((n/255+.055)/1.055)**2.4 for n in rgb]
-        return .2126*linear[0] + .7152*linear[1] + .0722*linear[2]
     low, high = sorted((luminance(first), luminance(second)))
     return (high+.05) / (low+.05)
 
@@ -110,9 +118,37 @@ def legible(rgb, theme):
     return shift(rgb, middle(theme), BLACK if theme.mode == 'light' else WHITE)
 
 
+def faintest(theme):
+    """The part of a panel where its text shows least: the light end of a dark body, or the dark
+    end of a light one. In between only when the text is lighter than one end and darker than the
+    other."""
+    return min((mix(theme.body, theme.rim, step / 10) for step in range(11)),
+               key=lambda rgb: contrast(theme.text, rgb))
+
+
 def ink(rgb):
     """Black or white, whichever reads better on a mark filled with rgb."""
     return max((BLACK, WHITE), key=lambda tone: contrast(tone, rgb))
+
+
+def readable(theme):
+    return contrast(theme.text, faintest(theme)) >= 4.5
+
+
+def indoors(theme):
+    """The theme as its panels are drawn: itself, unless its own colours fail there.
+
+    A bar without a body shows no rim, and a file may say anything, so the text may suit neither.
+    Then the usual text colours are tried and, when nothing reads on both ends of the body, the
+    panel is all of one end. The mode is what the colours are, not what the file calls them.
+    """
+    if not readable(theme):
+        usual = [BASE[mode].text for mode in (theme.mode, 'dark', 'light')]
+        flat = [theme._replace(body=end, rim=end) for end in (theme.body, theme.rim)]
+        theme = next(filter(readable, [theme._replace(text=text) for text in usual] + flat +
+                            [flat[0]._replace(text=ink(theme.body))]))
+    mode = 'light' if luminance(theme.body) > luminance(theme.text) else 'dark'
+    return theme if mode == theme.mode else theme._replace(mode=mode)
 
 
 def parse(data, theme_id, default_name):
@@ -142,7 +178,7 @@ def parse(data, theme_id, default_name):
             values[key] = getattr(base, key)
     values['panel'] = data.get('panel')
     if not (values['panel'] is None or isinstance(values['panel'], str)):
-        problems.append(tr('panel: use o identificador de um tema escuro'))
+        problems.append(tr('panel: use o identificador de um tema'))
         values['panel'] = None
     for key, (low, high) in RANGES.items():
         value = data.get(key, getattr(base, key))
@@ -157,7 +193,7 @@ def parse(data, theme_id, default_name):
         problems.append(tr('floating: use true ou false'))
         values['floating'] = False
     theme = Theme(**values)
-    if contrast(theme.text, ground(theme)) < 4.5:
+    if contrast(theme.text, ground(theme)) < 4.5 or not readable(theme):
         problems.append(tr('text: contraste com o fundo abaixo de 4,5:1'))
     known = set(Theme._fields) - {'id'} | {'version'}
     problems += [tr('{key}: chave desconhecida').format(key=key) for key in sorted(set(data) - known)]
@@ -237,10 +273,10 @@ class Library:
         if prefs.get('follow_system'):
             key = prefs['theme_dark' if dark else 'theme_light']
         theme = self.find(key) or BASE['dark']
-        # Panel text is light, so a panel is only ever drawn with a dark theme.
-        panel = self.find(theme.panel)
-        if not panel or panel.mode != 'dark':
-            panel = theme if theme.mode == 'dark' else SHIPPED['noite']
+        # A panel is as light or dark as its bar. Light themes used to have to name a dark one.
+        panel, named = indoors(theme), self.find(theme.panel)
+        if named and indoors(named).mode == panel.mode:
+            panel = indoors(named)
         choice = prefs.get('accent', 'theme')
         return Look(theme, panel, ACCENT_RGB.get(choice, theme.accent))
 
@@ -275,11 +311,29 @@ def progress(look):
 
 
 def highlights(look):
-    """(selection, mark) colours used inside the panels."""
-    if look.accent:
-        shade = legible(look.accent, look.panel)
-        return shade, shade
-    return SELECTION, MARK
+    """(selection, mark) colours used inside the panels. The mark may be on a selected row."""
+    if look.panel.mode == 'light':
+        chosen, mark, towards = LIGHT_SELECTION, LIGHT_MARK, BLACK
+    else:
+        chosen, mark, towards = SELECTION, MARK, WHITE
+    ground = faintest(look.panel)
+    selection = shift(look.accent or chosen, ground, towards, 4)
+    row = mix(ground, selection, SELECTED)
+    return selection, shift(look.accent or mark, row, towards, 3.9)
+
+
+def curves(look):
+    """(download, upload, core bars) colours used inside the panels."""
+    panel = look.panel
+    ground, towards = faintest(panel), BLACK if panel.mode == 'light' else WHITE
+    down, up = (shift(rgb, ground, towards, 3.3) for rgb in CURVES[panel.mode])
+    return down, up, shift(CORE[panel.mode], mix(ground, panel.text, CORE_TRACK), towards, 3.3)
+
+
+def spotlight(look):
+    """Outline of the highlighted window: bright on every theme, for the screen is dimmed. What was
+    white there is a middle grey, on which white itself has no more than 3.4:1."""
+    return shift(look.accent, middle(BASE['dark']), WHITE, 9) if look.accent else SELECTION
 
 
 def system_is_dark(scheme, gtk_theme):
