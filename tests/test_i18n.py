@@ -219,9 +219,9 @@ UNSEEN = {'Português (Brasil)',  # A language is offered by its own name.
           '\nComment[',  # A key of the .desktop format.
           'download', 'upload'}  # Style classes, in the table that also has the titles.
 # A capitalised word first is probably a label, unless a library, a protocol or the kernel says it.
-TERMS = {'Accept', 'Battery', 'Charging', 'Chrome', 'Chromium', 'Device', 'Discharging', 'Firefox',
-         'Full', 'Gdk', 'Gtk', 'Metadata', 'Next', 'Paused', 'Playing', 'Position', 'Previous', 'Rate',
-         'Request', 'Seeked', 'Stopped', 'Tctl', 'Tdie', 'Trash', 'Ubuntu', 'Update', 'Volume', 'Wnck',
+TERMS = {'Accept', 'Battery', 'Budgie', 'Charging', 'Chrome', 'Chromium', 'Device', 'Discharging', 'Firefox',
+         'Full', 'Gdk', 'Get', 'Gtk', 'Metadata', 'Next', 'Paused', 'Playing', 'Position', 'Previous',
+         'Rate', 'Request', 'Seeked', 'Set', 'Stopped', 'Tctl', 'Tdie', 'Trash', 'Ubuntu', 'Update', 'Volume', 'Wnck',
          'Noite', 'Neve'}  # The last two are the names of themes, translated where they are listed.
 
 

@@ -728,10 +728,11 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(TH
                theme_dark=tuple(THEMES), accent=tuple(ACCENTS), language=('auto', *LANGUAGES),
                edge=EDGES, size=(32, 42, 52),
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
+               appgrid_place=('start', 'order'),
                hide=('none', 'smart', 'dodge', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
-                netunit='bytes', netscope='physical',
+                netunit='bytes', netscope='physical', appgrid_place='start',
                 corners=12, theme='noite', follow_system=False, theme_light='neve',
                 theme_dark='noite', accent='theme', language='auto', edge='top', size=42,
                 animations=True, bounce=True, pins=None, folders=[], hover=True, titles=True,
