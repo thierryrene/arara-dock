@@ -11,13 +11,17 @@ XML = """<node><interface name="org.gnome.Shell">
 <property name="OverviewActive" type="b" access="%s"/>
 </interface></node>"""
 
+ODD = """<node><interface name="org.freedesktop.DBus.Properties"><method name="GetAll">
+<arg type="s" direction="in"/></method></interface></node>"""
+
 
 class Shell:
     """grid: does it take ShowApplications? overview: may anyone set OverviewActive?
+    odd: does it answer in a shape of its own when asked for its properties?
 
     On a connection of its own, as a real one: the dock would otherwise be talking to itself.
     """
-    def __init__(self, grid=True, overview=True, version='42.9', deaf=False):
+    def __init__(self, grid=True, overview=True, version='42.9', deaf=False, odd=False):
         self.grid, self.version, self.deaf = grid, version, deaf
         self.calls, self.showing = [], False
         self.bus = Gio.DBusConnection.new_for_address_sync(
@@ -27,6 +31,10 @@ class Shell:
         info = Gio.DBusNodeInfo.new_for_xml(XML % ('readwrite' if overview else 'read'))
         self.bus.register_object('/org/gnome/Shell', info.interfaces[0], self.called, self.read,
                                  self.written)
+        if odd:
+            info = Gio.DBusNodeInfo.new_for_xml(ODD)
+            self.bus.register_object('/org/gnome/Shell', info.interfaces[0], lambda *call: (
+                self.calls.append((call[4], ())), call[-1].return_value(None)), None, None)
         self.owner = Gio.bus_own_name_on_connection(self.bus, 'org.gnome.Shell',
                                                     Gio.BusNameOwnerFlags.NONE, None, None)
 

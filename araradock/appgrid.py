@@ -12,6 +12,8 @@ There are three ways, tried in this order, because none of them works everywhere
 GNOME Shell may accept a call and still show nothing, for instance while another program holds
 the keyboard. So what counts as success is that it then says the overview is open.
 """
+import traceback
+
 from gi.repository import Gio, GLib
 
 NAME = INTERFACE = 'org.gnome.Shell'
@@ -103,8 +105,8 @@ class Opener:
         self.pending, self.bus = False, None
         self.done(outcome)
 
-    def call(self, interface, method, arguments, then):
-        """then(value, None), or then(None, reason)."""
+    def call(self, interface, method, arguments, then, reply='()'):
+        """then(value, None), or then(None, reason). An answer of another shape is a failure."""
         def answered(bus, result):
             value = failure = None
             try:
@@ -115,7 +117,7 @@ class Opener:
                 then(value, failure)
 
         # Without the flag, a click could start a GNOME Shell on another desktop.
-        self.bus.call(NAME, PATH, interface, method, arguments, None,
+        self.bus.call(NAME, PATH, interface, method, arguments, GLib.VariantType(reply),
                       Gio.DBusCallFlags.NO_AUTO_START, PATIENCE, None, answered)
 
     def connected(self, bus):
@@ -125,7 +127,7 @@ class Opener:
             self.finish(ABSENT)
             return
         self.bus = bus
-        self.call(PROPERTIES, 'GetAll', GLib.Variant('(s)', (INTERFACE,)), self.known)
+        self.call(PROPERTIES, 'GetAll', GLib.Variant('(s)', (INTERFACE,)), self.known, '(a{sv})')
 
     def known(self, value, failure):
         """Who answers to the name, and what it shows already."""
@@ -143,10 +145,18 @@ class Opener:
             # Even a late or a strange answer may come from a shell that is opening the grid, and
             # the shortcut would then close it.
             self.look(GRID)
-        elif not self.showing and self.press():
+        elif not self.showing and self.sent():
             self.look(GRID)
         else:  # What it shows may be closing just now, and would only be toggled by the shortcut.
             self.force()
+
+    def sent(self):
+        """Did the shortcut leave? If that broke, the overview can still be opened."""
+        try:
+            return self.press()
+        except Exception:
+            traceback.print_exc()
+            return False
 
     def look(self, outcome, times=LOOKS):
         """Did the overview open? It may take a moment."""
@@ -167,7 +177,7 @@ class Opener:
                 self.look(outcome, times - 1)
             return False
 
-        self.call(PROPERTIES, 'Get', GLib.Variant('(ss)', (INTERFACE, 'OverviewActive')), seen)
+        self.call(PROPERTIES, 'Get', GLib.Variant('(ss)', (INTERFACE, 'OverviewActive')), seen, '(v)')
 
     def force(self):
         """Harmless if the shell was only slow: showing what is shown changes nothing."""

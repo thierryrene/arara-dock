@@ -87,6 +87,16 @@ class AppsGrid:
         self.assertIn('faz parte do GNOME Shell', tile.get_tooltip_text())
         press.assert_not_called()
 
+    def test_grid_button_after_an_odd_answer(self):
+        shell = self.shell(odd=True)
+        tile, _ = self.grid()
+        for _ in range(2):  # The first one leaves the button alive.
+            tile.error.reset_mock()
+            self.click(tile)
+            tile.error.assert_called_once()
+        self.assertEqual(shell.calls, [('GetAll', ())] * 2)
+        self.assertTrue(tile.get_sensitive())
+
     def test_grid_button_of_a_closed_dock(self):
         shell = self.shell(deaf=True)
         tile, _ = self.grid()

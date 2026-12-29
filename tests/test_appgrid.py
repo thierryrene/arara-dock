@@ -1,6 +1,9 @@
 """The chain of attempts behind the applications button. No display, no bus and no key."""
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from types import SimpleNamespace
+from unittest.mock import Mock
 from gi.repository import Gio, GLib
 
 from araradock.appgrid import (ABSENT, CLOSED, FOREIGN, GRID, INTERFACE, LATE, LOOKS, NAME, OVERVIEW,
@@ -24,16 +27,17 @@ class Shell:
         self.answers = {SHOW: show, 'Set': force, 'GetAll': known}
         self.version, self.showing = version, showing
         self.opens = {SHOW}  # What opens the overview, when it is accepted.
+        self.odd = {}  # Answers of a shape that is not the one GNOME Shell gives.
         self.calls, self.waiting = [], []
 
     def call(self, name, path, interface, method, arguments, reply, flags, timeout, cancel, then):
         assert (name, path) == (NAME, PATH) and 0 < timeout < 10000
         assert flags == Gio.DBusCallFlags.NO_AUTO_START
         self.calls.append((interface, method, arguments and arguments.unpack()))
-        self.waiting.append((method, then))
+        self.waiting.append((method, reply, then))
 
     def answer(self):
-        method, then = self.waiting.pop(0)
+        method, reply, then = self.waiting.pop(0)
         problem = self.answers.get(method)
         if not problem and method in self.opens:
             self.showing = True
@@ -41,10 +45,13 @@ class Shell:
         def call_finish(_):
             if isinstance(problem, GLib.Error):
                 raise problem
-            return GLib.Variant(*{
+            value = GLib.Variant(*self.odd.get(method) or {
                 'GetAll': ('(a{sv})', ({'ShellVersion': GLib.Variant('s', self.version),
                                        'OverviewActive': GLib.Variant('b', self.showing)},)),
                 'Get': ('(v)', (GLib.Variant('b', self.showing),))}.get(method, ('()', ())))
+            if not value.is_of_type(reply):  # As GDBus does.
+                raise failure(Gio.IOErrorEnum.INVALID_ARGUMENT, Gio.io_error_quark())
+            return value
         then(SimpleNamespace(call_finish=call_finish), None)
 
 
@@ -143,6 +150,26 @@ class Chain(unittest.TestCase):
         shell = Shell(show=GONE)
         shell.answers[READ] = GONE
         self.assertEqual(self.click(shell, 'opens'), (ABSENT, [SHOW, READ]))
+
+    def test_answers_of_another_shape(self):
+        for odd, outcome in (('GetAll', CLOSED), (READ, CLOSED), (SHOW, GRID), ('Set', CLOSED)):
+            shell = Shell(show=DENIED if odd == 'Set' else None)
+            shell.odd[odd] = ('(s)', ('?',)) if odd in (SHOW, 'Set') else ('()', ())
+            shell.showing = odd == SHOW
+            self.assertEqual(self.click(shell)[0], outcome, odd)
+
+    def test_shortcut_that_breaks(self):
+        shell = Shell(show=DENIED)
+        shell.opens.add('Set')
+        outcomes, trace = [], StringIO()
+        opener = Opener(outcomes.append, Mock(side_effect=RuntimeError('keys')),
+                        lambda then: then(shell))
+        with redirect_stderr(trace):
+            opener.open()
+            for _ in range(4):
+                shell.answer()
+        self.assertEqual((outcomes, opener.pending), ([OVERVIEW], False))
+        self.assertIn('RuntimeError: keys', trace.getvalue())  # Not hidden from whoever looks.
 
     def test_one_click_at_a_time(self):
         shell = Shell()
