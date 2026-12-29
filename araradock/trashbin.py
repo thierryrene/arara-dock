@@ -5,6 +5,7 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 from .folders import brief
+from .i18n import tr
 
 NOFOLLOW = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
 
@@ -46,9 +47,11 @@ class Trash:
             source = Gio.File.new_for_uri(uri)
             path = source.get_path() if source.has_uri_scheme('file') else None
             if path is None:
-                errors.append(f'{brief(uri)}: não é um arquivo deste computador')
+                errors.append(tr('{name}: não é um arquivo deste computador')
+                              .format(name=brief(uri)))
             elif Path(path) == home or Path(path) in home.parents:
-                errors.append(f'{brief(path)}: a pasta pessoal não vai para a lixeira')
+                errors.append(tr('{name}: a pasta pessoal não vai para a lixeira')
+                              .format(name=brief(path)))
             else:
                 try:
                     source.trash(None)
@@ -75,7 +78,7 @@ class Trash:
         info = files.parent / 'info'
         # A linked trash folder would make this delete somewhere else.
         if any(path.is_symlink() for path in (files.parent, files, info)):
-            return ['A pasta da lixeira é um link; esvazie pelo gerenciador de arquivos.']
+            return [tr('A pasta da lixeira é um link; esvazie pelo gerenciador de arquivos.')]
         errors = []
         for name in names:
             item = files / name

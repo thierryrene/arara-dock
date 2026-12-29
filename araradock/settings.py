@@ -1,6 +1,7 @@
 from .widgets import Gtk, Gdk, Gio, Pango, button, column, line, styled
 from .apps import desktop
 from .glass import miniature
+from .i18n import LANGUAGES, tr
 from .core import save, validate, resolve, search, PROFILE, CORNERS, THEME_KEYS
 from .pins import is_separator, new_separator
 from .themes import ACCENTS, unavailable
@@ -43,7 +44,7 @@ class Settings(Gtk.Window):
         header = Gtk.HeaderBar(title='Arara Dock', show_close_button=True)
         styled(header, 'arara-header')
         self.set_titlebar(header)
-        apply_btn = styled(Gtk.Button(label='Aplicar'), 'apply')
+        apply_btn = styled(Gtk.Button(label=tr('Aplicar')), 'apply')
         apply_btn.connect('clicked', self.apply)
         header.pack_end(apply_btn)
         outer = column(12)
@@ -96,81 +97,90 @@ class Settings(Gtk.Window):
                 widget.connect(signal, lambda *_: self.preview.queue_draw())
 
         display = dock.get_display()
-        monitors = {-1: 'Principal'}
+        monitors = {-1: tr('Principal')}
         for i in range(display.get_n_monitors()):
             dev = display.get_monitor(i)
-            monitors[i] = f'{i+1} · {dev.get_model() or "Monitor"}'[:28]
+            monitors[i] = f'{i+1} · {dev.get_model() or tr("Monitor")}'[:28]
         if self.current not in monitors:
-            monitors[self.current] = 'Desconectado · usar principal'
-        grid = page('look', 'Aparência')
-        row('monitor', 'Monitor', monitors)
+            monitors[self.current] = tr('Desconectado · usar principal')
+        grid = page('look', tr('Aparência'))
+        row('monitor', tr('Monitor'), monitors)
         themes = self.theme_options()
-        row('theme', 'Tema', themes,
-            tip='Temas próprios: arquivos .json em ~/.config/arara-dock/themes')
-        row('follow_system', 'Seguir claro ou escuro do sistema',
-            tip='Usa o tema claro ou o escuro conforme a aparência do sistema, em todos os monitores')
-        row('theme_light', 'Tema no modo claro', themes)
-        row('theme_dark', 'Tema no modo escuro', themes)
-        row('accent', 'Cor de destaque', ACCENTS)
-        row('edge', 'Posição', {'top': 'Em cima', 'bottom': 'Embaixo',
-                                'left': 'Esquerda', 'right': 'Direita'})
-        row('size', 'Tamanho dos ícones', {32: '32 px', 42: '42 px', 52: '52 px'})
-        row('corners', 'Cantos da barra', {v: f'{name} · {v} px' for v, name in CORNERS.items()})
-        row('opacity', 'Opacidade do fundo', {i: f'{i}%' for i in (65, 80, 90, 98)})
-        row('zoom', 'Ampliação ao passar o mouse', {100: 'Desligada', 115: '115%', 130: '130%', 150: '150%'})
-        row('hide', 'Ocultar o dock', {'none': 'Nunca', 'smart': 'Quando sobreposto',
-                                     'dodge': 'Com janela maximizada', 'auto': 'Automaticamente'})
-        row('animations', 'Animações e ampliação')
-        row('bounce', 'Ícones saltam ao abrir e ao pedir atenção')
+        row('theme', tr('Tema'), themes,
+            tip=tr('Temas próprios: arquivos .json em ~/.config/arara-dock/themes'))
+        row('follow_system', tr('Seguir claro ou escuro do sistema'),
+            tip=tr('Usa o tema claro ou o escuro conforme a aparência do sistema, em todos os '
+                   'monitores'))
+        row('theme_light', tr('Tema no modo claro'), themes)
+        row('theme_dark', tr('Tema no modo escuro'), themes)
+        row('accent', tr('Cor de destaque'), {key: tr(name) for key, name in ACCENTS.items()})
+        row('edge', tr('Posição'), {'top': tr('Em cima'), 'bottom': tr('Embaixo'),
+                                    'left': tr('Esquerda'), 'right': tr('Direita')})
+        row('size', tr('Tamanho dos ícones'), {32: '32 px', 42: '42 px', 52: '52 px'})
+        row('corners', tr('Cantos da barra'), {
+            v: f'{tr(name)} · {v} px' for v, name in CORNERS.items()})
+        row('opacity', tr('Opacidade do fundo'), {i: f'{i}%' for i in (65, 80, 90, 98)})
+        row('zoom', tr('Ampliação ao passar o mouse'), {
+            100: tr('Desligada'), 115: '115%', 130: '130%', 150: '150%'})
+        row('hide', tr('Ocultar o dock'), {
+            'none': tr('Nunca'), 'smart': tr('Quando sobreposto'),
+            'dodge': tr('Com janela maximizada'), 'auto': tr('Automaticamente')})
+        row('animations', tr('Animações e ampliação'))
+        row('bounce', tr('Ícones saltam ao abrir e ao pedir atenção'))
         self.fields['monitor'].connect('changed', self.profile_changed)
-        grid = page('behavior', 'Interação')
-        row('fullscreen', 'Ocultar em tela cheia')
-        row('workspace', 'Só janelas do espaço atual')
-        row('monitor_windows', 'Só janelas deste monitor',
-            tip='Indicadores, listas e prévias consideram só o monitor em que o dock está')
-        row('badges', 'Contadores e progresso nos ícones',
-            tip='Mostra o que os aplicativos publicam pelo barramento de sessão')
-        row('locked', 'Travar ícones',
-            tip='Impede reordenar e fixar aplicativos e pastas arrastando; '
-                'arquivos ainda podem ser soltos sobre um aplicativo')
-        row('hover', 'Mostrar painel ao passar o mouse')
-        row('delay', 'Tempo até mostrar o painel', {n: f'{n} ms' for n in (150, 350, 600, 1000)})
-        row('previews', 'Prévia das janelas no painel',
-            tip='O conteúdo das janelas é lido localmente, só enquanto o painel está aberto')
-        row('highlight', 'Destacar a janela na tela ao passar pelo cartão',
-            tip='Escurece o resto da tela enquanto o ponteiro está sobre uma prévia ou ela é '
-                'escolhida com as setas')
-        row('titles', 'Exibir títulos de janelas e guias')
-        row('tabs', 'Consultar extensão de guias')
-        row('login', 'Iniciar ao entrar no sistema')
-        note = line('Guias exigem a extensão opcional. Sem títulos, o Arara não consulta\no navegador. Passe pela borda escolhida para revelar o dock.\n'
-                    'Prévias são lidas localmente, só com o painel aberto.', 'minor')
+        grid = page('behavior', tr('Interação'))
+        row('fullscreen', tr('Ocultar em tela cheia'))
+        row('workspace', tr('Só janelas do espaço atual'))
+        row('monitor_windows', tr('Só janelas deste monitor'),
+            tip=tr('Indicadores, listas e prévias consideram só o monitor em que o dock está'))
+        row('badges', tr('Contadores e progresso nos ícones'),
+            tip=tr('Mostra o que os aplicativos publicam pelo barramento de sessão'))
+        row('locked', tr('Travar ícones'),
+            tip=tr('Impede reordenar e fixar aplicativos e pastas arrastando; '
+                   'arquivos ainda podem ser soltos sobre um aplicativo'))
+        row('hover', tr('Mostrar painel ao passar o mouse'))
+        row('delay', tr('Tempo até mostrar o painel'), {n: f'{n} ms' for n in (150, 350, 600, 1000)})
+        row('previews', tr('Prévia das janelas no painel'),
+            tip=tr('O conteúdo das janelas é lido localmente, só enquanto o painel está aberto'))
+        row('highlight', tr('Destacar a janela na tela ao passar pelo cartão'),
+            tip=tr('Escurece o resto da tela enquanto o ponteiro está sobre uma prévia ou ela é '
+                   'escolhida com as setas'))
+        row('titles', tr('Exibir títulos de janelas e guias'))
+        row('tabs', tr('Consultar extensão de guias'))
+        row('language', tr('Idioma'), {'auto': tr('Do sistema'), **LANGUAGES})
+        row('login', tr('Iniciar ao entrar no sistema'))
+        note = line(tr('Guias exigem a extensão opcional. Sem títulos, o Arara não consulta\n'
+                       'o navegador. Passe pela borda escolhida para revelar o dock.\n'
+                       'Prévias são lidas localmente, só com o painel aberto.'), 'minor')
         grid.attach(note, 0, len(grid.get_children()) // 2, 2, 1)
-        grid = page('widgets', 'Widgets')
+        grid = page('widgets', tr('Widgets'))
         for spec in WIDGETS:
-            row(spec.key, spec.title, tip=spec.tip)
+            row(spec.key, tr(spec.title), tip=spec.tip and tr(spec.tip))
             if spec.key == 'media':
-                row('remote', 'Carregar capas HTTPS do Spotify',
-                    tip='Acessa apenas i.scdn.co e i.spotifycdn.com')
-                row('lyrics', 'Mostrar letra da música (LRCLIB)',
-                    tip='Envia título, artista, álbum e duração para lrclib.net com o painel do player aberto')
+                row('remote', tr('Carregar capas HTTPS do Spotify'),
+                    tip=tr('Acessa apenas i.scdn.co e i.spotifycdn.com'))
+                row('lyrics', tr('Mostrar letra da música (LRCLIB)'),
+                    tip=tr('Envia título, artista, álbum e duração para lrclib.net com o painel do '
+                           'player aberto'))
             elif spec.key == 'metrics':
-                row('alerts', 'Alertas de uso elevado')
+                row('alerts', tr('Alertas de uso elevado'))
             elif spec.key == 'network':
-                row('netunit', 'Rede: unidades', {'bytes': 'Bytes (MiB)', 'bits': 'Bits (mb)'},
-                    tip='Bits em base 1000, como nos monitores da barra superior: divida por 8 para bytes')
-                row('netscope', 'Rede: interfaces contadas',
-                    {'physical': 'Somente físicas', 'all': 'Todas (inclui Docker)'},
-                    tip='Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
-                        'e o tráfego entre contêineres passa a contar')
+                row('netunit', tr('Rede: unidades'), {
+                    'bytes': tr('Bytes (MiB)'), 'bits': tr('Bits (mb)')},
+                    tip=tr('Bits em base 1000, como nos monitores da barra superior: divida por 8 '
+                           'para bytes'))
+                row('netscope', tr('Rede: interfaces contadas'),
+                    {'physical': tr('Somente físicas'), 'all': tr('Todas (inclui Docker)')},
+                    tip=tr('Todas, exceto loopback: inclui interfaces virtuais como as do Docker, '
+                           'e o tráfego entre contêineres passa a contar'))
         widgets_page = grid.get_parent()
-        grid.attach(line('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
-                         'As capas externas ficam só em memória. A rede do provedor\n'
-                         'recebe seu IP e o identificador da imagem solicitada.\n'
-                         'Letra: com o painel do player aberto, o título, o artista, o álbum\n'
-                         'e a duração da faixa são enviados para lrclib.net.\n'
-                         'Todas as interfaces: inclui as virtuais, como as do Docker,\n'
-                         'e o tráfego entre contêineres passa a contar.', 'minor'),
+        grid.attach(line(tr('Alertas: CPU ≥ 95% ou RAM ≥ 90% por três amostras consecutivas.\n'
+                            'As capas externas ficam só em memória. A rede do provedor\n'
+                            'recebe seu IP e o identificador da imagem solicitada.\n'
+                            'Letra: com o painel do player aberto, o título, o artista, o álbum\n'
+                            'e a duração da faixa são enviados para lrclib.net.\n'
+                            'Todas as interfaces: inclui as virtuais, como as do Docker,\n'
+                            'e o tráfego entre contêineres passa a contar.'), 'minor'),
                     0, len(grid.get_children()) // 2, 2, 1)
         self.order_list = OrderList(saved['widget_order'],
                                     lambda key: self.fields[key].get_active(), self.update_dirty)
@@ -185,7 +195,7 @@ class Settings(Gtk.Window):
             self.fields['follow_system'].bind_property('active', self.fields[target], 'sensitive', flags)
         apps = styled(column(10), 'sheet')
         self.catalog = None  # Load desktop entries only on the first search.
-        self.search = Gtk.SearchEntry(placeholder_text='Buscar aplicativo para fixar…')
+        self.search = Gtk.SearchEntry(placeholder_text=tr('Buscar aplicativo para fixar…'))
         self.search.connect('search-changed', self.pinned_rows)
         self.search.connect('stop-search', lambda entry: entry.set_text(''))
         self.search.connect('activate', self.pin_first)
@@ -197,22 +207,22 @@ class Settings(Gtk.Window):
         self.listing = column()
         scroll.add(self.listing)
         apps.pack_start(scroll, True, True, 0)
-        self.separator_btn = styled(Gtk.Button(label='Adicionar separador'), 'secondary')
-        self.separator_btn.set_tooltip_text('Cria uma linha divisória no fim dos fixados')
+        self.separator_btn = styled(Gtk.Button(label=tr('Adicionar separador')), 'secondary')
+        self.separator_btn.set_tooltip_text(tr('Cria uma linha divisória no fim dos fixados'))
         self.separator_btn.connect('clicked', self.add_separator)
         apps.pack_start(self.separator_btn, False, False, 0)
         self.folders = FolderList(saved['folders'], lambda: self.update_dirty())
         self.fields['stacks'].bind_property('active', self.folders, 'sensitive', 2)
         apps.pack_start(self.folders, False, False, 0)
         self.pinned_rows()
-        stack.add_titled(apps, 'apps', 'Aplicativos')
+        stack.add_titled(apps, 'apps', tr('Aplicativos'))
         footer = Gtk.Box(spacing=8)
-        reset = styled(Gtk.Button(label='Desfazer alterações'), 'secondary')
-        reset.set_tooltip_text('Voltar aos valores salvos sem gravar nada')
+        reset = styled(Gtk.Button(label=tr('Desfazer alterações')), 'secondary')
+        reset.set_tooltip_text(tr('Voltar aos valores salvos sem gravar nada'))
         reset.connect('clicked', self.discard)
         self.reset = reset
         footer.pack_start(reset, False, False, 0)
-        quit_btn = styled(Gtk.Button(label='Encerrar Arara Dock'), 'quit')
+        quit_btn = styled(Gtk.Button(label=tr('Encerrar Arara Dock')), 'quit')
         quit_btn.connect('clicked', lambda *_: dock.destroy())
         footer.pack_end(quit_btn, False, False, 0)
         outer.pack_end(footer, False, False, 0)
@@ -323,14 +333,17 @@ class Settings(Gtk.Window):
         term = self.search.get_text().strip()
         keys = self.matches(term) if term else self.pins
         if term:
-            heading = 'Resultados' if len(keys) <= 30 else 'Primeiros 30 resultados · refine a busca'
+            heading = (tr('Resultados') if len(keys) <= 30
+                       else tr('Primeiros 30 resultados · refine a busca'))
             keys = keys[:30]
         else:
-            heading = f'Fixados no dock · {sum(not is_separator(key) for key in keys)}'
+            heading = tr('Fixados no dock · {count}').format(
+                count=sum(not is_separator(key) for key in keys))
         self.list_title.set_text(heading)
         self.separator_btn.set_sensitive(not term)
         if not keys:
-            self.listing.add(line('Nenhum resultado.' if term else 'Use a busca para fixar o primeiro aplicativo.'))
+            self.listing.add(line(tr('Nenhum resultado.') if term else
+                                  tr('Use a busca para fixar o primeiro aplicativo.')))
         for i, key in enumerate(keys):
             row = styled(Gtk.Box(spacing=8), 'app-row')
             app = None if is_separator(key) else desktop(key)
@@ -339,20 +352,23 @@ class Settings(Gtk.Window):
             image = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.LARGE_TOOLBAR)
             image.set_pixel_size(26)
             row.add(image)
-            name = app.get_display_name() if app else 'Separador' if is_separator(key) else key
+            name = app.get_display_name() if app else tr('Separador') if is_separator(key) else key
             label = line(name, width=30)
             label.set_tooltip_text(None if is_separator(key) else key)
             row.pack_start(label, True, True, 0)
             if term:
                 if key in self.pins:
-                    row.add(line('Já fixado', 'minor'))
+                    row.add(line(tr('Já fixado'), 'minor'))
                 else:
-                    row.add(button('list-add', 'Fixar ' + name, lambda _, k=key: self.pin(k)))
+                    row.add(button('list-add', tr('Fixar {name}').format(name=name),
+                                   lambda _, k=key: self.pin(k)))
             else:
-                for symbol, tip, step in [('go-up', 'Subir', -1), ('go-down', 'Descer', 1),
-                                          ('list-remove', 'Remover' if is_separator(key)
-                                           else 'Desafixar', 0)]:
-                    btn = button(symbol, tip + ' ' + name, lambda _, ix=i, offset=step: self.move_pin(ix, offset))
+                for symbol, tip, step in [('go-up', tr('Subir {name}'), -1),
+                                          ('go-down', tr('Descer {name}'), 1),
+                                          ('list-remove', tr('Remover {name}') if is_separator(key)
+                                           else tr('Desafixar {name}'), 0)]:
+                    btn = button(symbol, tip.format(name=name),
+                                 lambda _, ix=i, offset=step: self.move_pin(ix, offset))
                     btn.set_sensitive(0 <= i + step < len(self.pins))
                     row.add(btn)
             self.listing.add(row)

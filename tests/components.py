@@ -1046,7 +1046,7 @@ class Components(SideEdges, unittest.TestCase):
             apps.reload()
             self.assertIn(tile, apps.get_children())
             self.assertIs(apps.overview, panel)
-            self.assertEqual((panel.anchor, panel.kind), (tile, 'guia'))
+            self.assertEqual((panel.anchor, panel.kind), (tile, 'tab'))
             panel.render({})
             del windows[0]
             apps.reload()

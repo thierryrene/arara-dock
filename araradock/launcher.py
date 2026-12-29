@@ -1,6 +1,8 @@
 """Decisions behind the gestures on a launcher: wheel, right click menu and urgency."""
 from collections import namedtuple
 
+from .i18n import tr
+
 REPEAT_MS = 200  # a fast or free spinning wheel steps at most this often
 SESSION_MS = 1500  # steps closer than this walk the same frozen order
 
@@ -84,15 +86,15 @@ def menu_model(actions, windows, pin=None, can_open=False):
     groups = [
         # The new window action is offered once, under the dock's own label.
         [Item('action', name, key) for key, name in actions if key != new_window],
-        [Item('window', shorten(title) or 'Janela', xid, active)
+        [Item('window', shorten(title) or tr('Janela'), xid, active)
          for xid, title, active in windows],
         [], []]
     if can_open:
-        groups[2].append(Item('open', 'Nova janela' if windows else 'Abrir'))
+        groups[2].append(Item('open', tr('Nova janela') if windows else tr('Abrir')))
     if pin:
-        groups[2].append(Item(pin, 'Desafixar' if pin == 'unpin' else 'Fixar no dock'))
+        groups[2].append(Item(pin, tr('Desafixar') if pin == 'unpin' else tr('Fixar no dock')))
     if windows:
-        groups[3].append(Item('close', 'Fechar todas' if len(windows) > 1 else 'Fechar',
+        groups[3].append(Item('close', tr('Fechar todas') if len(windows) > 1 else tr('Fechar'),
                               tuple(xid for xid, _, _ in windows)))
     items = []
     for group in filter(None, groups):

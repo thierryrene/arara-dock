@@ -7,6 +7,8 @@ import re
 import sys
 from tempfile import NamedTemporaryFile
 
+from .i18n import FALLBACK, SOURCE, later, read, tr, use
+
 ROOT = Path(__file__).resolve().parent.parent
 APP_ID = 'io.github.thierryrene.AraraDock'
 HOME = Path.home()
@@ -15,6 +17,7 @@ DATA = Path(os.getenv('XDG_DATA_HOME') or HOME / '.local/share')
 MENU = DATA / 'applications/io.github.thierryrene.AraraDock.desktop'
 LOGIN = CONFIG / 'autostart/io.github.thierryrene.AraraDock.desktop'
 MARKER = 'X-Arara-Managed=true'
+COMMENT = later('Aplicativos, guias, música e desempenho')
 BROWSERS = {'Firefox': HOME / '.mozilla/native-messaging-hosts',
             'Chrome': CONFIG / 'google-chrome/NativeMessagingHosts',
             'Chromium': CONFIG / 'chromium/NativeMessagingHosts'}
@@ -46,7 +49,7 @@ def packaged_launcher(root):
 
 def shortcut(path, enabled):
     if path.exists() and MARKER not in path.read_text().splitlines():
-        raise ValueError('Já existe um atalho não gerenciado: ' + str(path))
+        raise ValueError(tr('Já existe um atalho não gerenciado: {path}').format(path=path))
     if not enabled:
         path.unlink(missing_ok=True)
         return
@@ -55,11 +58,14 @@ def shortcut(path, enabled):
     # The per user menu entry hides the system one, so it must keep the packaged icon.
     icon = APP_ID if launcher else 'preferences-desktop'
     if any(c in exe for c in '\n"\\$`%'):
-        raise ValueError('Mova o Arara para um diretório sem caracteres especiais.')
+        raise ValueError(tr('Mova o Arara para um diretório sem caracteres especiais.'))
+    # The menu chooses by the locale of the session, whatever language the dock uses.
+    english = read(FALLBACK).gettext(COMMENT)
     write(path, f"""[Desktop Entry]
 Type=Application
 Name=Arara Dock
-Comment=Aplicativos, guias, música e desempenho
+Comment={english}
+Comment[{SOURCE}]={COMMENT}
 Exec="{exe}"
 Icon={icon}
 Terminal=false
@@ -72,9 +78,9 @@ def provider(browser, extension, remove=False):
     target = DATA / 'arara-dock' / ('host-' + browser)
     manifest = BROWSERS[browser] / 'io.github.thierryrene.araradock.tabs.json'
     if manifest.exists() and json.loads(manifest.read_text()).get('path') != str(target):
-        raise ValueError('Outro host já ocupa esse nome.')
+        raise ValueError(tr('Outro host já ocupa esse nome.'))
     if target.exists() and 'Native Messaging transport.' not in target.read_text():
-        raise ValueError('Destino já ocupado.')
+        raise ValueError(tr('Destino já ocupado.'))
     if remove:
         manifest.unlink(missing_ok=True)
         target.unlink(missing_ok=True)
@@ -84,7 +90,7 @@ def provider(browser, extension, remove=False):
         doc['allowed_extensions'] = ['tabs@araradock.local']
     else:
         if not re.fullmatch('[a-p]{32}', extension or ''):
-            raise ValueError('Informe o ID da extensão Arara exibido pelo navegador.')
+            raise ValueError(tr('Informe o ID da extensão Arara exibido pelo navegador.'))
         doc['allowed_origins'] = ['chrome-extension://' + extension + '/']
     write(target, (ROOT / 'browser/host').read_text(), 0o700)
     write(manifest, json.dumps(doc, indent=2), 0o600)
@@ -109,6 +115,7 @@ if __name__ == '__main__':
     parser.add_argument('action', choices=['menu', 'login', 'no-login', 'uninstall', *BROWSERS])
     parser.add_argument('id', nargs='?')
     args = parser.parse_args()
+    use()
     try:
         if args.action in BROWSERS:
             provider(args.action, args.id)
@@ -118,4 +125,4 @@ if __name__ == '__main__':
             shortcut(MENU if args.action == 'menu' else LOGIN, args.action != 'no-login')
     except (OSError, ValueError) as exc:
         sys.exit(str(exc))
-    print('Integração atualizada: ' + args.action)
+    print(tr('Integração atualizada: {action}').format(action=args.action))

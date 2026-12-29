@@ -2,6 +2,7 @@
 import threading
 from .widgets import Gtk, Gdk, Gio, GLib, column, popup, styled
 from .glass import glyph, trash_can
+from .i18n import tr, trn
 from .trashbin import Trash
 
 SETTLE = 200  # ms: a large move or deletion is one recount, not thousands.
@@ -82,8 +83,9 @@ class TrashTile(Gtk.Button):
         if bool(count) != bool(self.count):
             self.image.queue_draw()
         self.count = count
-        text = ('Lixeira indisponível' if count is None else 'Lixeira vazia' if not count
-                else 'Lixeira: 1 item' if count == 1 else f'Lixeira: {count} itens')
+        text = (tr('Lixeira indisponível') if count is None else tr('Lixeira vazia') if not count
+                else trn('Lixeira: {count} item', 'Lixeira: {count} itens', count)
+                .format(count=count))
         self.set_tooltip_text(text)
         self.get_accessible().set_name(text)
 
@@ -93,7 +95,8 @@ class TrashTile(Gtk.Button):
             Gio.AppInfo.launch_default_for_uri(
                 uri, self.get_display().get_app_launch_context())
         except GLib.Error as error:
-            self.error('Não foi possível abrir a lixeira: ' + error.message)
+            self.error(tr('Não foi possível abrir a lixeira: {problem}')
+                       .format(problem=error.message))
 
     def pressed(self, widget, event):
         if event.button != 3:
@@ -107,8 +110,8 @@ class TrashTile(Gtk.Button):
             self.pop.destroy()
             return True
         box = column(4)
-        for title, action, usable in (('Abrir a lixeira', self.open, True),
-                                      ('Esvaziar a lixeira…', self.confirm_empty,
+        for title, action, usable in ((tr('Abrir a lixeira'), self.open, True),
+                                      (tr('Esvaziar a lixeira…'), self.confirm_empty,
                                        bool(self.count))):
             item = styled(Gtk.Button(label=title, sensitive=usable), 'action')
             item.connect('clicked', lambda _, run=action: (self.pop.destroy(), run()))
@@ -123,11 +126,12 @@ class TrashTile(Gtk.Button):
             return
         self.dialog = Gtk.MessageDialog(transient_for=self.get_toplevel(), modal=True,
                                         message_type=Gtk.MessageType.WARNING,
-                                        text='Esvaziar a lixeira?')
+                                        text=tr('Esvaziar a lixeira?'))
         self.dialog.format_secondary_text(
-            'Todos os itens da lixeira serão apagados para sempre. Não é possível desfazer.')
-        self.dialog.add_button('Cancelar', Gtk.ResponseType.CANCEL)
-        styled(self.dialog.add_button('Esvaziar', Gtk.ResponseType.ACCEPT), 'destructive-action')
+            tr('Todos os itens da lixeira serão apagados para sempre. Não é possível desfazer.'))
+        self.dialog.add_button(tr('Cancelar'), Gtk.ResponseType.CANCEL)
+        styled(self.dialog.add_button(tr('Esvaziar'), Gtk.ResponseType.ACCEPT),
+               'destructive-action')
         self.dialog.set_default_response(Gtk.ResponseType.CANCEL)
         self.dialog.connect('response', self.answered)
         self.dialog.show()

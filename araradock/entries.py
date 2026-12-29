@@ -10,6 +10,7 @@ import time
 from collections import namedtuple
 from gi.repository import Gio, GLib
 from .core import Matcher, is_pin, normalize
+from .i18n import tr
 
 INTERFACE = 'com.canonical.Unity.LauncherEntry'
 PREFIX = 'application://'
@@ -165,7 +166,7 @@ class LauncherEntries:
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         except GLib.Error:
-            print('Contadores indisponíveis: sem barramento de sessão.', file=sys.stderr)
+            print(tr('Contadores indisponíveis: sem barramento de sessão.'), file=sys.stderr)
             return
         self.subscription = self.bus.signal_subscribe(
             None, INTERFACE, 'Update', None, None, Gio.DBusSignalFlags.NONE, self.received)

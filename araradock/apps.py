@@ -17,6 +17,7 @@ from .bar import rule
 from .bounce import PATIENCE
 from .bouncer import Bouncer
 from .edges import level, upright
+from .i18n import tr, trn
 from . import launcher
 
 ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
@@ -82,9 +83,9 @@ def describe(mark):
     """What a screen reader says about a tile's counter and progress."""
     parts = []
     if mark and mark.count:
-        parts.append('Contador: ' + mark.count)
+        parts.append(tr('Contador: {count}').format(count=mark.count))
     if mark and mark.progress is not None:
-        parts.append('Progresso: %d%%' % mark.progress)
+        parts.append(tr('Progresso: {percent}%').format(percent=mark.progress))
     return ', '.join(parts)
 
 
@@ -471,7 +472,7 @@ class Apps(Gtk.Box):
             name = info.get_display_name()
         else:  # An unknown web app carries the browser's class: its title says more.
             name = (None if pwa else wm) or (windows[0].get_name() if self.prefs['titles']
-                                             else 'Aplicativo web' if pwa else 'Aplicativo')
+                                             else tr('Aplicativo web') if pwa else tr('Aplicativo'))
         # A web app window is not the browser: it must not list the browser's tabs.
         btn.family = None if pwa else family(info.get_id() if info else None, wm)
         btn.display_name = name
@@ -540,8 +541,10 @@ class Apps(Gtk.Box):
             tip.set_text(name)
             return True
         titles = [w.get_name()[:62] for w in windows[:6]]
-        if len(windows) > 6:
-            titles.append('Mais %d janelas' % (len(windows) - 6))
+        more = len(windows) - 6
+        if more > 0:
+            titles.append(trn('Mais {count} janela', 'Mais {count} janelas', more)
+                          .format(count=more))
         tip.set_text('\n'.join([name] + titles))
         return True
 
@@ -643,7 +646,8 @@ class Apps(Gtk.Box):
         info, windows = btn.info, self.live(btn)
         # The same rule as the tooltip: a browser's titles stay out of sight with tabs on.
         private = not self.prefs['titles'] or (btn.family and self.prefs['tabs'])
-        listed = [(w.get_xid(), 'Janela %d' % n if private else w.get_name(), w.is_active())
+        listed = [(w.get_xid(), tr('Janela {number}').format(number=n) if private else w.get_name(),
+                   w.is_active())
                   for n, w in enumerate(windows, 1)]
         actions = [(key, info.get_action_name(key)) for key in info.list_actions()] if info else []
         pin = None

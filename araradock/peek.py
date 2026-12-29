@@ -8,6 +8,7 @@ An icon that bounces meanwhile leaves the bar, so the veil draws it again where 
 import cairo
 from .widgets import Gdk, GLib, Gtk, styled
 from .glass import rounded
+from .i18n import tr
 from .veil import bounds, in_sight, logical, outline, stage, veiled
 
 REST = 250  # ms on a card before its window is shown: crossing the panel shows nothing
@@ -28,7 +29,7 @@ class Veil(Gtk.Window):
         """flying paints the icons in the air, in screen coordinates."""
         # A popup is out of the window manager's hands: never focused, listed or restacked.
         super().__init__(type=Gtk.WindowType.POPUP, accept_focus=False, focus_on_map=False,
-                         can_focus=False, title='Arara • Destaque')
+                         can_focus=False, title=tr('Arara • Destaque'))
         self.screens, self.area, self.flying = screens, bounds(screens), flying
         self.shot = self.place = self.shape = None
         styled(self, 'arara', 'peek')

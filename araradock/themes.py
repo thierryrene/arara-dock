@@ -9,6 +9,8 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
+from .i18n import later, tr
+
 BUILTIN = Path(__file__).with_name('palettes')
 SHIPPED_IDS = ('noite', 'oceano', 'neve', 'vidro', 'ameixa', 'mata', 'brasa', 'areia', 'lavanda')
 # The rest is the file name without .json. A surrogate stands for a byte that is not UTF-8, which
@@ -28,8 +30,9 @@ BASE = dict(
     light=Theme('neve', 'Neve', 'light', (248, 252, 255), (219, 230, 246), (255, 255, 255),
                 (17, 38, 65), None, None, 0, .12))
 
-ACCENTS = dict(theme='Do tema', blue='Azul', teal='Turquesa', green='Verde', orange='Laranja',
-               pink='Rosa', purple='Roxo')
+ACCENTS = dict(theme=later('Do tema'), blue=later('Azul'), teal=later('Turquesa'),
+               green=later('Verde'), orange=later('Laranja'), pink=later('Rosa'),
+               purple=later('Roxo'))
 ACCENT_RGB = dict(blue=(108, 182, 255), teal=(74, 222, 200), green=(126, 214, 110),
                   orange=(255, 164, 82), pink=(255, 128, 180), purple=(182, 150, 255))
 SELECTION = (167, 207, 255)  # Selected rows and focus rings when nothing asks for an accent.
@@ -91,19 +94,19 @@ def ink(rgb):
 def parse(data, theme_id, default_name):
     """(theme or None, problems). Only a file that is not a version 1 object is refused."""
     if not isinstance(data, dict):
-        return None, ['não é um objeto JSON']
+        return None, [tr('não é um objeto JSON')]
     if data.get('version', 1) != 1:
-        return None, ['versão de formato desconhecida']
+        return None, [tr('versão de formato desconhecida')]
     problems = []
     mode = data.get('mode', 'dark')
     if mode not in ('dark', 'light'):
-        problems.append('mode: use "dark" ou "light"')
+        problems.append(tr('mode: use "dark" ou "light"'))
         mode = 'dark'
     base = BASE[mode]
     values = dict(id=theme_id, mode=mode)
     name = data.get('name', default_name)
     if not isinstance(name, str) or not name.strip() or not name.isprintable():
-        problems.append('name: texto inválido')
+        problems.append(tr('name: texto inválido'))
         name = default_name
     values['name'] = name.strip()[:MAX_NAME]
     for key in ('body', 'rim', 'reflection', 'text', 'accent'):
@@ -111,40 +114,41 @@ def parse(data, theme_id, default_name):
         required = key in ('body', 'rim', 'reflection')
         if values[key] is None:
             if key in data or required:
-                problems.append(key + ': use uma cor #rrggbb')
+                problems.append(tr('{key}: use uma cor #rrggbb').format(key=key))
             values[key] = getattr(base, key)
     values['panel'] = data.get('panel')
     if not (values['panel'] is None or isinstance(values['panel'], str)):
-        problems.append('panel: use o identificador de um tema escuro')
+        problems.append(tr('panel: use o identificador de um tema escuro'))
         values['panel'] = None
     for key, (low, high) in RANGES.items():
         value = data.get(key, getattr(base, key))
         # Compared as they are: a long enough integer cannot be turned into a float.
         if type(value) not in (int, float) or not low <= value <= high:
-            problems.append('%s: use um número de %s a %s' % (key, low, high))
+            problems.append(tr('{key}: use um número de {low} a {high}').format(
+                key=key, low=low, high=high))
             value = getattr(base, key)
         values[key] = value
     theme = Theme(**values)
     if contrast(theme.text, middle(theme)) < 4.5:
-        problems.append('text: contraste com o fundo abaixo de 4,5:1')
+        problems.append(tr('text: contraste com o fundo abaixo de 4,5:1'))
     known = set(Theme._fields) - {'id'} | {'version'}
-    problems += ['%s: chave desconhecida' % key for key in sorted(set(data) - known)]
+    problems += [tr('{key}: chave desconhecida').format(key=key) for key in sorted(set(data) - known)]
     return theme, problems
 
 
 def read_theme(path, theme_id, default_name):
     try:
         if not path.is_file():  # Opening a pipe would block the dock.
-            return None, ['não é um arquivo']
+            return None, [tr('não é um arquivo')]
         with path.open('rb') as source:
             raw = source.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
-            return None, ['arquivo grande demais']
+            return None, [tr('arquivo grande demais')]
         data = json.loads(raw.decode('utf8'))
     except OSError as exc:
-        return None, [exc.strerror or 'ilegível']
+        return None, [exc.strerror or tr('ilegível')]
     except (ValueError, RecursionError):
-        return None, ['JSON inválido']
+        return None, [tr('JSON inválido')]
     return parse(data, theme_id, default_name)
 
 
@@ -179,7 +183,8 @@ class Library:
         for path in paths[:MAX_USER]:
             key = 'user:' + path.stem
             if not USER_ID.fullmatch(key):
-                report.append(path.name + ': use um nome em UTF-8 com até 64 caracteres')
+                report.append(tr('{name}: use um nome em UTF-8 com até 64 caracteres').format(
+                    name=path.name))
                 continue
             theme, problems = read_theme(path, key, path.stem)
             theme = theme or self.user.get(key)
@@ -193,8 +198,9 @@ class Library:
         return SHIPPED.get(key) or self.user.get(key)
 
     def names(self):
-        names = {key: theme.name for key, theme in SHIPPED.items()}
-        names.update((key, theme.name + ' · seu') for key, theme in self.user.items())
+        names = {key: tr(theme.name) for key, theme in SHIPPED.items()}
+        names.update((key, tr('{name} · seu').format(name=theme.name))
+                     for key, theme in self.user.items())
         return names
 
     def compose(self, prefs, dark=True):
@@ -213,7 +219,7 @@ class Library:
 
 def unavailable(key):
     """Label of a theme the preferences name but no file provides, as short as the others."""
-    return key.partition(':')[2][:MAX_NAME] + ' · indisponível'
+    return tr('{name} · indisponível').format(name=key.partition(':')[2][:MAX_NAME])
 
 
 def look_of(prefs):

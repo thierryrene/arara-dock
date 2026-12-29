@@ -3,6 +3,7 @@ import os
 from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
 from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
+from .i18n import tr, trn
 from .glass import cross, emblem, glyph, rounded, texture
 from .preview import Camera
 from .peek import SETTLE, Peek
@@ -52,7 +53,7 @@ class Card(Gtk.FlowBoxChild):
         shut.connect('query-tooltip',
                      lambda _, x, y, keyboard, tip: tip.set_text(hint(self)) or True)
         shut.add(glyph(cross, 14))
-        shut.get_accessible().set_name('Fechar janela')
+        shut.get_accessible().set_name(tr('Fechar janela'))
         shut.connect('clicked', lambda _: close(self.action))
         # Reported by the overlay instead, GTK looks up the picture and finds no tooltip there.
         shut.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
@@ -102,7 +103,7 @@ class Overview(Panel):
         self.passive = passive
         self.provider = None
         self.records = []
-        self.kind = 'janela'
+        self.kind = 'window'
         self.digest = None
         self.close_timer = None
         self.previews = apps.prefs['previews']
@@ -123,7 +124,8 @@ class Overview(Panel):
         self.count = line('', 'minor')
         head.add(self.count)
         self.box.add(head)
-        self.search = styled(Gtk.SearchEntry(placeholder_text='Buscar nas janelas e guias…'), 'search')
+        self.search = styled(Gtk.SearchEntry(placeholder_text=tr('Buscar nas janelas e guias…')),
+                             'search')
         self.search.connect('search-changed', self.searched)
         self.search.connect('stop-search', lambda *_: self.destroy())
         self.search.connect('button-press-event', self.interact)
@@ -145,7 +147,7 @@ class Overview(Panel):
         self.scroll.set_min_content_height(44)
         self.scroll.add(holder)
         self.box.add(self.scroll)
-        self.empty = line('Nenhum resultado. Tente outro título.', 'minor')
+        self.empty = line(tr('Nenhum resultado. Tente outro título.'), 'minor')
         self.box.add(self.empty)
         super().__init__(anchor, self.box, passive=passive)
         self.connect('destroy', self.finish)
@@ -213,8 +215,9 @@ class Overview(Panel):
         for idx, (session, tabs) in enumerate(sorted(groups.items()), 1):
             for win, tab, title, active, playing in sorted(tabs, key=lambda row: row[0]):
                 number = windows.setdefault((session, win), len(windows) + 1)
-                prefix = f'P{idx} · ' if len(groups) > 1 else ''
-                label = prefix + f'J{number}'
+                label = tr('J{number}').format(number=number)
+                if len(groups) > 1:
+                    label = tr('P{number}').format(number=idx) + ' · ' + label
                 records.append((label, title, active, playing, (session, win, tab)))
         tabs = bool(records)
         live = self.apps.live(self.anchor)
@@ -225,9 +228,9 @@ class Overview(Panel):
                 private = tabs or not self.apps.prefs['titles'] or (
                     self.anchor.family and self.apps.prefs['tabs'])
                 if tabs:  # Listed among tabs, the row says what choosing it does.
-                    title = 'Ir para a janela %d' % idx
+                    title = tr('Ir para a janela {number}').format(number=idx)
                 else:
-                    title = 'Janela %d' % idx if private else win.get_name()
+                    title = tr('Janela {number}').format(number=idx) if private else win.get_name()
                 records.append(('' if tabs else str(idx), title, win.is_active(), False,
                                 win.get_xid()))
         cards = self.previews and not tabs and not self.awaiting
@@ -238,7 +241,7 @@ class Overview(Panel):
         selected = self.listing.get_selected_row()
         previous = selected.action if selected else None
         around = self.neighbours(selected)
-        self.kind = 'guia' if tabs else 'janela'
+        self.kind = 'tab' if tabs else 'window'
         for item in self.text_list.get_children() + self.cards.get_children():
             item.destroy()
         self.listing = self.cards if cards else self.text_list
@@ -308,7 +311,7 @@ class Overview(Panel):
     def close_hint(self, card):
         """Names the key only where it does the same as the button."""
         keyed = not self.passive and card.is_selected() and not self.editing()
-        return 'Fechar janela (Delete)' if keyed else 'Fechar janela'
+        return tr('Fechar janela (Delete)') if keyed else tr('Fechar janela')
 
     def start_capture(self):
         if self.capture_timer is None:
@@ -443,7 +446,7 @@ class Overview(Panel):
             if shot:
                 shot.set_device_scale(scale, scale)
             else:
-                note = 'Sem prévia'
+                note = tr('Sem prévia')
         self.shots[xid] = shot, note
         card.show_shot(shot, note)
 
@@ -463,11 +466,16 @@ class Overview(Panel):
         self.scroll.set_visible(bool(shown))
         self.empty.set_visible(not shown)
         # With tabs listed, the extra window rows are not counted as tabs.
-        counts = lambda action: self.kind == 'janela' or isinstance(action, tuple)
+        counts = lambda action: self.kind == 'window' or isinstance(action, tuple)
         total = sum(counts(record[-1]) for record in self.records)
-        kind = self.kind if total == 1 else self.kind + 's'
-        count = f'{sum(counts(row.action) for row in shown)} de {total}' if term else str(total)
-        self.count.set_text(f'{count} {kind}')
+        if self.kind == 'window':
+            text = (trn('{found} de {count} janela', '{found} de {count} janelas', total) if term
+                    else trn('{count} janela', '{count} janelas', total))
+        else:
+            text = (trn('{found} de {count} guia', '{found} de {count} guias', total) if term
+                    else trn('{count} guia', '{count} guias', total))
+        self.count.set_text(text.format(found=sum(counts(row.action) for row in shown),
+                                        count=total))
         if shown:
             rows = {row.action: row for row in shown}
             target = next((rows[action] for action in preferred if action in rows), shown[0])
@@ -559,7 +567,7 @@ class Overview(Panel):
             error = self.apps.error
             self.provider.request(name, dict(op='activate', window=win, id=tab),
                                   lambda _, ok: None if ok is True else
-                                  error('A guia não está mais disponível.'))
+                                  error(tr('A guia não está mais disponível.')))
         else:
             self.apps.activate(action)
         self.destroy()

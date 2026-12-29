@@ -1,15 +1,19 @@
 """Clock tile: wakes once a minute, when the minute turns, and when the clock is changed."""
 import time
 from datetime import datetime
+from .i18n import later, short_date, tr
 from .wallclock import Alarm
 from .widgets import Gtk, line, styled
 
-WEEKDAYS = ('seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom')
+WEEKDAYS = (later('seg'), later('ter'), later('qua'), later('qui'), later('sex'), later('sáb'),
+            later('dom'))
+WIDEST = datetime(2000, 1, 22)  # A Saturday: the longest date there is, near enough.
 
 
 def face(now, narrow=False):
     """(time, date) as the tile writes them."""
-    return f'{now:%H:%M}', f'{WEEKDAYS[now.weekday()]} {now:{"%d" if narrow else "%d/%m"}}'
+    return f'{now:%H:%M}', ' '.join((tr(WEEKDAYS[now.weekday()]),
+                                     f'{now:%d}' if narrow else short_date(now)))
 
 
 def until_next_minute(now):
@@ -28,7 +32,7 @@ class Clock(Gtk.Box):
         for label in (self.time, self.date):
             label.set_xalign(.5)
             # Fits "sáb 00/00", or "sáb 00" on a side edge, so the bar does not move.
-            label.set_width_chars(5 if narrow else 9)
+            label.set_width_chars(5 if narrow else len(face(WIDEST)[1]))
             self.add(label)
         self.connect('destroy', self.closed)
         self.tick()
@@ -41,7 +45,7 @@ class Clock(Gtk.Box):
             self.time.set_text(hour)
         if self.date.get_text() != date:
             self.date.set_text(date)
-            self.set_tooltip_text(f'{now:%d/%m/%Y}')
+            self.set_tooltip_text(short_date(now, year=True))
         self.alarm.set(time.time() + until_next_minute(now) / 1000)
 
     def closed(self, *_):
