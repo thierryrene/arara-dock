@@ -12,7 +12,7 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # The history of main, to look for the tagged commit in it.
 
@@ -33,12 +33,12 @@ jobs:
     permissions:
       contents: write  # Creates the release. The only job of the project that can write.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # The same files the install jobs of this run tested, not a new build.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: arara-dock-packages
           path: dist

@@ -17,7 +17,7 @@ jobs:
     # X server and are run locally through tests/check-ui.sh (see CONTRIBUTING.md).
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install system packages
         run: |
@@ -39,7 +39,7 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # dpkg-deb and python3 ship with the runner; nothing is installed to build.
       - name: Build the .deb twice and compare
@@ -57,7 +57,7 @@ jobs:
           sha256sum -- *.deb *.zip > SHA256SUMS
           cat SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: arara-dock-packages
           path: dist/
@@ -75,9 +75,9 @@ jobs:
       matrix:
         ubuntu: ['20.04', '22.04', '24.04']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: arara-dock-packages
           path: dist
