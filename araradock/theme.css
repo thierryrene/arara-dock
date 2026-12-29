@@ -11,6 +11,9 @@ window.arara { background: transparent; }
 .shelf { padding: 5px 12px; }
 .shelf.light { color: #112641; }
 .shelf separator { background: alpha(currentColor,.26); margin: 10px 3px; min-width: 1px; }
+/* On a side edge the bar is a column, and everything on it as wide as an icon at most. */
+.shelf.side { padding: 12px 5px; }
+.shelf.side separator { margin: 3px 10px; min-width: 0; min-height: 1px; }
 .arara button.action, .arara button.tile, .arara button.launcher, .arara button.config {
     color: inherit; border: 0; box-shadow: none; text-shadow: none;
     -gtk-icon-shadow: none; background: transparent; padding: 0;
@@ -212,6 +215,15 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .shelf label.period { font-size: 10px; font-weight: 500; opacity: .75; }
 .arara .light label.download, .arara .light label.download:backdrop { color: #0d7a62; }
 .arara .light label.upload, .arara .light label.upload:backdrop { color: #1462a8; }
+/* The same widgets in a column: no room for side padding, small print and the ring's colours. */
+.arara .side button.tile, .arara .side.clear button.usage { padding: 4px 2px; }
+.arara .side .clock, .arara .side .battery { padding: 4px 0; }
+.arara .side .media { padding: 1px; }
+.arara .side label.cpu, .arara .side label.ram { font-size: 12px; color: #54edc7; }
+.arara .side label.ram { color: #70bdff; }
+.arara .side label.rate { font-size: 11px; }
+.arara .side.light label.cpu { color: #0d7a62; }
+.arara .side.light label.ram { color: #1462a8; }
 
 .arara-header button.apply:disabled { background: #dce5ef; border-color: #d0dce9; box-shadow: none; }
 .arara-header button.apply:disabled label, .preferences button.quit:disabled label,

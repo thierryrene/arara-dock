@@ -13,8 +13,10 @@ from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_
 from .glass import paint_icon, texture
 from .stacks import pin_dropped
 from .themes import indicator, look_of, progress
+from .bar import rule
 from .bounce import PATIENCE
 from .bouncer import Bouncer
+from .edges import level, upright
 from . import launcher
 
 ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
@@ -39,6 +41,11 @@ def initial_pins():
 
 
 PIN_TARGET = 'application/x-arara-pin'
+# The corner of a launcher and the one of its menu that meet, for each edge of the screen.
+MENU = dict(top=(Gdk.Gravity.SOUTH, Gdk.Gravity.NORTH),
+            bottom=(Gdk.Gravity.NORTH, Gdk.Gravity.SOUTH),
+            left=(Gdk.Gravity.NORTH_EAST, Gdk.Gravity.NORTH_WEST),
+            right=(Gdk.Gravity.NORTH_WEST, Gdk.Gravity.NORTH_EAST))
 
 
 def application_folders():
@@ -55,6 +62,11 @@ def dropped_apps(uris):
 def toggle(widget, name, on):
     context = widget.get_style_context()
     (context.add_class if on else context.remove_class)(name)
+
+
+def extent(widget):
+    area = widget.get_allocation()
+    return area.x, area.y, area.width, area.height
 
 
 def same_icon(a, b):
@@ -79,6 +91,10 @@ def describe(mark):
 class Apps(Gtk.Box):
     def __init__(self, prefs, error, entries=None, on_this_monitor=None):
         super().__init__(spacing=3, valign=Gtk.Align.CENTER)
+        self.column = upright(prefs['edge'])  # The launchers one below the other.
+        if self.column:
+            self.set_orientation(Gtk.Orientation.VERTICAL)
+            self.set_halign(Gtk.Align.CENTER)
         self.prefs, self.error = prefs, error
         self.entries = entries  # Owned by the dock, which outlives this list.
         if entries:
@@ -415,7 +431,7 @@ class Apps(Gtk.Box):
     def divider(self, key):
         # An event box, so the thin line can be dragged and dropped on like a launcher.
         box = Gtk.EventBox(visible_window=False)
-        box.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        box.add(rule(self.column))
         box.desktop_id = box.info = None
         box.group_key = key
         box.xids = ()
@@ -479,7 +495,7 @@ class Apps(Gtk.Box):
         return round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
 
     def room(self, count):
-        """Width of that many launchers side by side."""
+        """Length of that many launchers in a row, or in a column."""
         return count * (max(self.prefs['size']+8, self.largest()) + self.get_spacing()) \
             - self.get_spacing()
 
@@ -490,7 +506,8 @@ class Apps(Gtk.Box):
         btn.icon_size = btn.rest = size
         btn.limit = self.largest()
         btn.image = Gtk.DrawingArea()
-        btn.image.set_size_request(self.room(1), max(size+14, btn.limit+8))
+        slot = self.room(1), max(size+14, btn.limit+8)
+        btn.image.set_size_request(*(slot[::-1] if self.column else slot))
         look = look_of(self.prefs)
         btn.image.connect('draw', paint_icon, btn, indicator(look), self.prefs['edge'],
                           progress(look))
@@ -655,9 +672,7 @@ class Apps(Gtk.Box):
         self.menu = menu
         for row in menu.get_children():
             row.show()
-        ends = Gdk.Gravity.SOUTH, Gdk.Gravity.NORTH
-        here, there = ends if self.prefs['edge'] == 'top' else ends[::-1]
-        menu.popup_at_widget(btn, here, there, event)
+        menu.popup_at_widget(btn, *MENU[self.prefs['edge']], event)
         if not menu.get_visible():  # Another grab got there first: nothing to keep alive.
             menu.destroy()
 
@@ -861,26 +876,32 @@ class Apps(Gtk.Box):
         selection.set(selection.get_target(), 8, btn.group_key.encode())
 
     def receive_drag(self, widget, context, x, y, selection, info, timestamp):
+        along = y if self.column else x
         if info == 1:
-            done = self.receive_uris(widget, x, selection.get_uris(), timestamp)
+            done = self.receive_uris(widget, along, selection.get_uris(), timestamp)
         else:
-            done = self.receive_pin(widget, x, selection.get_data().decode('utf8', 'replace'))
+            done = self.receive_pin(widget, along, selection.get_data().decode('utf8', 'replace'))
         if context:
             Gtk.drag_finish(context, done, False, timestamp)  # never "delete the source"
 
     def place_before(self, widget, x):
-        """The pin a drop at x goes in front of; None for the end of the pinned ones."""
+        """The pin a drop at x, counted along the bar, goes in front of; None for the end of
+        the pinned ones."""
+        def span(widget):
+            (left, _, width, _), = level(self.prefs['edge'], extent(widget))
+            return left, width
+
         pins = self.prefs['pins']
         if widget is self:
-            origin = self.get_allocation().x
+            origin = span(self)[0]
             for child in self.get_children():
-                area = child.get_allocation()
-                if x < area.x - origin + area.width / 2:
+                left, width = span(child)
+                if x < left - origin + width / 2:
                     return child.group_key if child.group_key in pins else None
             return None
         if widget.group_key not in pins:
             return None
-        if x > widget.get_allocated_width() / 2:
+        if x > span(widget)[1] / 2:
             return following(pins, widget.group_key)
         return widget.group_key
 

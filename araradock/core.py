@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .edges import EDGES, leading, level, upright
 from .pins import is_separator
 from .registry import SWITCHES, arrange
 from .themes import ACCENTS, SHIPPED, USER_ID, find
@@ -672,16 +673,17 @@ def strut_values(area, monitors, edge, height, scale):
     are the monitor geometries and height is how far into area the bar reaches, all logical.
     Struts count from the edge of the whole screen: None if that would cross another monitor.
     """
+    area, *monitors = level(edge, area, *monitors)
     x, y, width, _ = area
     root = max(top + tall for _, top, _, tall in monitors)
-    depth = y + height if edge == 'top' else root - (area[1] + area[3]) + height
-    band = (x, 0 if edge == 'top' else root - depth, width, depth)
+    depth = y + height if leading(edge) else root - (area[1] + area[3]) + height
+    band = (x, 0 if leading(edge) else root - depth, width, depth)
     if any(overlaps(band, m) and not overlaps(area, m) for m in monitors):
         return None
-    ends = x * scale, (x + width) * scale - 1
-    if edge == 'top':
-        return (0, 0, depth * scale, 0, 0, 0, 0, 0, *ends, 0, 0)
-    return (0, 0, 0, depth * scale, 0, 0, 0, 0, 0, 0, *ends)
+    values, place = [0] * 12, EDGES.index(edge)  # Four depths, then where each starts and ends.
+    values[place] = depth * scale
+    values[4 + 2*place:6 + 2*place] = x * scale, (x + width) * scale - 1
+    return tuple(values)
 
 
 def should_hide(mode, fullscreen, overlap, hovered, busy):
@@ -714,14 +716,14 @@ def absence(minimized, elsewhere):
 
 
 def dock_width(available):
-    # Keep 12 logical pixels free on either side of the dock.
+    # Keep 12 logical pixels free at either end of the dock; on a side edge that is its height.
     return max(1, available - 24)
 
 
 THEMES = {key: theme.name for key, theme in SHIPPED.items()}
 THEME_KEYS = ('theme', 'theme_light', 'theme_dark')  # These also accept a user theme id.
 OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(THEMES),
-               theme_dark=tuple(THEMES), accent=tuple(ACCENTS), edge=('top', 'bottom'), size=(32, 42, 52),
+               theme_dark=tuple(THEMES), accent=tuple(ACCENTS), edge=EDGES, size=(32, 42, 52),
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
                hide=('none', 'smart', 'dodge', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
@@ -880,9 +882,13 @@ def save(path, prefs):
 def reveal_hit(edge, screen, area, left, width, px, py):
     """Is the pointer between the screen edge and the work area, under the hidden dock?
 
-    screen and area are (x, y, width, height) of the monitor and of what panels leave free.
+    screen and area are (x, y, width, height) of the monitor and of what panels leave free;
+    left and width are where the dock starts and how long it is along its edge.
     """
-    if edge == 'top':
+    screen, area = level(edge, screen, area)
+    if upright(edge):
+        px, py = py, px
+    if leading(edge):
         inside = screen[1] <= py <= area[1] + 6
     else:
         inside = area[1] + area[3] - 6 <= py < screen[1] + screen[3]

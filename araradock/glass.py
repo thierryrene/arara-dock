@@ -3,6 +3,7 @@ import math
 import cairo
 from gi.repository import Gdk, GLib, Gtk
 from .core import DEFAULTS, body_alpha
+from .edges import flip, leading, placed, upright
 from .themes import BADGE, MARK, TRACK, TRACK_ALPHA, find, look_of
 
 
@@ -72,7 +73,7 @@ SHADOW = 12  # transparent margin the dock window keeps around the bar
 
 def shadow(cr, x, y, width, height, corners):
     """Depth around the bar, outside it only so the glass keeps its own tint."""
-    radius = min(corners, height / 2)
+    radius = min(corners, width / 2, height / 2)
     cr.save()
     cr.rectangle(x-SHADOW, y-SHADOW, width+2*SHADOW, height+2*SHADOW)
     rounded(cr, x, y, width, height, radius)
@@ -88,6 +89,7 @@ def shadow(cr, x, y, width, height, corners):
 def surface(widget, prefs, panel=False):
     look = look_of(prefs)
     theme = look.panel if panel else look.theme
+    column = not panel and upright(prefs['edge'])
     cache = {}  # one rendered material: zoom frames repaint the bar behind the icons
     def draw(box, cr):
         width, height = box.get_allocated_width(), box.get_allocated_height()
@@ -97,7 +99,11 @@ def surface(widget, prefs, panel=False):
         key = (width, height, box.get_scale_factor(), composited, prefs['opacity'], prefs['corners'])
         if key not in cache:
             image = cr.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA, width, height)
-            material(cairo.Context(image), width, height, theme, prefs['opacity'],
+            pen, sides = cairo.Context(image), (width, height)
+            if column:  # The same glass on its side, or its lights would stretch along the bar.
+                pen.transform(cairo.Matrix(0, 1, 1, 0, 0, 0))
+                sides = height, width
+            material(pen, *sides, theme, prefs['opacity'],
                      composited, panel, corners=prefs['corners'])
             cache.clear()
             cache[key] = image
@@ -193,21 +199,24 @@ def count_badge(cr, limit, x, y, size, text):
     cr.restore()
 
 
-def icon_box(area, btn, top):
+def icon_box(area, btn, edge):
     """The art to use and where its square goes on the tile: source, x, y, size."""
     w, h = area.get_allocated_width(), area.get_allocated_height()
+    if upright(edge):  # Worked out along and across the bar, then turned back.
+        w, h = h, w
     size = min(btn.icon_size, w, h-8)
     x, y = (w-size)/2, (h-size-6)/2
     source = btn.texture
     if size == btn.rest:  # snap to device pixels; zoom frames stay subpixel to move smoothly
         source, s = btn.rest_texture, area.get_scale_factor()
         x, y = round(x*s)/s, round(y*s)/s
-    return source, x, h - size - y if top else y, size
+    y = h - size - y if leading(edge) else y
+    return (source, y, x, size) if upright(edge) else (source, x, y, size)
 
 
-def paint_art(area, cr, btn, top, fill=MARK):
+def paint_art(area, cr, btn, edge, fill=MARK):
     """The icon with what travels along when it bounces: its counter and progress, in fill."""
-    source, x, y, size = icon_box(area, btn, top)
+    source, x, y, size = icon_box(area, btn, edge)
     emblem(cr, source, x, y, size)
     mark = getattr(btn, 'mark', None)
     if mark:
@@ -220,26 +229,33 @@ def paint_art(area, cr, btn, top, fill=MARK):
 def paint_icon(area, cr, btn, tint, edge, fill=MARK):
     """tint is the colour of the running and active marks, fill the one of the progress bar."""
     w, h = area.get_allocated_width(), area.get_allocated_height()
-    top = edge == 'top'  # the indicator sits on the screen-edge side
-    size = icon_box(area, btn, top)[3]
+    size = icon_box(area, btn, edge)[3]
     # Specular glint follows the same finite animation as the lens.
     if size > btn.rest:
         amount = (size - btn.rest) / max(1, btn.limit - btn.rest)
         r = min(w,h) / 2
-        cy = h*(.57 if top else .43)
-        g = cairo.RadialGradient(w/2, cy, 0, w/2, cy, r)
+        cx, cy = w/2, h/2
+        if upright(edge):
+            cx = w*(.57 if leading(edge) else .43)
+        else:
+            cy = h*(.57 if leading(edge) else .43)
+        g = cairo.RadialGradient(cx, cy, 0, cx, cy, r)
         g.add_color_stop_rgba(0, .68, .86, 1, .5*amount)
         g.add_color_stop_rgba(1, .68, .86, 1, 0)
         cr.set_source(g)
         cr.paint()
     if getattr(btn, 'rise', None) is None:  # In the air, the dock window draws it instead.
-        paint_art(area, cr, btn, top, fill)
+        paint_art(area, cr, btn, edge, fill)
     if btn.xids:
         active = btn.get_style_context().has_class('focused')
+        along, across = (h, w) if upright(edge) else (w, h)
+        middle = 3.5 if leading(edge) else across - 3.5  # On the side of the screen edge.
         if active:
-            rounded(cr, w/2-6, 2 if top else h-5, 12, 3, 1.5)
+            dash = along/2 - 6, middle - 1.5, 12, 3
+            rounded(cr, *(flip(dash) if upright(edge) else dash), 1.5)
         else:
-            cr.arc(w/2, 3.5 if top else h-3.5, 1.9, 0, math.tau)
+            dot = along/2, middle
+            cr.arc(*(dot[::-1] if upright(edge) else dot), 1.9, 0, math.tau)
         cr.set_source_rgba(*(n / 255 for n in tint), 1 if active else .72)
         cr.fill()
 
@@ -385,22 +401,38 @@ def miniature(area, cr, settings):
     horizon(cr, w, h)
     corners = settings.read('corners') * .81
     size = settings.read('size') * .81
-    icons = [btn.texture for btn in settings.dock.apps.launchers()[:6]]
+    edge = settings.read('edge')
+    column = upright(edge)
+    # A column has to fit the height of this picture: fewer icons, drawn smaller.
+    icons = [btn.texture for btn in settings.dock.apps.launchers()[:3 if column else 6]]
     gap = size + 13
     width = gap * len(icons) + 63
     height = size + 22
-    y = 11 if settings.read('edge') == 'top' else h-height-11
-    cr.translate((w-width)/2, y)
+    if column:
+        scale = (h - 12) / (3 * (52*.81 + 13) + 63)  # The largest icons still fit.
+        width, height = height, width
+        cr.translate(*placed(edge, (0, 0, w, h), (width*scale, height*scale), 11))
+        cr.scale(scale, scale)
+    else:
+        y = 11 if edge == 'top' else h-height-11
+        cr.translate((w-width)/2, y)
     for i in range(1, 8):
         rounded(cr, -i*.6, 2-i*.35, width+1.2*i, height+i, corners+i*.35)
         cr.set_source_rgba(.02, .08, .16, .042)
         cr.fill()
+    cr.save()
+    if column:
+        cr.transform(cairo.Matrix(0, 1, 1, 0, 0, 0))
+        width, height = height, width
     material(cr, width, height, settings.look().theme, settings.read('opacity'),
              composited=area.get_screen().is_composited(), corners=corners)
-    for i, source in enumerate(icons):
-        emblem(cr, source, 12+i*gap, 10, size)
     cr.rectangle(width-54, 10, 1, height-20)
     cr.set_source_rgba(.9, .98, 1, .47)
     cr.fill()
-    cr.translate(width-45, height/2-16)
+    cr.restore()
+    for i, source in enumerate(icons):  # The icons stay the right way up.
+        spot = 12+i*gap, 10
+        emblem(cr, source, *(spot[::-1] if column else spot), size)
+    spot = width-45, height/2-16
+    cr.translate(*(spot[::-1] if column else spot))
     draw_controls(cr, 32)

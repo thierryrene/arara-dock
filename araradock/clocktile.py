@@ -7,9 +7,9 @@ from .widgets import Gtk, line, styled
 WEEKDAYS = ('seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom')
 
 
-def face(now):
+def face(now, narrow=False):
     """(time, date) as the tile writes them."""
-    return f'{now:%H:%M}', f'{WEEKDAYS[now.weekday()]} {now:%d/%m}'
+    return f'{now:%H:%M}', f'{WEEKDAYS[now.weekday()]} {now:{"%d" if narrow else "%d/%m"}}'
 
 
 def until_next_minute(now):
@@ -18,16 +18,17 @@ def until_next_minute(now):
 
 
 class Clock(Gtk.Box):
-    def __init__(self, now=datetime.now):
+    def __init__(self, now=datetime.now, narrow=False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
         styled(self, 'clock')
-        self.now = now
+        self.now, self.narrow = now, narrow
         self.alarm = Alarm(self.tick)
         self.time = line('', 'number')
         self.date = line('', 'minor')
         for label in (self.time, self.date):
             label.set_xalign(.5)
-            label.set_width_chars(9)  # Fits "sáb 00/00", so the bar does not move.
+            # Fits "sáb 00/00", or "sáb 00" on a side edge, so the bar does not move.
+            label.set_width_chars(5 if narrow else 9)
             self.add(label)
         self.connect('destroy', self.closed)
         self.tick()
@@ -35,7 +36,7 @@ class Clock(Gtk.Box):
     def tick(self):
         time.tzset()  # The process keeps the time zone it started with until told to look again.
         now = self.now()
-        hour, date = face(now)
+        hour, date = face(now, self.narrow)
         if self.time.get_text() != hour:
             self.time.set_text(hour)
         if self.date.get_text() != date:

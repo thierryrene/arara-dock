@@ -4,8 +4,9 @@ from .apps import Wnck
 
 
 class Workspaces(Gtk.Box):
-    def __init__(self, screen=None):
+    def __init__(self, screen=None, narrow=False):
         super().__init__(valign=Gtk.Align.CENTER)
+        self.narrow = narrow
         styled(self, 'workspaces')
         self.screen = screen or Wnck.Screen.get_default()
         self.screen.force_update()
@@ -29,6 +30,8 @@ class Workspaces(Gtk.Box):
         spaces = self.screen.get_workspaces()
         rows = 2 if len(spaces) > 2 else 1  # Two rows keep the tile narrow and in the band.
         columns = -(-len(spaces) // rows)
+        if self.narrow:  # Two columns at most on a side edge, and as many rows as it takes.
+            columns = rows
         for index, space in enumerate(spaces):
             cell = styled(Gtk.Button(label=str(index + 1), tooltip_text=space.get_name()), 'space')
             cell.connect('clicked', lambda _, target=space: self.activate(target))

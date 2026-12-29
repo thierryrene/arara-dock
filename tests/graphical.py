@@ -17,7 +17,7 @@ from araradock.media import PLAYER, PATH, PREFIX
 from araradock.apps import Wnck, desktop
 from araradock.overview import Overview
 from araradock.settings import monitor_id
-from tests import bouncing, dnd
+from tests import bouncing, dnd, side_reserve
 
 xml = """<node><interface name="org.mpris.MediaPlayer2.Player">
 <method name="SetPosition"><arg type="o" direction="in"/><arg type="x" direction="in"/></method>
@@ -587,6 +587,9 @@ def check():
         yield 500
         assert len(dock.apps.get_children()) == before
         yield from bouncing.check(dock)
+        fake = XTest()
+        yield from side_reserve.check(dock, fake)
+        fake.close()
     pins = dock.prefs['pins'].copy()
     if len(pins) >= 2:
         class Drag:
@@ -612,7 +615,10 @@ def check():
     yield 500
     assert dock.get_visible()
     print("encerrando janela")
-    dock.destroy()
+    if os.environ.get('ARARA_WM') == 'yes':
+        yield from side_reserve.leave(app)
+    else:
+        dock.destroy()
     print("janela encerrada")
 
 

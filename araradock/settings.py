@@ -112,7 +112,8 @@ class Settings(Gtk.Window):
         row('theme_light', 'Tema no modo claro', themes)
         row('theme_dark', 'Tema no modo escuro', themes)
         row('accent', 'Cor de destaque', ACCENTS)
-        row('edge', 'Posição', {'top': 'Em cima', 'bottom': 'Embaixo'})
+        row('edge', 'Posição', {'top': 'Em cima', 'bottom': 'Embaixo',
+                                'left': 'Esquerda', 'right': 'Direita'})
         row('size', 'Tamanho dos ícones', {32: '32 px', 42: '42 px', 52: '52 px'})
         row('corners', 'Cantos da barra', {v: f'{name} · {v} px' for v, name in CORNERS.items()})
         row('opacity', 'Opacidade do fundo', {i: f'{i}%' for i in (65, 80, 90, 98)})

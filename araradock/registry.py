@@ -7,8 +7,15 @@ import sys
 from collections import namedtuple
 from pathlib import Path
 
+from .edges import upright
+
 # key is also the preference that turns the widget on; widgets of one group share separators.
 Spec = namedtuple('Spec', 'key title default factory tip group', defaults=(None, 'tiles'))
+
+
+def column(dock):
+    """On a side edge a widget has to fit the width of an icon."""
+    return upright(dock.prefs['edge'])
 
 
 def stacks(dock):
@@ -19,7 +26,7 @@ def stacks(dock):
 def media(dock):
     from .widgets import GLib, Music
     try:
-        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'])
+        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'], column(dock))
     except GLib.Error:
         print('MPRIS indisponível nesta sessão.', file=sys.stderr)
 
@@ -27,7 +34,7 @@ def media(dock):
 def metrics(dock):
     from .widgets import Metrics
     return Metrics(dock.usage_history, dock.alerts if dock.prefs['alerts'] else (),
-                   dock.prefs['netunit'] == 'bits')
+                   dock.prefs['netunit'] == 'bits', column(dock))
 
 
 def network(dock):
@@ -36,22 +43,22 @@ def network(dock):
     dock.traffic = dock.traffic or Traffic(
         Path(GLib.get_user_data_dir()) / 'arara-dock' / 'traffic.json')
     dock.traffic.count(dock.prefs['netscope'] == 'all')
-    return Network(dock.traffic, dock.prefs['netunit'] == 'bits')
+    return Network(dock.traffic, dock.prefs['netunit'] == 'bits', column(dock))
 
 
 def clock(dock):
     from .clocktile import Clock
-    return Clock()
+    return Clock(narrow=column(dock))
 
 
 def battery(dock):
     from .batterytile import Battery
-    return Battery()
+    return Battery(narrow=column(dock))
 
 
 def workspaces(dock):
     from .workspaces import Workspaces
-    return Workspaces()
+    return Workspaces(narrow=column(dock))
 
 
 def desktop(dock):

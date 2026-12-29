@@ -285,7 +285,7 @@ class Overview(Panel):
         if self.icon is None:
             self.icon = texture(self.anchor.gicon, self.anchor.base, 64,
                                 self.anchor.get_scale_factor())
-        self.columns = card_columns(len(records), owner.workarea().width - 80)
+        self.columns = card_columns(len(records), owner.beside_width() - 80)
         self.cards.set_min_children_per_line(self.columns)
         self.cards.set_max_children_per_line(self.columns)
         radius = min(owner.prefs['corners'], 16)
@@ -403,7 +403,7 @@ class Overview(Panel):
         dock, corners = self.get_transient_for(), self.anchor.get_toplevel().prefs['corners']
         _, x, y = self.get_window().get_origin()
         panel = x, y, self.get_allocated_width(), self.get_allocated_height()
-        return [(dock.bounds, min(corners, dock.bounds[3] / 2)), (panel, min(corners, 16))]
+        return [(dock.bounds, min(corners, *(n / 2 for n in dock.bounds[2:]))), (panel, min(corners, 16))]
 
     def dock_corner(self):
         """Of the dock's window, which is larger than its bar, on the screen."""

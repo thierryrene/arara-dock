@@ -7,8 +7,9 @@ import cairo
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
-from .core import TOP_PROCESSES, bit_rate, bit_total
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
+from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
+from .edges import beside, upright
 from .glass import surface, rounded
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
@@ -46,12 +47,19 @@ def button(name, tip, action, size=18):
     return btn
 
 
-PANEL_GAP = 10  # between the bar and a panel: clear of the bar's shadow, on either edge
+PANEL_GAP = 10  # between the bar and a panel: clear of the bar's shadow, on any edge
+
+
+def untold(widget, *_):
+    """No tooltip now. Unlike has-tooltip, this outlives a new text, such as the next track."""
+    GObject.signal_stop_emission_by_name(widget, 'query-tooltip')
+    return False
 
 
 class Panel(Gtk.Window):
     """A real transient: GTK 3 popovers can be clipped by a narrow dock."""
-    def __init__(self, anchor, box, passive=False):
+    def __init__(self, anchor, box, passive=False, narrow=None):
+        """narrow(missing) is called for a box that many pixels too wide to fit beside the bar."""
         parent = anchor.get_toplevel()
         super().__init__(transient_for=parent, decorated=False, resizable=False,
                          destroy_with_parent=True, skip_taskbar_hint=True, skip_pager_hint=True)
@@ -68,18 +76,29 @@ class Panel(Gtk.Window):
         if self.get_screen().get_rgba_visual():
             self.set_visual(self.get_screen().get_rgba_visual())
         self.add(box)
+        side = upright(parent.prefs['edge'])
+        if narrow and side:
+            box.show_all()  # What is hidden has no width.
+            missing = self.get_preferred_width()[1] - parent.beside_width()
+            if missing > 0:
+                narrow(missing)
         self.connect('size-allocate', self.place)
         self.connect("focus-out-event", self.dismiss)
         self.connect('key-press-event', self.key)
         self.handler = anchor.connect('destroy', lambda *_: self.destroy())
+        # Beside the bar and centred on the tile, as its tooltip: that would cover the panel.
+        self.hush = anchor.connect('query-tooltip', untold) if side else None
         self.connect('destroy', self.cleanup)
         self.show_all()
+        if side:
+            anchor.trigger_tooltip_query()  # One may be there already.
         if not passive:
             self.present()
 
     def cleanup(self, *_):
-        if self.anchor.handler_is_connected(self.handler):
-            self.anchor.disconnect(self.handler)
+        for handler in (self.handler, self.hush):
+            if handler and self.anchor.handler_is_connected(handler):
+                self.anchor.disconnect(handler)
 
     def key(self, widget, event):
         if event.keyval == Gdk.KEY_Escape:
@@ -99,18 +118,17 @@ class Panel(Gtk.Window):
     def place(self, widget, rect):
         owner = self.get_transient_for()
         area = owner.workarea()
-        x, _ = owner.get_position()
-        dx, _ = self.anchor.translate_coordinates(owner, 0, 0) or (0, 0)
-        x += dx + (self.anchor.get_allocated_width() - rect.width) // 2
-        _, top, _, height = owner.bounds  # The visible bar, not its shadow margin.
-        y = (top + height + PANEL_GAP if owner.prefs['edge'] == 'top'
-             else top - rect.height - PANEL_GAP)
-        self.move(max(area.x, min(x, area.x + area.width - rect.width)),
-                  max(area.y, min(y, area.y + area.height - rect.height)))
+        x, y = owner.get_position()
+        dx, dy = self.anchor.translate_coordinates(owner, 0, 0) or (0, 0)
+        tile = (x + dx, y + dy, self.anchor.get_allocated_width(),
+                self.anchor.get_allocated_height())
+        # The bounds are the visible bar, not its shadow margin.
+        self.move(*beside(owner.prefs['edge'], owner.bounds, tile, (rect.width, rect.height),
+                          PANEL_GAP, (area.x, area.y, area.width, area.height)))
 
 
-def popup(anchor, box):
-    return Panel(anchor, box)
+def popup(anchor, box, narrow=None):
+    return Panel(anchor, box, narrow=narrow)
 
 
 def graph(area, cr, series, color):
@@ -184,9 +202,17 @@ def system_lines(m, rate_text=speed):
             battery]
 
 
+CURVE = 237  # width of a graph in the performance panel
+SHORTEST = 200  # and the least that still shows its minute
+
+
 class Metrics(Gtk.Button):
-    def __init__(self, monitor, alerts=(), bits=False):
-        """monitor and alerts outlive this widget, so a rebuild keeps history and arming."""
+    def __init__(self, monitor, alerts=(), bits=False, narrow=False):
+        """monitor and alerts outlive this widget, so a rebuild keeps history and arming.
+
+        narrow is the form for a side edge, no wider than the ring: the numbers go below it, in
+        the colours of its arcs instead of beside their names.
+        """
         super().__init__(tooltip_text='Desempenho • últimos 60 registros')
         styled(self, 'tile', 'usage')
         self.monitor, self.alerts = monitor, alerts
@@ -195,11 +221,18 @@ class Metrics(Gtk.Button):
         self.pop = None
         self.rows = [('CPU', self.monitor.cpu, (.33, .93, .78)),
                      ('RAM', self.monitor.ram, (.44, .74, 1))]
-        self.mini = Gtk.Box(spacing=9)
+        self.mini = column(1) if narrow else Gtk.Box(spacing=9)
         self.mini.set_valign(Gtk.Align.CENTER)
         self.add(self.mini)
+        if narrow:
+            self.set_tooltip_text(self.get_tooltip_text() + '\nDe cima para baixo: CPU e RAM')
         self.compact = []
         for title, series, color in self.rows:
+            if narrow:
+                value = styled(Gtk.Label(width_chars=4, max_width_chars=5), 'number', title.lower())
+                self.mini.add(value)
+                self.compact.append((series, value))
+                continue
             cell = column(1)
             value = styled(Gtk.Label(width_chars=5, max_width_chars=5), 'number')  # Fits "100%".
             cell.add(value)
@@ -208,7 +241,7 @@ class Metrics(Gtk.Button):
             cell.add(kind)
             self.mini.add(cell)
             self.compact.append((series, value))
-        self.dial = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
+        self.dial = Gtk.DrawingArea(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.dial.set_size_request(38, 38)
         self.dial.connect('draw', self.rings)
         self.mini.pack_start(self.dial, False, False, 0)
@@ -260,7 +293,7 @@ class Metrics(Gtk.Button):
         box.add(line('Desempenho', 'heading'))
         box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
         self.monitor.open_details()
-        self.detail = self.build(box, 237, 57)
+        self.detail = self.build(box, CURVE, 57)
         self.usage = line('', 'minor')
         box.add(self.usage)
         self.extra = line('', 'minor')
@@ -274,12 +307,31 @@ class Metrics(Gtk.Button):
         scroll.set_min_content_height(min(152, max(1,(len(self.monitor.cores) + 3)//4) * 39))
         scroll.add(self.grid)
         box.add(scroll)
-        columns = Gtk.Box(spacing=24)  # Side by side, to stay short on a 1080 px screen.
+        self.columns = columns = Gtk.Box(spacing=24)  # Side by side, to stay short on 1080 px.
         columns.add(box)
         columns.add(self.build_system())
         self.refresh()
-        self.pop = popup(self, columns)
+        holder = Gtk.Box()
+        holder.add(columns)
+        self.pop = popup(self, holder, self.narrow)
         self.pop.connect('destroy', self.closed)
+
+    def narrow(self, missing):
+        """Shorter graphs if that is enough, or else one column over the other, scrolling."""
+        if CURVE - missing >= SHORTEST:
+            for _, curve, _ in self.detail:
+                curve.set_size_request(CURVE - missing, 57)
+            return
+        holder = self.columns.get_parent()
+        holder.remove(self.columns)
+        self.columns.set_orientation(Gtk.Orientation.VERTICAL)
+        self.columns.set_margin_end(6)  # Room for the scroll bar.
+        scroll = Gtk.ScrolledWindow(propagate_natural_height=True)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        # The padding of the panel, above and below, is not part of what scrolls.
+        scroll.set_max_content_height(self.get_toplevel().workarea().height - 40)
+        scroll.add(self.columns)
+        holder.add(scroll)
 
     def build_system(self):
         side = column(8)
@@ -331,7 +383,7 @@ class Metrics(Gtk.Button):
             value.set_visible(bool(text))
 
     def closed(self, *_):
-        self.pop, self.detail = None, []
+        self.pop, self.columns, self.detail = None, None, []
 
     def refresh(self):
         current = tuple(None if not series or series[-1] is None else round(series[-1])
@@ -397,6 +449,17 @@ def compact(size, smallest=0):
     return f'{size:.{decimals}f}'.replace('.', ',') + units[index]
 
 
+def short_bits(rate):
+    """At most four characters for a rate in bytes per second: 850k, 1.6m, 16m.
+
+    The small letters of the bits style tell it from compact(), which writes bytes as 1,6M.
+    """
+    value, unit = decimal_bits(rate, 1).split()
+    if len(value) > 3 or unit == 'b':
+        value, unit = decimal_bits(rate, 0).split()
+    return value + unit[0]
+
+
 def volume(size):
     return f'{size / 2**10:.0f} KiB' if size < 1023.5 * 2**10 else amount(size)
 
@@ -427,12 +490,16 @@ def put(label, text):
 
 
 class Network(Gtk.Button):
-    def __init__(self, traffic, bits=False):
-        """traffic outlives this widget, so a rebuild keeps the history."""
-        super().__init__(tooltip_text='H hoje, S semana, M mês: download + upload desde o início dos registros')
+    def __init__(self, traffic, bits=False, narrow=False):
+        """traffic outlives this widget, so a rebuild keeps the history.
+
+        narrow is the form for a side edge: only the two rates, in the short notation.
+        """
+        super().__init__(tooltip_text='Download e upload por segundo; os totais ficam no painel' if narrow else
+                         'H hoje, S semana, M mês: download + upload desde o início dos registros')
         styled(self, 'tile', 'usage', 'network')
         self.get_accessible().set_name('Rede')
-        self.traffic, self.bits = traffic, bits
+        self.traffic, self.bits, self.narrow = traffic, bits, narrow
         self.rate_text, self.total_text = (bit_rate, bit_total) if bits else (speed, volume)
         if bits:
             self.set_tooltip_text(self.get_tooltip_text() + '\nEm bits: divida por 8 para bytes')
@@ -443,7 +510,12 @@ class Network(Gtk.Button):
         rates.set_homogeneous(True)
         self.compact = []
         for arrow, _, kind, _ in DIRECTIONS:
-            if bits:  # "1.6 mb/s ↓": the number and unit, then the arrow.
+            if narrow:
+                row = Gtk.Box(spacing=1)
+                row.add(line(arrow, kind))
+                value = styled(Gtk.Label(xalign=1), 'rate')
+                row.pack_end(reserved(value, '999m' if bits else '999M'), False, False, 0)
+            elif bits:  # "1.6 mb/s ↓": the number and unit, then the arrow.
                 row = Gtk.Box(spacing=3)
                 value = styled(Gtk.Label(xalign=1), 'rate')
                 row.add(reserved(value, '999.9 mb/s'))
@@ -458,7 +530,7 @@ class Network(Gtk.Button):
         totals = column(0)  # Download plus upload, in the small print beside the rates.
         totals.set_homogeneous(True)
         self.period_totals = []
-        for letter in PERIODS:
+        for letter in () if narrow else PERIODS:
             row = Gtk.Box(spacing=1)
             name = line(letter, 'period')
             name.set_size_request(8, -1)
@@ -474,12 +546,13 @@ class Network(Gtk.Button):
             self.period_totals.append(value)
         self.face = Gtk.Box(spacing=6 if bits else 2, halign=Gtk.Align.CENTER)
         self.face.add(rates)
-        self.face.add(totals)
+        if not narrow:
+            self.face.add(totals)
         stack = Gtk.Stack(valign=Gtk.Align.CENTER)
         stack.set_size_request(-1, 38)  # The height of the dial beside it.
         stack.add(self.face)
         self.room = None
-        if not bits:  # The longer strings of the bits style need the width they need.
+        if not bits and not narrow:  # The longer strings of the bits style need the width they need.
             # Never drawn: its size is what the tile had with the rates alone, and the stack
             # keeps it, so the totals did not widen the dock on any font.
             self.room = Gtk.Box(spacing=4)
@@ -504,10 +577,13 @@ class Network(Gtk.Button):
         for i, label in enumerate(self.compact):
             if rate is None:
                 put(label, '—')
+            elif self.narrow:
+                put(label, (short_bits if self.bits else compact)(rate[i]))
             else:
                 put(label, bit_rate(rate[i]) if self.bits else compact(rate[i]) + '/s')
         # Days already in memory; the history file is not read again.
-        for label, (down, up) in zip(self.period_totals, self.traffic.totals()):
+        for label, (down, up) in zip(self.period_totals,
+                                     () if self.narrow else self.traffic.totals()):
             # Bytes start at MiB, so that not every packet redraws the tile.
             put(label, bit_total(down + up) if self.bits else compact(down + up, smallest=2))
         if self.detail:
@@ -636,15 +712,17 @@ def clock(seconds):
 
 
 class Music(Gtk.Box):
-    def __init__(self, error, remote=False, lyrics=False):
+    def __init__(self, error, remote=False, lyrics=False, narrow=False):
+        """narrow is the form for a side edge: the cover alone, which opens the panel."""
         super().__init__(spacing=4, valign=Gtk.Align.CENTER)
+        self.narrow = narrow
         self.set_no_show_all(True)
         self.player = self.pop = self.pixbuf = self.url = None
         self.cover_ticket = None
         styled(self, 'media')
         self.anchor = styled(Gtk.Button(tooltip_text='Em reprodução'), 'tile')
         contents = Gtk.Box(spacing=10)
-        self.cover = self.art(40)
+        self.cover = self.art(36 if narrow else 40)
         contents.add(self.cover)
         text = column(1)
         text.set_valign(Gtk.Align.CENTER)
@@ -654,11 +732,12 @@ class Music(Gtk.Box):
             label.set_width_chars(13)  # A new track must not recentre the shelf.
         text.add(self.title)
         text.add(self.artist)
-        contents.add(text)
+        if not narrow:
+            contents.add(text)
         self.anchor.add(contents)
         self.anchor.connect('clicked', self.expand)
         self.add(self.anchor)
-        self.buttons = self.controls(self, 15)
+        self.buttons = {} if narrow else self.controls(self, 15)
         for child in self.get_children():
             child.show_all()
         self.remote = remote
@@ -710,6 +789,8 @@ class Music(Gtk.Box):
         return buttons
 
     def update_buttons(self, buttons, size):
+        if not buttons:  # The narrow tile has none.
+            return
         playing = self.player.status == 'Playing'
         toggle = buttons['PlayPause']
         name = 'media-playback-pause' if playing else 'media-playback-start'
@@ -736,6 +817,8 @@ class Music(Gtk.Box):
         title, artist, url, length = self.player.track
         self.title.set_text(title)
         self.artist.set_text(artist)
+        if self.narrow:  # The tooltip is where the track can be read without the panel.
+            self.anchor.set_tooltip_text('\n'.join(filter(None, (title, artist))) or 'Em reprodução')
         self.update_buttons(self.buttons, 15)
         if url != self.url:
             self.load_cover(url)

@@ -1,6 +1,8 @@
 """How a launcher's icon bounces: pure functions of time and what each bounce waits for."""
 import math
 
+from .edges import leading
+
 PERIOD = .65  # seconds from one landing to the next
 REACH = .5  # height of a bounce, in icon sizes, where the dock leaves that much room
 CALLS = 3  # bounces for one request for attention
@@ -16,8 +18,8 @@ def height(t):
 
 
 def shift(edge, rise):
-    """Vertical offset, y pointing down, that takes an icon away from the dock's screen edge."""
-    return rise if edge == 'top' else -rise
+    """Offset, across the bar, that takes an icon away from the dock's screen edge."""
+    return rise if leading(edge) else -rise
 
 
 def peak(size, room):
