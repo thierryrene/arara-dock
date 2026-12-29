@@ -199,6 +199,30 @@ class MaintainerScripts(unittest.TestCase):
         self.script('prerm', 'remove')
         self.assertEqual(sorted(self.root.rglob('*')), before)
 
+    def rtupdate(self, *args):
+        hook = self.root / 'usr/share/python3/runtime.d/arara-dock.rtupdate'
+        # Run directly, as python3 does, which skips a hook that is not executable.
+        done = subprocess.run([str(hook), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              universal_newlines=True,
+                              env={'PATH': os.environ['PATH'], 'DPKG_ROOT': str(self.root)})
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_another_default_python_compiles_again(self):
+        self.unpack()
+        cache = self.init.parent / '__pycache__'
+        cache.mkdir()
+        old = cache / 'dock.cpython-30.pyc'
+        old.write_bytes(b'')
+        self.rtupdate('post-rtupdate', 'python3.0', sys.executable)
+        self.assertEqual(list(self.lib.rglob('*.pyc')), [old])
+        self.rtupdate('rtupdate', 'python3.0', sys.executable)
+        self.assertFalse(old.exists())
+        self.assertEqual(self.compiled(), self.modules())
+        # Failing here would leave python3 itself half configured.
+        self.rtupdate('rtupdate', 'python3.0', 'python-that-is-not-here')
+        shutil.rmtree(str(self.lib))
+        self.rtupdate('rtupdate', 'python3.0', sys.executable)
+
     def test_a_module_that_does_not_compile_is_not_fatal(self):
         self.unpack()
         (self.lib / 'araradock/newer.py').write_text('match = = 1\n')

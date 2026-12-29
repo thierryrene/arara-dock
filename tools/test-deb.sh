@@ -112,6 +112,12 @@ fi
 step 'Install again'
 install --reinstall "$work/arara-dock.deb"
 compiled
+step 'Another default Python'
+# Configuring python3 calls the hooks of the other packages, as when an upgrade of Ubuntu changes it.
+: > "$lib/araradock/__pycache__/dock.cpython-30.pyc"
+dpkg-reconfigure python3
+compiled
+
 says "$version"
 
 step 'Upgrade'

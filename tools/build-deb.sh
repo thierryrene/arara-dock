@@ -112,7 +112,21 @@ if [ -d "$lib" ]; then
     find "$lib" -type d -name __pycache__ -prune -exec rm -rf {} + || true
 fi
 EOF
-chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/prerm"
+# An upgrade of Ubuntu brings another Python and leaves this package, so its postinst, alone. The python3
+# package runs this hook then: https://www.debian.org/doc/packaging-manuals/python-policy/
+hook=$stage/usr/share/python3/runtime.d/$name.rtupdate
+mkdir -p "$(dirname "$hook")"
+cat > "$hook" <<'EOF'
+#!/bin/sh
+# Called as: rtupdate <old python> <new python>. A failure would leave python3 itself half configured.
+lib=${DPKG_ROOT:-}/usr/lib/arara-dock
+if [ "$1" = rtupdate ] && [ -d "$lib" ]; then
+    find "$lib" -type d -name __pycache__ -prune -exec rm -rf {} +
+    "$3" -I -m compileall -q -f "$lib"
+fi
+exit 0
+EOF
+chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/prerm" "$hook"
 
 find "$stage" -type d -exec chmod 755 {} +
 chmod 644 "$doc/copyright" "$doc/changelog.gz" "$stage/usr/share/man/man1/$name.1.gz"
