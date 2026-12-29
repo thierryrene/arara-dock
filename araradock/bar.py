@@ -1,4 +1,5 @@
 """Puts the enabled widgets on the shelf, in the chosen order."""
+from .edges import upright
 from .widgets import Gdk, Gtk
 from .registry import BY_KEY
 
@@ -6,40 +7,64 @@ NOTCH = 60  # logical pixels a notch of the wheel moves the widgets
 
 
 class Strip(Gtk.ScrolledWindow):
-    """Part of the bar that may be narrower than what it holds, and then scrolls sideways.
+    """Part of the bar that may be shorter than what it holds, and then scrolls along the bar.
 
-    limit is the width it does not give up while it has that much to show.
+    limit is the length it does not give up while it has that much to show.
     """
-    def __init__(self, content):
-        super().__init__(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
-                         vscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.set_propagate_natural_width(True)
+    def __init__(self, content, column=False):
+        policies = Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER
+        across, down = policies[::-1] if column else policies
+        super().__init__(hscrollbar_policy=across, vscrollbar_policy=down)
+        self.column = column
+        if column:
+            self.set_propagate_natural_height(True)
+        else:
+            self.set_propagate_natural_width(True)
         self.set_overlay_scrolling(True)
         self.limit = 0
         self.add(content)
 
     def do_get_preferred_width(self):
-        natural = Gtk.ScrolledWindow.do_get_preferred_width(self)[1]
-        return min(natural, self.limit), natural
+        minimum, natural = Gtk.ScrolledWindow.do_get_preferred_width(self)
+        return (minimum if self.column else min(natural, self.limit)), natural
+
+    def do_get_preferred_height(self):
+        minimum, natural = Gtk.ScrolledWindow.do_get_preferred_height(self)
+        return (min(natural, self.limit) if self.column else minimum), natural
 
     def keep(self, limit):
         self.limit = max(0, limit)
         self.queue_resize()
 
+    def position(self):
+        return self.get_vadjustment() if self.column else self.get_hadjustment()
+
     def turn(self, _, event):
-        """An ordinary wheel only turns up and down."""
+        """An ordinary wheel only turns up and down.
+
+        In a column sideways counts as well: over the launchers it is what does not switch windows.
+        """
         step = {Gdk.ScrollDirection.UP: -1, Gdk.ScrollDirection.DOWN: 1}.get(event.direction, 0)
+        if self.column and not step:
+            step = {Gdk.ScrollDirection.LEFT: -1, Gdk.ScrollDirection.RIGHT: 1}.get(
+                event.direction, 0)
         if event.direction == Gdk.ScrollDirection.SMOOTH:
             step = event.delta_y
-        place = self.get_hadjustment()
+        place = self.position()
         if not step or place.get_upper() <= place.get_page_size():
             return False
         place.set_value(place.get_value() + step * NOTCH)
         return True
 
 
-def separator():
-    line = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+def rule(column):
+    """A line across the bar, whichever way the bar goes."""
+    return Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL if column
+                         else Gtk.Orientation.VERTICAL)
+
+
+def separator(column):
+    line = rule(column)
     line.set_no_show_all(True)  # Shown by separate(), only between visible groups.
     return line
 
@@ -50,11 +75,14 @@ def populate(dock, row, strip):
     They go into row, inside a strip that is hidden while there is nothing in it to see.
     """
     widgets, slots = {}, []
+    column = upright(dock.prefs['edge'])
     for key in dock.prefs['widget_order']:
         widget = BY_KEY[key].factory(dock) if dock.prefs[key] else None
         if widget is None:
             continue
-        line = separator()
+        if column:  # As narrow as it needs, in the middle of the column.
+            widget.set_halign(Gtk.Align.CENTER)
+        line = separator(column)
         row.add(line)
         row.add(widget)
         widgets[key] = widget

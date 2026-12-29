@@ -14,13 +14,17 @@ def icon_name(percent, status):
 
 
 class Battery(Gtk.Box):
-    def __init__(self, system=Path('/sys')):
+    def __init__(self, system=Path('/sys'), narrow=False):
         super().__init__(spacing=3, valign=Gtk.Align.CENTER)
+        if narrow:  # On a side edge the number goes below the icon.
+            self.set_orientation(Gtk.Orientation.VERTICAL)
+            self.set_spacing(0)
         styled(self, 'battery')
         self.system, self.shown, self.reader, self.alive = system, None, None, True
         self.image = Gtk.Image(pixel_size=20)
         self.label = line('', 'number')
         self.label.set_width_chars(4)  # Fits "100%".
+        self.label.set_xalign(.5 if narrow else 0)
         for child in (self.image, self.label):
             child.show()
             self.add(child)

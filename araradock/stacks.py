@@ -5,6 +5,7 @@ from . import background
 from .widgets import Gtk, Gdk, Gio, GLib, Panel, button, column, line, styled
 from .clipboard import fit
 from .core import MAX_FOLDERS, is_folder
+from .edges import upright
 from .folders import Listing, dropped_folders, folder_name, list_folder, readable
 from .pins import following, insert, move
 
@@ -176,6 +177,9 @@ class Stacks(Gtk.Box):
     def __init__(self, prefs, error, save):
         super().__init__(spacing=3, valign=Gtk.Align.CENTER)
         self.set_no_show_all(True)  # An empty one must not leave a gap on the bar.
+        self.column = upright(prefs['edge'])
+        if self.column:
+            self.set_orientation(Gtk.Orientation.VERTICAL)
         self.size, self.locked = prefs['size'], prefs['locked']
         self.error, self.save = error, save
         self.dragging = False
@@ -226,7 +230,8 @@ class Stacks(Gtk.Box):
         if info == 0:
             self.change(move(self.paths, data.get_data().decode('utf8', 'replace'), tile.path))
         else:
-            path, after = tile.path, x > tile.get_allocated_width() / 2
+            path, after = tile.path, (y > tile.get_allocated_height() / 2 if self.column
+                                      else x > tile.get_allocated_width() / 2)
             pin_dropped(data.get_uris(), lambda paths: self.get_parent() is not None and self.pin(
                 paths, following(self.paths, path) if after else path))
 

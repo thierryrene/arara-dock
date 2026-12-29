@@ -1,5 +1,6 @@
 """Drives the bouncing icons of a launcher list. Nothing here runs while they all rest."""
 from .bounce import Bounce, peak, shift
+from .edges import leading, upright
 from .glass import icon_box, paint_art
 from .themes import look_of, progress
 
@@ -108,12 +109,17 @@ class Bouncer:
 
     def peak(self, tile):
         """The room follows the lens: a zoomed icon starts closer to the end of the window."""
-        _, _, y, size = icon_box(tile.image, tile, self.edge == 'top')
-        origin = self.spot(tile)[1]
+        _, x, y, size = icon_box(tile.image, tile, self.edge)
+        left, top = self.spot(tile)
+        badge = BADGE if tile.mark and tile.mark.count else 0  # On the upper right corner.
         if self.edge == 'top':
-            room = self.top.get_allocated_height() - (origin + y + size) - DROP
+            room = self.top.get_allocated_height() - (top + y + size) - DROP
+        elif self.edge == 'bottom':
+            room = top + y - badge
+        elif self.edge == 'left':
+            room = self.top.get_allocated_width() - (left + x + size) - badge
         else:
-            room = origin + y - (BADGE if tile.mark and tile.mark.count else 0)
+            room = left + x
         return peak(size, room)
 
     def redraw(self, tile):
@@ -126,7 +132,8 @@ class Bouncer:
         tile.column = column
 
     def column(self, tile):
-        """From the tile to the end of the window it jumps towards; None once the tile left."""
+        """From the tile to the end of the window it jumps towards, which on a side edge is a
+        row; None once the tile left."""
         spot = self.spot(tile)
         if not spot:
             return None
@@ -134,22 +141,30 @@ class Bouncer:
             return 0, 0, self.top.get_allocated_width(), self.top.get_allocated_height()
         x, y = spot
         width, height = tile.image.get_allocated_width(), tile.image.get_allocated_height()
-        if self.edge == 'top':
+        if upright(self.edge):
+            if leading(self.edge):
+                return x, y, self.top.get_allocated_width() - x, height
+            return 0, y, x + width, height
+        if leading(self.edge):
             return x, y, width, self.top.get_allocated_height() - y
         return x, 0, width, y + height
 
     def draw(self, top, cr):
         view = self.apps.get_parent()  # A list too long for the screen still ends where it did.
         cr.save()
-        cr.rectangle(view.translate_coordinates(top, 0, 0)[0], 0,
-                     view.get_allocated_width(), top.get_allocated_height())
+        left, above = view.translate_coordinates(top, 0, 0)
+        if upright(self.edge):
+            cr.rectangle(0, above, top.get_allocated_width(), view.get_allocated_height())
+        else:
+            cr.rectangle(left, 0, view.get_allocated_width(), top.get_allocated_height())
         cr.clip()
         for tile in self.apps.launchers():
             if tile.rise is not None:
                 x, y = self.spot(tile)
                 cr.save()
-                cr.translate(x, y + shift(self.edge, tile.rise))
-                paint_art(tile.image, cr, tile, self.edge == 'top', self.fill)
+                away = shift(self.edge, tile.rise)
+                cr.translate(*((x + away, y) if upright(self.edge) else (x, y + away)))
+                paint_art(tile.image, cr, tile, self.edge, self.fill)
                 cr.restore()
         cr.restore()
         return False

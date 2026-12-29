@@ -4,8 +4,8 @@ import sys
 import time
 from pathlib import Path
 import cairo
-from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel
-from .bar import Strip, populate
+from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel, PANEL_GAP
+from .bar import Strip, populate, rule
 from .glass import surface, symbol, shadow, SHADOW
 from .xstrut import Strut
 from .appearance import Appearance, dress
@@ -13,7 +13,9 @@ from .apps import Apps, Wnck, initial_pins
 from .entries import LauncherEntries
 from .clipboard import service as clipboard_service
 from .settings import Settings, monitor_id
+from .tips import Tips
 from .placement import Watch, dodged, on_monitor
+from .edges import placed, upright
 from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
     strut_values
 
@@ -35,20 +37,46 @@ class Shelf(Gtk.Box):
         self.available = available
 
     def do_get_preferred_width(self):
-        minimum, natural = Gtk.Box.do_get_preferred_width(self)
+        return self.limited(*Gtk.Box.do_get_preferred_width(self))
+
+    def limited(self, minimum, natural):
         return minimum, max(minimum, min(natural, dock_width(self.available)))
 
+    def shortest(self, widget=None):
+        """Least length along the bar: of a widget, or of everything on it."""
+        return (widget.get_preferred_width() if widget else Gtk.Box.do_get_preferred_width(self))[0]
+
     def share(self, launchers, tray, kept):
-        """Widgets keep their whole width unless the launchers are then left with less than kept.
+        """Widgets keep their whole length unless the launchers are then left with less than kept.
 
         The button of the preferences is in neither, so it is always on the screen.
         """
         launchers.keep(kept)
         tray.keep(0)
-        fixed = Gtk.Box.do_get_preferred_width(self)[0] - launchers.get_preferred_width()[0]
+        fixed = self.shortest() - self.shortest(launchers)
         if not tray.get_visible():  # No widget yet: a player may still come.
             fixed += self.get_spacing()
         tray.keep(dock_width(self.available) - fixed - kept)
+
+
+class Column(Shelf):
+    """The same on a side edge: available is the height of the work area."""
+    def __init__(self, available):
+        super().__init__(available)
+        self.set_orientation(Gtk.Orientation.VERTICAL)
+
+    def do_get_preferred_width(self):
+        return Gtk.Box.do_get_preferred_width(self)
+
+    def do_get_preferred_height(self):
+        return self.limited(*Gtk.Box.do_get_preferred_height(self))
+
+    def do_get_preferred_height_for_width(self, width):
+        return self.limited(*Gtk.Box.do_get_preferred_height_for_width(self, width))
+
+    def shortest(self, widget=None):
+        return (widget.get_preferred_height() if widget
+                else Gtk.Box.do_get_preferred_height(self))[0]
 
 
 class Dock(Gtk.ApplicationWindow):
@@ -64,6 +92,7 @@ class Dock(Gtk.ApplicationWindow):
         self.traffic = None  # Created only while the network tile is enabled.
         self.entries = None  # The LauncherEntry subscription, while badges are enabled.
         self.clipboard = None  # Only while its tile is on; it outlives rebuilds to keep the history.
+        self.tips = None  # Only on a side edge, where GTK's own place for tooltips is taken.
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -174,6 +203,8 @@ class Dock(Gtk.ApplicationWindow):
         self.strut.close()
         if self.entries:
             self.entries.close()
+        if self.tips:
+            self.tips.close()
         self.themes.close()
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
@@ -205,13 +236,20 @@ class Dock(Gtk.ApplicationWindow):
         self.panel.present()
 
     def workarea(self):
-        monitor, _ = monitor_id(self.get_display(), self.prefs['monitor'])
+        return self.free_area(monitor_id(self.get_display(), self.prefs['monitor'])[0])
+
+    def free_area(self, monitor):
         # Mutter takes a moment to give the space back after the strut is removed.
         if self.strut.values or time.monotonic() < self.released + 1:
             cached = self.base.get(rect_tuple(monitor.get_geometry()))
             if cached:
                 return cached
         return monitor.get_workarea()
+
+    def beside_width(self):
+        """Width of the work area that a panel can use without covering the bar."""
+        taken = self.bounds[2] + GAP + PANEL_GAP if upright(self.prefs['edge']) else 0
+        return self.workarea().width - taken
 
     def monitors(self):
         display = self.get_display()
@@ -224,13 +262,13 @@ class Dock(Gtk.ApplicationWindow):
             return
         values = None
         if self.prefs['hide'] == 'none':
-            height = self.bounds[3]
-            if height <= 1:  # Not allocated yet.
+            depth = self.bounds[2 if upright(self.prefs['edge']) else 3]
+            if depth <= 1:  # Not allocated yet.
                 return
             monitor, _ = monitor_id(self.get_display(), self.prefs['monitor'])
             values = strut_values(rect_tuple(self.workarea()),
                                   [rect_tuple(m.get_geometry()) for m in self.monitors()],
-                                  self.prefs['edge'], height + GAP + CLEARANCE,
+                                  self.prefs['edge'], depth + GAP + CLEARANCE,
                                   monitor.get_scale_factor())
         if values is None:
             self.release_strut()
@@ -334,11 +372,16 @@ class Dock(Gtk.ApplicationWindow):
             _, px, py = pointer.get_position()
             monitor, _ = monitor_id(self.get_display(), self.prefs['monitor'])
             screen, area = monitor.get_geometry(), self.workarea()
+            column = upright(self.prefs['edge'])
+            start, length = (y, h) if column else (x, w)
             # Also counts while shown, or a pointer resting on a panel would make it blink.
             hover = reveal_hit(self.prefs['edge'], (screen.x, screen.y, screen.width, screen.height),
-                               (area.x, area.y, area.width, area.height), x, w, px, py)
+                               (area.x, area.y, area.width, area.height), start, length, px, py)
             if not self.hidden:
-                hover = hover or (x - 6 <= px <= x + w + 6 and y - 15 <= py <= y + h + 15)
+                # Further out across the bar, where the gap to the edge of the screen is.
+                beyond, above = (15, 6) if column else (6, 15)
+                hover = hover or (x - beyond <= px <= x + w + beyond
+                                  and y - above <= py <= y + h + above)
                 if hover:
                     self.grace = time.monotonic() + .45
         hide = should_hide(mode, full, overlap, hover or time.monotonic() < self.grace, busy)
@@ -403,8 +446,11 @@ class Dock(Gtk.ApplicationWindow):
         monitor, device = monitor_id(self.get_display(), self.saved['monitor'])
         prefs = resolve(self.saved, device, self.saved['monitor'])
         prefs['look'] = self.themes.look(prefs)  # A changed theme then rebuilds like any choice.
+        # Without our own strut, which after a change of edge is still there for a moment.
+        area = self.free_area(monitor)
+        length = area.height if upright(prefs['edge']) else area.width
         return (prefs,
-                (device, monitor.get_workarea().width, monitor.get_scale_factor(),
+                (device, length, monitor.get_scale_factor(),
                  self.get_screen().is_composited()))
 
     def appearance_changed(self):
@@ -447,8 +493,7 @@ class Dock(Gtk.ApplicationWindow):
         margin = self.margin
         # bounds is the visible bar; the window adds the shadow margin around it.
         width, height = max(1, rect.width - 2*margin), max(1, rect.height - 2*margin)
-        x = area.x + (area.width - width) // 2
-        y = area.y + GAP if self.prefs['edge'] == 'top' else area.y + area.height - height - GAP
+        x, y = placed(self.prefs['edge'], rect_tuple(area), (width, height), GAP)
         bounds = x, y, width, height
         if getattr(self, 'bounds', None) != bounds or not self.get_mapped():
             self.move(x - margin, y - margin)
@@ -468,7 +513,15 @@ class Dock(Gtk.ApplicationWindow):
             self.tray.destroy()
             self.get_child().destroy()
         self.prefs, self.built = self.layout()
-        shelf = dress(styled(Shelf(self.workarea().width), 'shelf'), self.prefs['look'])
+        column = upright(self.prefs['edge'])
+        area = self.workarea()
+        shelf = Column(area.height) if column else Shelf(area.width)
+        dress(styled(shelf, 'shelf', *(['side'] if column else [])), self.prefs['look'])
+        if column:
+            self.tips = self.tips or Tips(self)
+        elif self.tips:
+            self.tips.close()
+            self.tips = None
         if self.prefs['animations']:
             styled(shelf, 'motion')
         surface(shelf, self.prefs)
@@ -484,10 +537,12 @@ class Dock(Gtk.ApplicationWindow):
             self.entries.close()
             self.entries = None
         self.apps = Apps(self.prefs, self.error, self.entries, self.on_this_monitor)
-        launchers = Strip(self.apps)
+        launchers = Strip(self.apps, column)
+        if column:  # It scrolls the way an ordinary wheel turns, over the gaps at least.
+            launchers.connect('scroll-event', launchers.turn)
         shelf.add(launchers)
-        self.tray = Gtk.Box(spacing=shelf.get_spacing())
-        strip = Strip(self.tray)
+        self.tray = Gtk.Box(spacing=shelf.get_spacing(), orientation=shelf.get_orientation())
+        strip = Strip(self.tray, column)
         strip.connect('scroll-event', strip.turn)
         shelf.add(strip)
         # Set before the widgets are built, and even with all of them off: the panels read it.
@@ -500,9 +555,11 @@ class Dock(Gtk.ApplicationWindow):
             self.save_traffic()  # Turned off: nothing of it keeps running.
         if not self.prefs['clipboard']:
             self.clipboard = clipboard_service(self.clipboard, False)
-        shelf.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        shelf.add(rule(column))
         config = styled(Gtk.Button(tooltip_text='Preferências do Arara'), 'config')
         config.get_accessible().set_name('Preferências do Arara')
+        if column:
+            config.set_halign(Gtk.Align.CENTER)
         glyph = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
         glyph.set_size_request(38, 38)
         glyph.connect('draw', symbol)
