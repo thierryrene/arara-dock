@@ -56,11 +56,13 @@ The first published version.
   only. Content marked by a password manager is not kept.
 - Themes are data files. Ten are bundled, five of them new (Mata, Brasa, Areia, Lavanda, Transparente), and a
   `.json` file in `~/.config/arara-dock/themes/` adds one, reloaded when saved.
-- A Transparent theme (`transparente`): no bar behind the icons, a dark plate behind each tile so that its
-  text stays readable over light and dark backgrounds, and an outline around the running, active and
-  attention marks. The opacity and corner preferences apply to the plates.
-- An optional `floating` key in theme files, `false` by default, for a bar without a body. Existing theme
-  files are unaffected.
+- A Transparent theme (`transparente`): the bar has no body, edge or shadow, and the icons keep their
+  own soft shadow. Each tile except the pinned folders has a dark plate, so that its text stays readable over
+  light and dark backgrounds; the preferences button has no plate either. The running, active and attention
+  marks get a dark line around them. The opacity and corner preferences apply to the plates, but with the
+  dock on a side edge the plate of the player keeps its own corners.
+- An optional `floating` key in theme files, `false` by default, for a bar without a body, edge or
+  shadow. Existing theme files are unaffected.
 - `follow_system` with `theme_light` and `theme_dark`, and a choice of accent color (`accent`).
 - Hiding mode "Com janela maximizada" (`hide`: `dodge`): the dock leaves only while a maximized or
   full screen window would cover it.
@@ -95,8 +97,8 @@ The first published version.
 
 ### Changed
 
-- The `.deb` requires `librsvg2-common`, for the symbolic icons, and `python3-cairo`, which the code
-  imports directly.
+- The `.deb` requires `librsvg2-common`, for the symbolic icons, and `python3-cairo` and
+  `gir1.2-gdkpixbuf-2.0`, which the code imports directly.
 - The performance panel has two columns.
 - Maximised windows keep 6 px clear of the bar instead of touching it.
 - Panels open 10 px away from the bar, on any edge.
