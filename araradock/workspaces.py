@@ -11,11 +11,12 @@ class Workspaces(Gtk.Box):
         self.screen = screen or Wnck.Screen.get_default()
         self.screen.force_update()
         self.grid = Gtk.Grid(row_spacing=2, column_spacing=2)
-        self.area = Gtk.EventBox(visible_window=False)
+        self.area = Gtk.EventBox(visible_window=False, halign=Gtk.Align.CENTER,
+                                 valign=Gtk.Align.CENTER)
         self.area.add_events(Gdk.EventMask.SCROLL_MASK)
         self.area.add(self.grid)
         self.area.connect('scroll-event', self.scrolled)
-        self.add(self.area)
+        self.pack_start(self.area, True, True, 0)
         self.cells = []
         self.handlers = [self.screen.connect('workspace-created', self.reload),
                          self.screen.connect('workspace-destroyed', self.reload),

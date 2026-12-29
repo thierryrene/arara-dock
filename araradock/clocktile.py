@@ -15,11 +15,13 @@ class Clock(Gtk.Box):
         self.alarm = Alarm(self.tick)
         self.time = line('', 'number')
         self.date = line('', 'minor')
-        for label in (self.time, self.date):
+        # Together in the middle where the tile is given more height than they need.
+        for label, place in ((self.time, Gtk.Align.END), (self.date, Gtk.Align.START)):
+            label.set_valign(place)
             label.set_xalign(.5)
             # Fits "sáb 00/00", or "sáb 00" on a side edge, so the bar does not move.
             label.set_width_chars(5 if narrow else len(face(WIDEST)[1]))
-            self.add(label)
+            self.pack_start(label, True, True, 0)
         self.connect('destroy', self.closed)
         self.tick()
 
