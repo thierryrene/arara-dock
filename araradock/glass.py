@@ -410,9 +410,13 @@ def horizon(cr, w, h):
     cr.restore()
 
 
-def sample_tile(cr, theme, opacity):
-    """A clock on its plate, 44 by 32: all that the opacity changes on a bar without a body."""
-    rounded(cr, 0, 0, 44, 32, 7)
+# Radius of the plates for each choice of corners, as in the stylesheet.
+PLATE_CORNERS = {4: 3, 12: 9, 20: 14, 28: 18}
+
+
+def sample_tile(cr, theme, opacity, corners):
+    """A clock on its plate, 44 by 32: what opacity and corners change on a bar without a body."""
+    rounded(cr, 0, 0, 44, 32, PLATE_CORNERS[corners] * 32/44)  # On the bar it is 44 high.
     cr.set_source_rgba(*(n / 255 for n in theme.body), plate(theme, opacity))
     cr.fill()
     cr.select_font_face('Ubuntu', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
@@ -470,7 +474,7 @@ def miniature(area, cr, settings):
         cr.save()
         spot = (height/2-22, width-104) if column else (width-104, height/2-16)
         cr.translate(*spot)
-        sample_tile(cr, theme, opacity)
+        sample_tile(cr, theme, opacity, settings.read('corners'))
         cr.restore()
     spot = width-45, height/2-16
     cr.translate(*(spot[::-1] if column else spot))
