@@ -193,6 +193,11 @@ class UsedCheckout(unittest.TestCase):
     def deb(self, name):
         return Path(self.run_in_tree('tools/build-deb.sh', str(self.tmp / name)))
 
+    def unpacked(self, name):
+        root = self.tmp / (name + '-root')
+        subprocess.run(['dpkg-deb', '-x', str(self.deb(name)), str(root)], check=True)
+        return root / 'usr/lib/arara-dock'
+
     def test_portable_archive(self):
         clean = self.zip('clean').read_bytes()
         self.dirty()
@@ -204,6 +209,30 @@ class UsedCheckout(unittest.TestCase):
         clean = self.deb('clean').read_bytes()
         self.dirty()
         self.assertEqual(self.deb('used').read_bytes(), clean)
+
+    def test_stops_when_git_cannot_read_the_checkout(self):
+        self.dirty()
+        (self.tree / '.git/index').write_bytes(b'damaged')
+        for command in ([sys.executable, 'tools/package.py'], ['tools/build-deb.sh']):
+            done = subprocess.run([*command, str(self.tmp / 'out')], cwd=str(self.tree), env=self.env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            with self.subTest(command=command):
+                self.assertEqual((done.returncode, done.stdout), (1, ''))
+                self.assertIn('git does not list the files of this checkout', done.stderr)
+        self.assertEqual(list((self.tmp / 'out').iterdir()), [])
+
+    def test_a_checkout_without_the_git_command_uses_the_folder(self):
+        commands = self.tmp / 'bin'
+        commands.mkdir()
+        for path in Path('/usr/bin').iterdir():
+            if path.name != 'git':
+                (commands / path.name).symlink_to(path)
+        self.env['PATH'] = str(commands)
+        (self.tree / 'araradock/new.json').write_text('{}\n')
+        with ZipFile(self.zip('folder')) as archive:
+            self.assertIn('arara-dock/araradock/new.json', archive.namelist())
+        if shutil.which('dpkg-deb'):
+            self.assertTrue((self.unpacked('folder') / 'araradock/new.json').exists())
 
     def test_tracked_files_enter_as_they_are_on_disk(self):
         (self.tree / 'docs/extra é.md').write_text('added\n')

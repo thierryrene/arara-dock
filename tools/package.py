@@ -19,7 +19,11 @@ def tracked():
                               stderr=subprocess.DEVNULL)
     except OSError:
         return set()
-    return set(os.fsdecode(done.stdout).split('\0')) - {''} if done.returncode == 0 else set()
+    found = set(os.fsdecode(done.stdout).split('\0')) - {''} if done.returncode == 0 else set()
+    # Another owner or a damaged index: going through the folder would let the strays in.
+    if not found and (root / '.git').exists():
+        sys.exit('package: git does not list the files of this checkout; see git status')
+    return found
 
 
 # Read, not imported: an import would leave bytecode in the tree.

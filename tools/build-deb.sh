@@ -38,10 +38,14 @@ put() {  # mode source destination
 find araradock browser -type f ! -path '*/__pycache__/*' ! -name '*.py[co]' ! -name '.*' \
     ! -name '*~' ! -name '*.po' ! -name core ! -name 'core.[0-9]*' | sort > "$work/files"
 # A used checkout has notes and other strays that no pattern foresees. Without git, or with nothing
-# tracked here, as in the extracted zip, the folder itself is the list.
+# tracked here, as in the extracted zip, the folder itself is the list. When git is here but cannot
+# read this checkout (another owner, a damaged index), that would let the strays in, so stop.
 if git ls-files -z araradock browser > "$work/tracked" 2>/dev/null && [ -s "$work/tracked" ]; then
     tr '\0' '\n' < "$work/tracked" | sort -u | comm -12 "$work/files" - > "$work/both"
     mv "$work/both" "$work/files"
+elif [ -e .git ] && command -v git >/dev/null; then
+    echo 'build-deb: git does not list the files of this checkout; see git status' >&2
+    exit 1
 fi
 while IFS= read -r path; do
     put 644 "$path" "$lib/$path"
