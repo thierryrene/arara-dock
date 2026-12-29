@@ -15,6 +15,12 @@ from gi.repository import GLib
 from araradock import artwork, covers, lyrics
 from araradock.bounded import PIECE, bounded
 
+try:  # The player tile draws with pycairo, which the runner of the continuous integration does not have.
+    import cairo  # noqa: F401
+except ImportError:
+    cairo = None
+needs_tile = unittest.skipUnless(cairo, 'the player tile needs pycairo')
+
 ROOT = Path(__file__).resolve().parents[1]
 COVER = 'https://i.scdn.co/image/ab67616d0000b273'
 
@@ -168,6 +174,7 @@ class Decoding(unittest.TestCase):
             with patch('subprocess.run', **outcome):
                 self.assertIsNone(artwork.scaled(io.BytesIO(png(1500, 1500))))
 
+    @needs_tile
     def test_large_cover_leaves_no_memory_behind(self):
         """Through the player, from a file and from the network. Decoded here it would take 26 MiB."""
         with TemporaryDirectory() as folder:
@@ -194,6 +201,7 @@ print(json.dumps([widths, peak() - before]))
 
 
 class Imports(unittest.TestCase):
+    @needs_tile
     def test_local_cover_loads_no_http_client(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / 'cover.png'
