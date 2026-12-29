@@ -67,7 +67,8 @@ each one before publishing it: the graphical suite shows the real interface name
 the network panel, and the component suite the real process names in the performance panel. The
 panels it draws in both languages (`monitor-en.png`, `network-en.png` and the like) have the real
 names as well. For the documents, take the network panel from the component suite (`network.png`) and
-the performance panel from the graphical one (`monitor.png`).
+the performance panel from the graphical one (`monitor.png`). Only the list of processes is invented there:
+the memory, disk, uptime, temperature and battery are those of your machine.
 
 ### Package
 
