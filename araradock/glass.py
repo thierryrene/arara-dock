@@ -33,19 +33,21 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     top, low, tint = theme.body, theme.rim, theme.reflection
     white = (255, 255, 255)
     radius = min(corners, 16 if panel else height / 2)
-    alpha = body_alpha(theme, opacity, composited, panel)
+    alpha = 1 if panel else body_alpha(theme, opacity, composited)
+    glow = .5 if panel else 1  # The headings of a panel start where the light is strongest.
     if not composited:
         radius = 0
     rounded(cr, 0, 0, width, height, radius)
     cr.clip()
     cr.set_source(gradient(0, height, [(0, top, alpha), (.68, low, alpha), (1, top, alpha)]))
     cr.paint()
-    cr.set_source(gradient(0, height, [(0, white, .19), (.11, tint, .07), (.5, tint, .01),
-                                       (.89, white, .025), (1, white, .13)]))
+    cr.set_source(gradient(0, height, [(0, white, .19*glow), (.11, tint, .07*glow),
+                                       (.5, tint, .01*glow), (.89, white, .025*glow),
+                                       (1, white, .13*glow)]))
     cr.paint()
     # A broad, asymmetric reflection. No timer or animated noise.
-    cr.set_source(gradient(width, height * .25, [(0, tint, .12), (.27, tint, .015),
-                                                  (.7, white, .00), (1, tint, .105)]))
+    cr.set_source(gradient(width, height * .25, [(0, tint, .12*glow), (.27, tint, .015*glow),
+                                                  (.7, white, .00), (1, tint, .105*glow)]))
     cr.paint()
     # Light catches the convex edge at each end of the glass.
     if not panel and composited:
@@ -62,8 +64,11 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     cr.stroke()
     rounded(cr, .6, .6, width-1.2, height-1.2, max(0, radius-.6))
     cr.set_line_width(1)
-    cr.set_source(gradient(width*.28, height, [(0, white, .76), (.24, white, .35),
-                                                (.57, tint, .24), (.84, white, .55), (1, white, .31)]))
+    if panel and theme.mode == 'light':  # White is no edge for it over a white window.
+        cr.set_source_rgba(*(n / 255 for n in theme.text), .35)
+    else:
+        cr.set_source(gradient(width*.28, height, [
+            (0, white, .76), (.24, white, .35), (.57, tint, .24), (.84, white, .55), (1, white, .31)]))
     cr.stroke()
     cr.restore()
 

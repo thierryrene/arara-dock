@@ -1,4 +1,5 @@
 """Compact music and resource widgets, rendered by GTK and Cairo."""
+import io
 import math
 import os
 import stat
@@ -8,7 +9,8 @@ import cairo
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango
+from .appearance import tone
 from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
 from .edges import beside, upright
 from .glass import surface, rounded
@@ -74,7 +76,7 @@ class Panel(Gtk.Window):
         self.set_keep_above(True)
         self.set_title(tr('Arara • Detalhes'))
         styled(self, 'arara')
-        styled(box, 'panel')
+        tone(styled(box, 'panel'), look_of(parent.prefs).panel)
         surface(box, parent.prefs, panel=True)
         if self.get_screen().get_rgba_visual():
             self.set_visual(self.get_screen().get_rgba_visual())
@@ -141,14 +143,17 @@ def popup(anchor, box, narrow=None):
     return Panel(anchor, box, narrow=narrow)
 
 
-def graph(area, cr, series, color):
+def graph(area, cr, series):
+    """In the colour the stylesheet gives the area, which depends on the panel being light."""
+    context = area.get_style_context()
+    color = context.get_color(context.get_state())
     w, h = area.get_allocated_width(), area.get_allocated_height()
     cr.set_line_join(cairo.LINE_JOIN_ROUND)
     cr.set_line_width(1.8)
-    cr.set_source_rgba(*color, .2)
+    cr.set_source_rgba(color.red, color.green, color.blue, .2)
     cr.rectangle(0, h - 1, w, 1)
     cr.fill()
-    cr.set_source_rgb(*color)
+    Gdk.cairo_set_source_rgba(cr, color)
     length = 60 if w > 100 else 24
     segment = False
     for i, v in enumerate(list(series)[-length:][::-1]):
@@ -286,12 +291,12 @@ class Metrics(Gtk.Button):
 
     def build(self, box, width, height):
         widgets = []
-        for title, series, color in self.rows:
+        for title, series, _ in self.rows:
             row = Gtk.Box(spacing=8)
             row.add(line(title, 'minor'))
-            curve = Gtk.DrawingArea()
+            curve = styled(Gtk.DrawingArea(), 'curve', title.lower())
             curve.set_size_request(width, height)
-            curve.connect('draw', graph, series, color)
+            curve.connect('draw', graph, series)
             row.add(curve)
             value = styled(Gtk.Label(width_chars=4, xalign=1), 'number')
             row.add(value)
@@ -488,8 +493,7 @@ def volume(size):
 PERIODS = (later('H'), later('S'), later('M'))
 
 
-DIRECTIONS = (('↓', later('Download'), 'download', (.33, .93, .78)),
-              ('↑', later('Upload'), 'upload', (.44, .74, 1)))
+DIRECTIONS = (('↓', later('Download'), 'download'), ('↑', later('Upload'), 'upload'))
 
 
 def reserved(value, template):
@@ -531,7 +535,7 @@ class Network(Gtk.Button):
         rates = column(0)
         rates.set_homogeneous(True)
         self.compact = []
-        for arrow, _, kind, _ in DIRECTIONS:
+        for arrow, _, kind in DIRECTIONS:
             if narrow:
                 row = Gtk.Box(spacing=1)
                 row.add(line(arrow, kind))
@@ -616,9 +620,9 @@ class Network(Gtk.Button):
         return max([125 if self.bits else 1024] + [v for series in (self.traffic.down, self.traffic.up)
                              for v in series if v is not None])
 
-    def curve(self, area, cr, series, color):
+    def curve(self, area, cr, series):
         top = self.scale()
-        graph(area, cr, [None if v is None else 100 * v / top for v in series], color)
+        graph(area, cr, [None if v is None else 100 * v / top for v in series])
 
     def expand(self, *_):
         if self.pop:
@@ -631,14 +635,14 @@ class Network(Gtk.Button):
         if self.bits:
             box.add(line(tr('Valores em bits (base 1000): divida por 8 para obter bytes.'), 'minor'))
         self.curves = []
-        for (arrow, title, kind, color), series in zip(DIRECTIONS, (traffic.down, traffic.up)):
+        for (arrow, title, kind), series in zip(DIRECTIONS, (traffic.down, traffic.up)):
             row = Gtk.Box(spacing=8)
             row.add(line(arrow, kind))
-            area = Gtk.DrawingArea()
+            area = styled(Gtk.DrawingArea(), 'curve', kind)
             area.set_size_request(330, 46)
             area.get_accessible().set_name(tr('Gráfico de {name}').format(
                 name=tr(title).lower()))
-            area.connect('draw', self.curve, series, color)
+            area.connect('draw', self.curve, series)
             row.add(area)
             box.add(row)
             self.curves.append(area)
@@ -888,6 +892,7 @@ class Music(Gtk.Box):
             self.loading.cancel()
         if not url:
             return
+        from .artwork import scaled
         from .covers import download, LIMIT, COVER
         path = Gio.File.new_for_uri(url).get_path() if url.startswith('file:///') else None
         if not path and not (self.remote and COVER.fullmatch(url)):
@@ -899,14 +904,15 @@ class Music(Gtk.Box):
                     info = os.stat(path)
                     if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT:
                         return
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 400, 400, True)
+                    with open(path, 'rb', buffering=0) as stream:
+                        pixbuf = scaled(stream)
                 else:
                     data = download(url)
                     if not data:
                         return
-                    stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data))
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 400, 400, True, None)
-                GLib.idle_add(loaded, pixbuf)
+                    pixbuf = scaled(io.BytesIO(data))
+                if pixbuf:
+                    GLib.idle_add(loaded, pixbuf)
             except (GLib.Error, OSError, ValueError):
                 return
 
