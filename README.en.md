@@ -20,7 +20,7 @@
 
 </div>
 
-> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The figures in the network panel, the counters on the icons, the charge on the battery tile and every reading in the picture of the Transparent theme are made up too. The other readings come from the machine that ran the tests, and the data totals on the bar cover only that run. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
+> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The numbers are made up too: the readings of CPU, memory, network and battery, the data totals and the counters on the icons. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
 
 ## Why it exists
 
@@ -159,7 +159,7 @@ Lyrics come from [LRCLIB](https://lrclib.net), an open lyrics database. Turn on 
 
 Spotify's own lyrics are not used, because Spotify has no public API for them. There is no like button and no link to your Spotify account.
 
-The dock reads playback information from MPRIS and never captures audio. A cover of more than 36 million pixels (6000x6000) is not shown.
+The dock reads playback information from MPRIS and never captures audio. A cover of more than 36 million pixels (6000x6000) is not shown, nor is one that takes more than 10 seconds to decode.
 
 ### System load
 
@@ -245,7 +245,7 @@ The click opens the overview, one step away from the grid, when the shortcut can
 - the shortcut has no Super, Ctrl or Alt, and is not a function or media key;
 - the key of the shortcut is not in the keyboard layout in use (the letters A to Z also work in layouts such as Greek and Russian);
 - you are holding Shift, Ctrl, Alt or Super;
-- the libXtst library, which the [`.deb` package](#the-deb-package) recommends, is missing.
+- the libXtst library, from the package `libxtst6`, which the [`.deb`](#the-deb-package) recommends, is missing.
 
 If nothing works, the dock says why. On other desktops, such as KDE, XFCE and Budgie, the button is not shown, and its option is disabled in the preferences.
 
@@ -393,7 +393,7 @@ Want to help with another language? See [how to translate](CONTRIBUTING.md#trans
 
 - **No telemetry**, and no capture of the screen for the glass effect.
 - **Window previews read the contents of other windows.** To draw the thumbnails, the dock reads the windows of the app whose panel is open. This happens on your computer and only while that panel is open: once when it opens, then once per second, and again if its list of windows changes. Each reading is scaled down right away. Only the small copy is kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent anywhere.
-- **The highlight reads the window at full size.** While a window is highlighted on the screen, a whole picture of it, and only of it, is kept in the memory of the X server. It is read when the highlight starts and at most once per second while it lasts. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
+- **The highlight reads the window at full size.** While a window is highlighted on the screen, a whole picture of it, and only of it, is kept in the memory of the X server. The window is read when the highlight starts, once per second while it lasts and again shortly after it moves or changes size. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
 - **Private browser windows appear in thumbnails like any other window.** X11 does not tell the dock which ones are private. Previews are on by default; to stop them, turn off **Window previews in the panel** under **Behavior**.
 - **Process names only.** While the performance panel is open, the dock reads the name and the CPU and memory counters of each process, never its command line.
 - **Traffic totals stay on this computer.** The network tile saves the bytes received and sent per day in `~/.local/share/arara-dock/traffic.json`, a file only your user can read, for about 400 days. It records amounts, never sites or programs, and is never sent anywhere.
@@ -444,9 +444,9 @@ If you would rather build the package, run `tools/build-deb.sh` in the project f
 
 The package installs the `arara-dock` command and the entry in the applications menu. On installation, the Python of your machine compiles the modules to bytecode, which saved about 45 ms per start on the development machine. They are compiled again when an upgrade of Ubuntu changes the Python version. Removing the package deletes those files too.
 
-**What was tested:** before each release, continuous integration installs the package with `apt` in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
+**What was tested:** before each release, continuous integration installs the package with `apt`, without the recommended packages, in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
 
-The zip on the same page is the project folder, to run without installing. It does not install the requirements above. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not open or run it.
+The zip on the same page is the project folder, to run without installing. It does not install the requirements above, or `libxtst6`. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not open or run it.
 
 - **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the dock from the folder.
 - **After upgrading the package**, quit the dock and open it again: the one that is open stays on the previous version. If you use the browser extension, register the browser again to renew the copy of the bridge.
@@ -584,6 +584,7 @@ Medians of three 20-second runs on 28 December 2026, in a nested X server, with 
 **What works all the time, in the default configuration,** is the CPU and memory tile, the network tile and the full screen check, once per second each. The network totals come from memory, and the history is written at most once a minute.
 
 **A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted.
+
 **Everything else waits for signals.** Counters, trash, themes and windows only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
 
 **Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.

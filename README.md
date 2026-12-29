@@ -20,7 +20,7 @@
 
 </div>
 
-> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números do painel de rede, os contadores sobre os ícones, a carga no bloco de bateria e todas as leituras na imagem do tema Transparente também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
+> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números também são inventados: as leituras de CPU, memória, rede e bateria, os totais de consumo e os contadores sobre os ícones.
 
 ## Por que existe
 
@@ -159,7 +159,7 @@ As letras vêm do [LRCLIB](https://lrclib.net), um banco de letras aberto. Ligue
 
 As letras do próprio Spotify não são usadas, porque ele não oferece uma API pública para isso. Não há botão de curtir nem ligação com a sua conta do Spotify.
 
-O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio. Uma capa com mais de 36 milhões de pixels (6000x6000) não é exibida.
+O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio. Uma capa com mais de 36 milhões de pixels (6000x6000) não é exibida, nem uma que leve mais de 10 segundos para ser decodificada.
 
 ### Uso do sistema
 
@@ -245,7 +245,7 @@ O clique abre a visão geral, a um passo da grade, quando o atalho não pode ser
 - o atalho não tem Super, Ctrl nem Alt, e não é uma tecla de função ou de mídia;
 - a tecla do atalho não existe no layout de teclado em uso (as letras de A a Z funcionam também em layouts como o grego e o russo);
 - você está segurando Shift, Ctrl, Alt ou Super;
-- falta a biblioteca libXtst, que o [pacote `.deb`](#pacote-deb) recomenda.
+- falta a biblioteca libXtst, do pacote `libxtst6`, que o [`.deb`](#pacote-deb) recomenda.
 
 Se nada funcionar, o dock diz o motivo. Em outros ambientes, como KDE, XFCE e Budgie, o botão não aparece, e a opção fica desabilitada nas preferências.
 
@@ -393,7 +393,7 @@ Quer ajudar com outro idioma? Veja [como traduzir](CONTRIBUTING.md#translations)
 
 - **Sem telemetria** e sem captura da tela para o efeito de vidro.
 - **As prévias leem o conteúdo de outras janelas.** Para desenhar as miniaturas, o dock lê as janelas do aplicativo cujo painel está aberto. Isso acontece no seu computador e só enquanto esse painel está aberto: uma vez ao abrir, depois uma vez por segundo, e de novo se a lista de janelas mudar. Cada leitura é reduzida na hora. Só a cópia pequena fica guardada, em memória, e é descartada quando o painel fecha. Nada é gravado em disco nem enviado a lugar nenhum.
-- **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, uma imagem inteira dela, e só dela, fica na memória do servidor X. A leitura acontece quando o destaque começa e, enquanto ele durar, no máximo uma vez por segundo. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
+- **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, uma imagem inteira dela, e só dela, fica na memória do servidor X. A janela é lida quando o destaque começa, uma vez por segundo enquanto ele dura e de novo logo depois que ela se move ou muda de tamanho. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
 - **Janelas privadas do navegador aparecem nas miniaturas como qualquer outra.** O X11 não informa ao dock quais são privadas. As prévias vêm ligadas; para não usá-las, desligue **Prévia das janelas no painel** na aba **Interação**.
 - **Só o nome dos processos.** Com o painel de desempenho aberto, o dock lê o nome e os contadores de CPU e memória de cada processo, nunca a linha de comando.
 - **Os totais de rede ficam neste computador.** O widget de rede grava os bytes recebidos e enviados por dia em `~/.local/share/arara-dock/traffic.json`, um arquivo que só o seu usuário pode ler, por cerca de 400 dias. Ele registra quantidades, nunca sites nem programas, e não é enviado a lugar nenhum.
@@ -444,9 +444,9 @@ Se preferir gerar o pacote, rode `tools/build-deb.sh` na pasta do projeto. O com
 
 O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na instalação, os módulos são compilados para bytecode pelo Python da sua máquina, o que poupou cerca de 45 ms por abertura na máquina de desenvolvimento. Eles são compilados de novo quando uma atualização do Ubuntu troca a versão do Python. Remover o pacote apaga também esses arquivos.
 
-**O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt` em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
+**O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt`, sem os pacotes recomendados, em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
 
-O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima. A integração contínua o monta duas vezes, confere que as cópias são idênticas e calcula a soma SHA-256, mas não o abre nem o executa.
+O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima, nem a `libxtst6`. A integração contínua o monta duas vezes, confere que as cópias são idênticas e calcula a soma SHA-256, mas não o abre nem o executa.
 
 - **Se você já usava o dock a partir da pasta**, rode antes `./integrar uninstall` nela. Os atalhos antigos têm prioridade sobre os do pacote e continuariam abrindo o dock a partir da pasta.
 - **Depois de atualizar o pacote**, encerre o dock e abra-o de novo: o que está aberto continua na versão anterior. Se usa a extensão do navegador, registre o navegador de novo para renovar a cópia da ponte.
@@ -584,6 +584,7 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, em um servid
 **O que trabalha o tempo todo, na configuração padrão,** são o bloco de CPU e memória, o de rede e a verificação de tela cheia, uma vez por segundo cada. Os totais de rede vêm da memória, e o histórico é gravado no máximo uma vez por minuto.
 
 **Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque.
+
 **O resto espera por sinais.** Contadores, lixeira, temas e janelas só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
 
 **Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
