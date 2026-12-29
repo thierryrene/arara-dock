@@ -140,5 +140,117 @@ class Archives(unittest.TestCase):
                          (self.palettes, self.catalogs, self.messages))
 
 
+@unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
+                     'no sources or no dpkg-deb')
+class MaintainerScripts(unittest.TestCase):
+    """The bytecode of the installed package, made and removed by postinst and prerm.
+
+    dpkg names another root folder in DPKG_ROOT, so no test needs root or touches the system.
+    """
+    @classmethod
+    def setUpClass(cls):
+        folder = TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.tmp = Path(folder.name).resolve()
+        cls.deb = subprocess.run([str(ROOT / 'tools/build-deb.sh'), str(cls.tmp)], check=True,
+                                 stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+
+    def setUp(self):
+        folder = TemporaryDirectory(dir=str(self.tmp))
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / 'root'
+        self.lib = self.root / 'usr/lib/arara-dock'
+        self.init = self.lib / 'araradock/__init__.py'
+
+    def unpack(self):
+        subprocess.run(['dpkg-deb', '-R', self.deb, str(self.root)], check=True)
+
+    def script(self, name, *args):
+        done = subprocess.run([str(self.root / 'DEBIAN' / name), *args], stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, universal_newlines=True,
+                              env={'PATH': os.environ['PATH'], 'DPKG_ROOT': str(self.root)})
+        self.assertEqual(done.returncode, 0, done.stdout)
+        return done.stdout
+
+    def modules(self):
+        return {path.relative_to(self.lib).with_suffix('') for path in self.lib.rglob('*.py')}
+
+    def compiled(self):
+        return {path.parent.parent.relative_to(self.lib) / path.name.split('.')[0]
+                for path in self.lib.rglob('*.pyc')}
+
+    def test_only_these_two_scripts_and_no_bytecode_inside(self):
+        self.unpack()
+        control = {path.name: path.stat().st_mode & 0o777 for path in (self.root / 'DEBIAN').iterdir()}
+        self.assertEqual(control, dict(control=0o644, md5sums=0o644, postinst=0o755, prerm=0o755))
+        for name in ('postinst', 'prerm'):
+            subprocess.run(['sh', '-n', str(self.root / 'DEBIAN' / name)], check=True)
+        self.assertTrue(self.modules())
+        self.assertEqual(self.compiled(), set())
+        self.assertEqual(list(self.root.rglob('__pycache__')), [])
+
+    def test_compiles_every_module_and_removes_all_of_it(self):
+        self.unpack()
+        before = sorted(self.root.rglob('*'))
+        self.assertEqual(self.script('postinst', 'configure', ''), '')
+        self.assertEqual(self.compiled(), self.modules())
+        # Left by the Python the system had before a distribution upgrade.
+        (self.init.parent / '__pycache__/dock.cpython-30.pyc').write_bytes(b'')
+        self.script('prerm', 'remove')
+        self.assertEqual(sorted(self.root.rglob('*')), before)
+
+    def test_a_module_that_does_not_compile_is_not_fatal(self):
+        self.unpack()
+        (self.lib / 'araradock/newer.py').write_text('match = = 1\n')
+        self.assertIn('newer.py', self.script('postinst', 'configure', ''))
+        self.assertEqual(self.modules() - self.compiled(), {Path('araradock/newer')})
+
+    def test_removal_survives_a_missing_folder(self):
+        self.unpack()
+        shutil.rmtree(str(self.lib))
+        self.script('prerm', 'remove')
+
+    def dpkg(self, *args):
+        done = subprocess.run(
+            ['fakeroot', 'dpkg', '--root=' + str(self.root), '--log=/dev/null',
+             '--force-script-chrootless', '--force-bad-path', '--force-depends', *args],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def version(self):
+        return subprocess.run([sys.executable, str(self.lib / 'arara-dock'), '--version'], check=True,
+                              stdout=subprocess.PIPE, universal_newlines=True).stdout.split()[-1]
+
+    @unittest.skipUnless(shutil.which('dpkg') and shutil.which('fakeroot'), 'no dpkg or no fakeroot')
+    def test_dpkg_installs_upgrades_and_removes(self):
+        """The real dpkg, on an empty folder with its own database."""
+        (self.root / 'var/lib/dpkg/updates').mkdir(parents=True)
+        (self.root / 'var/lib/dpkg/info').mkdir()
+        (self.root / 'var/lib/dpkg/status').write_text('')
+        self.dpkg('--install', self.deb)
+        self.assertEqual(self.compiled(), self.modules())
+        self.assertEqual(self.version(), __version__)
+
+        # Same size and timestamp, as every build gives: stale bytecode would pass for current.
+        following = re.sub(r'\d', '9', __version__)
+        tree = self.root.parent / 'following'
+        subprocess.run(['dpkg-deb', '-R', self.deb, str(tree)], check=True)
+        for path, old in ((tree / 'usr/lib/arara-dock/araradock/__init__.py', "'%s'"),
+                          (tree / 'DEBIAN/control', 'Version: %s\n')):
+            times = path.stat()
+            text = path.read_text()
+            self.assertIn(old % __version__, text)
+            path.write_text(text.replace(old % __version__, old % following))
+            os.utime(str(path), ns=(times.st_atime_ns, times.st_mtime_ns))
+        subprocess.run(['dpkg-deb', '-b', str(tree), str(tree) + '.deb'], check=True,
+                       stdout=subprocess.DEVNULL)
+        self.dpkg('--install', str(tree) + '.deb')
+        self.assertEqual(self.compiled(), self.modules())
+        self.assertEqual(self.version(), following)
+
+        self.dpkg('--remove', 'arara-dock')
+        self.assertEqual([path for path in self.root.rglob('*') if 'arara' in path.name.lower()], [])
+
+
 if __name__ == '__main__':
     unittest.main()
