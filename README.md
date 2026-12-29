@@ -579,7 +579,7 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o códig
 | Dock na borda esquerda | 0,2% | 6 | 53,0 MiB | 24,4 MiB |
 | Todos os blocos ligados | 0,3% | 6 | 62,3 MiB | 27,5 MiB |
 
-"Recursos mais novos" são, nesta tabela, os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. O botão da grade e as mudanças de memória da 0.2.0 não entraram nela. Em repouso, eles não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
+"Recursos mais novos" são, nesta tabela, os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. O botão da grade e as mudanças de memória da 0.2.0 não entraram nela. Em repouso, os recursos mais novos da tabela não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
 
 **O que trabalha o tempo todo, na configuração padrão,** são o bloco de CPU e memória, o de rede e a verificação de tela cheia, uma vez por segundo cada. Os totais de rede vêm da memória, e o histórico é gravado no máximo uma vez por minuto.
 

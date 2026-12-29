@@ -579,7 +579,7 @@ Medians of three 20-second runs on 28 December 2026, with the code from before 0
 | Dock on the left edge | 0.2% | 6 | 53.0 MiB | 24.4 MiB |
 | Every tile on | 0.3% | 6 | 62.3 MiB | 27.5 MiB |
 
-In this table, "the newest features" are the bouncing icons, the window highlight, the side edges and the language. The grid button and the memory changes of 0.2.0 are not in it. When idle, they cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
+In this table, "the newest features" are the bouncing icons, the window highlight, the side edges and the language. The grid button and the memory changes of 0.2.0 are not in it. When idle, the newest features of the table cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
 
 **What works all the time, in the default configuration,** is the CPU and memory tile, the network tile and the full screen check, once per second each. The network totals come from memory, and the history is written at most once a minute.
 
