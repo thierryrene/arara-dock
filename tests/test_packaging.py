@@ -210,6 +210,20 @@ class UsedCheckout(unittest.TestCase):
         self.dirty()
         self.assertEqual(self.deb('used').read_bytes(), clean)
 
+    def test_ignores_another_repository_named_in_the_environment(self):
+        clean = self.zip('clean').read_bytes()
+        package = self.deb('clean').read_bytes() if shutil.which('dpkg-deb') else None
+        self.dirty()
+        other = self.tmp / 'other'
+        (other / 'araradock').mkdir(parents=True)
+        (other / 'araradock/dock.py').write_text('')
+        for command in (['init', '-q'], ['add', '.']):
+            subprocess.run(['git', *command], cwd=str(other), env=self.env, check=True)
+        self.env['GIT_DIR'] = str(other / '.git')
+        self.assertEqual(self.zip('used').read_bytes(), clean)
+        if package:
+            self.assertEqual(self.deb('used').read_bytes(), package)
+
     def test_stops_when_git_cannot_read_the_checkout(self):
         self.dirty()
         (self.tree / '.git/index').write_bytes(b'damaged')

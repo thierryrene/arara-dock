@@ -14,8 +14,10 @@ root = Path(__file__).resolve().parents[1]
 
 def tracked():
     """Paths git knows here; empty without git or outside a checkout, as in the extracted zip."""
+    # These may name another repository.
+    env = {k: v for k, v in os.environ.items() if k not in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE')}
     try:
-        done = subprocess.run(['git', 'ls-files', '-z'], cwd=str(root), stdout=subprocess.PIPE,
+        done = subprocess.run(['git', 'ls-files', '-z'], cwd=str(root), env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL)
     except OSError:
         return set()

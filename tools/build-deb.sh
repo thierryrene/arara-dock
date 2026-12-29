@@ -4,6 +4,7 @@
 # The same sources and SOURCE_DATE_EPOCH give the same bytes. In a git checkout only tracked files enter.
 set -eu
 export LC_ALL=C
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE  # They may name another repository.
 umask 022
 
 root=$(cd "$(dirname "$0")/.." && pwd)
