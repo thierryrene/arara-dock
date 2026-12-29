@@ -187,15 +187,40 @@ class SideEdges:
             windows.stop()
 
     @contextmanager
-    def short_screen(self, height):
+    def short_screen(self, height, width=None):
         real = self.dock.workarea()
 
         def workarea():
             area = Gdk.Rectangle()
-            area.x, area.y, area.width, area.height = real.x, real.y, real.width, height
+            area.x, area.y, area.width, area.height = real.x, real.y, width or real.width, height
             return area
         with patch.object(self.dock, 'workarea', workarea):
             yield
+
+    def test_performance_panel_fits_beside_the_bar_of_a_narrow_screen(self):
+        dock = self.dock
+        level, tall = Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL
+        for edge, size, zoom, (width, height), form in (
+                ('left', 42, 130, (800, 584), level), ('right', 52, 150, (800, 584), level),
+                ('left', 52, 150, (540, 933), tall), ('right', 42, 130, (720, 500), tall)):
+            with self.subTest(edge=edge, width=width, height=height), \
+                    self.short_screen(height, width):
+                self.column(edge, size=size, zoom=zoom)
+                metrics, area, bar = dock.metrics, dock.workarea(), dock.bounds
+                metrics.clicked()
+                x, y, wide, high = self.opened(metrics, metrics.pop)
+                capture(metrics.pop, 'side-monitor-%s-%d' % (edge, width))
+                self.assertEqual(x - bar[0] - bar[2] if edge == 'left' else bar[0] - x - wide,
+                                 PANEL_GAP)
+                self.assertTrue(area.x <= x and x + wide <= area.x + width)
+                self.assertTrue(area.y <= y and y + high <= area.y + height)
+                self.assertEqual(metrics.columns.get_orientation(), form)
+                for part in filter(Gtk.Widget.get_visible, (
+                        part for side in metrics.columns.get_children()
+                        for part in descendants(side))):
+                    self.assertGreaterEqual(part.get_allocated_width(),
+                                            part.get_preferred_width()[0], part)
+                metrics.pop.destroy()
 
     def test_a_column_taller_than_the_screen_scrolls(self):
         dock = self.dock

@@ -9,7 +9,7 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
-from .edges import beside
+from .edges import beside, upright
 from .glass import surface, rounded
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
@@ -52,7 +52,8 @@ PANEL_GAP = 10  # between the bar and a panel: clear of the bar's shadow, on any
 
 class Panel(Gtk.Window):
     """A real transient: GTK 3 popovers can be clipped by a narrow dock."""
-    def __init__(self, anchor, box, passive=False):
+    def __init__(self, anchor, box, passive=False, narrow=None):
+        """narrow(missing) is called for a box that many pixels too wide to fit beside the bar."""
         parent = anchor.get_toplevel()
         super().__init__(transient_for=parent, decorated=False, resizable=False,
                          destroy_with_parent=True, skip_taskbar_hint=True, skip_pager_hint=True)
@@ -69,6 +70,11 @@ class Panel(Gtk.Window):
         if self.get_screen().get_rgba_visual():
             self.set_visual(self.get_screen().get_rgba_visual())
         self.add(box)
+        if narrow and upright(parent.prefs['edge']):
+            box.show_all()  # What is hidden has no width.
+            missing = self.get_preferred_width()[1] - parent.beside_width()
+            if missing > 0:
+                narrow(missing)
         self.connect('size-allocate', self.place)
         self.connect("focus-out-event", self.dismiss)
         self.connect('key-press-event', self.key)
@@ -109,8 +115,8 @@ class Panel(Gtk.Window):
                           PANEL_GAP, (area.x, area.y, area.width, area.height)))
 
 
-def popup(anchor, box):
-    return Panel(anchor, box)
+def popup(anchor, box, narrow=None):
+    return Panel(anchor, box, narrow=narrow)
 
 
 def graph(area, cr, series, color):
@@ -182,6 +188,10 @@ def system_lines(m, rate_text=speed):
             disk,
             m.network and f'↓ {rate_text(m.network[0])}   ↑ {rate_text(m.network[1])}',
             battery]
+
+
+CURVE = 237  # width of a graph in the performance panel
+SHORTEST = 200  # and the least that still shows its minute
 
 
 class Metrics(Gtk.Button):
@@ -271,7 +281,7 @@ class Metrics(Gtk.Button):
         box.add(line('Desempenho', 'heading'))
         box.add(line('Últimas 60 amostras  ·  intervalo de 1 s', 'minor'))
         self.monitor.open_details()
-        self.detail = self.build(box, 237, 57)
+        self.detail = self.build(box, CURVE, 57)
         self.usage = line('', 'minor')
         box.add(self.usage)
         self.extra = line('', 'minor')
@@ -285,12 +295,31 @@ class Metrics(Gtk.Button):
         scroll.set_min_content_height(min(152, max(1,(len(self.monitor.cores) + 3)//4) * 39))
         scroll.add(self.grid)
         box.add(scroll)
-        columns = Gtk.Box(spacing=24)  # Side by side, to stay short on a 1080 px screen.
+        self.columns = columns = Gtk.Box(spacing=24)  # Side by side, to stay short on 1080 px.
         columns.add(box)
         columns.add(self.build_system())
         self.refresh()
-        self.pop = popup(self, columns)
+        holder = Gtk.Box()
+        holder.add(columns)
+        self.pop = popup(self, holder, self.narrow)
         self.pop.connect('destroy', self.closed)
+
+    def narrow(self, missing):
+        """Shorter graphs if that is enough, or else one column over the other, scrolling."""
+        if CURVE - missing >= SHORTEST:
+            for _, curve, _ in self.detail:
+                curve.set_size_request(CURVE - missing, 57)
+            return
+        holder = self.columns.get_parent()
+        holder.remove(self.columns)
+        self.columns.set_orientation(Gtk.Orientation.VERTICAL)
+        self.columns.set_margin_end(6)  # Room for the scroll bar.
+        scroll = Gtk.ScrolledWindow(propagate_natural_height=True)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        # The padding of the panel, above and below, is not part of what scrolls.
+        scroll.set_max_content_height(self.get_toplevel().workarea().height - 40)
+        scroll.add(self.columns)
+        holder.add(scroll)
 
     def build_system(self):
         side = column(8)
@@ -342,7 +371,7 @@ class Metrics(Gtk.Button):
             value.set_visible(bool(text))
 
     def closed(self, *_):
-        self.pop, self.detail = None, []
+        self.pop, self.columns, self.detail = None, None, []
 
     def refresh(self):
         current = tuple(None if not series or series[-1] is None else round(series[-1])
