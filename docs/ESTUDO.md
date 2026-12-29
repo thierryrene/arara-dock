@@ -80,7 +80,7 @@ Janela detectada em mediana de 226 ms nas duas versões. CPU nova variou de 0,1 
 - **Médio · core.py, Monitor.sample:** os núcleos, swap e PSI eram calculados o tempo todo. O resumo calcula apenas totais, e a abertura inicia a série por núcleo sem duplicar o histórico. O primeiro percentual por núcleo aguarda dois pontos. A leitura de CPU/RAM e os avisos continuam com o dock escondido, mas a visualização só é redesenhada quando visível.
 - **Baixo · widgets.py, Music:** módulos de rede e executor de capas são carregados sob demanda. O módulo da letra é carregado junto com os widgets, mas o cliente HTTP só entra no primeiro pedido, com a letra ligada. O player expandido avança uma vez por segundo e a resposta inicial de posição atualiza a barra sem esperar o próximo ciclo. O modo compacto não consulta posição.
 - **Baixo · apps.py, reload:** preservar grupos que continuam com os mesmos XIDs evita refazer ícones e botões ao abrir outra janela. A suíte valida a identidade do primeiro lançador e o encerramento dos testes sem segurar Wnck.Window.
-- **Visual · glass.py:** borda, reflexos e transparência reais via canal alfa do compositor. O material não lê pixels de outros apps; quem lê, desde 2026-12-28, são só as [prévias de janelas](#prévias-de-janelas-e-processos--2026-12-28). Não há desfoque de fundo do sistema nem dependência de extensões do GNOME. A prévia do dock nas preferências é uma ilustração, não uma captura da mesa.
+- **Visual · glass.py:** borda, reflexos e transparência reais via canal alfa do compositor. O material não lê pixels de outros apps; quem lê, desde 2026-12-28, são só as [prévias de janelas](#prévias-de-janelas-e-processos--2026-12-28) e o [destaque](#saltos-destaque-bordas-e-idioma--2026-12-28) da janela escolhida nelas. Não há desfoque de fundo do sistema nem dependência de extensões do GNOME. A prévia do dock nas preferências é uma ilustração, não uma captura da mesa.
 
 ## Medição de 2026-12-27
 
@@ -222,3 +222,64 @@ Três rodadas de 20 s por estado, intercaladas entre a versão anterior (`main`,
 - **`hide=dodge`:** 8 trocas por segundo em vez de 6, em todas as rodadas. Um ensaio à parte contou as chamadas da verificação de visibilidade: uma por abertura e nenhuma depois, sem timer. A origem das duas trocas a mais não foi isolada. O estado com uma janela maximizada cobrindo o dock não foi medido aqui.
 
 Nada disso foi medido na sessão real, nem com pastas na barra, contadores chegando ou textos sendo copiados.
+
+## Saltos, destaque, bordas e idioma · 2026-12-28
+
+### Como funciona, e quando roda
+
+| Recurso | Em repouso | O que o faz trabalhar |
+|---|---|---|
+| Ícones que saltam (`bounce.py`, `bouncer.py`) | nada: sem ícone no ar, não há relógio de quadros nem desenho a mais | abrir um aplicativo ou um pedido de atenção; cada salto dura 0,65 s, até a janela aparecer ou por sete saltos, e três por pedido |
+| Destaque da janela (`peek.py`, `veil.py`) | nada, mesmo com o painel aberto e o ponteiro fora dos cartões | 250 ms sobre um cartão, ou 80 ms ao trocar de cartão ou usar as setas; depois, uma leitura por segundo |
+| Bordas laterais (`edges.py`, `tips.py`) | nada a mais que em cima ou embaixo | montar o dock e abrir painéis, menus e dicas |
+| Idioma (`i18n.py`) | nada: o catálogo é lido uma vez, ao abrir ou trocar a opção | cada texto exibido custa uma consulta a um dicionário em memória |
+
+- **Salto.** O ícone no ar é desenhado pela janela do dock, sobre a barra e a margem da sombra, porque a lista de aplicativos corta o que sai dela. O tamanho da janela, a posição e a reserva de espaço não mudam. A altura é limitada pelo espaço que sobra até o fim da janela; com a ampliação ligada, sobra menos.
+- **Destaque.** Uma janela sem foco nem entrada cobre os monitores em que a janela escolhida está, menos a barra e o painel, e desenha nela uma cópia da janela no lugar real. A cópia é lida pela libX11 no tamanho real, com a barra de título, e a anterior é descartada a cada nova leitura. Nenhuma janela alheia é movida, elevada ou focada. Sem compositor não há destaque, como nas prévias.
+- **Bordas.** As contas são feitas para uma barra em cima ou embaixo; a lateral é a mesma conta espelhada na diagonal. A reserva usa os quatro lados do `_NET_WM_STRUT_PARTIAL` e não existe em uma borda que dois monitores dividem.
+- **Idioma.** Os textos do código são em português. O inglês vem de um catálogo gettext gerado por `tools/catalog.py`, sem as ferramentas do gettext. Se o catálogo faltar ou estiver danificado, o dock abre em português.
+
+### Medição em repouso
+
+Três rodadas de 20 s por estado, intercaladas entre a versão anterior (`main`, commit `e2e5dba`) e a nova (`603d968`), 0,7 s de estabilização, Xephyr aninhado (1600x1200), Mutter, D-Bus privado, perfil temporário, painéis fechados e sem interação. Medianas; memória em MiB. As configurações foram trocadas numa cópia temporária de `tests/bench.py`.
+
+| Versão e configuração | Estado | CPU % | Trocas voluntárias/s | RSS | PSS |
+|---|---|---:|---:|---:|---:|
+| Anterior, padrão | repouso | 0,20 | 6,0 | 53,4 | 24,6 |
+| Anterior, padrão | MPRIS | 0,30 | 6,0 | 62,3 | 27,3 |
+| Nova, padrão | repouso | 0,30 | 6,0 | 53,6 | 24,7 |
+| Nova, padrão | MPRIS | 0,25 | 6,0 | 62,2 | 27,3 |
+| Nova, `language=en` | repouso | 0,25 | 6,0 | 53,7 | 24,9 |
+| Nova, `language=en` | MPRIS | 0,25 | 6,0 | 62,4 | 27,5 |
+| Nova, `edge=left` | repouso | 0,20 | 6,0 | 53,0 | 24,4 |
+| Nova, `edge=left` | MPRIS | 0,20 | 6,0 | 53,1 | 24,4 |
+| Nova, todos os blocos ligados | repouso | 0,30 | 6,0 | 62,3 | 27,5 |
+| Nova, todos os blocos ligados | MPRIS | 0,25 | 6,0 | 62,4 | 27,6 |
+| Nova, todos os blocos, `edge=left` | repouso | 0,25 | 6,3 | 62,2 | 27,4 |
+| Nova, todos os blocos, `edge=left` | MPRIS | 0,25 | 6,0 | 62,3 | 27,4 |
+
+- **Padrão:** nenhuma diferença que dê para distinguir da variação entre rodadas, nem de CPU nem de memória. Na mesma configuração, a CPU variou até 0,1 ponto e a PSS até 0,9 MiB.
+- **Inglês:** nada mensurável em repouso; a PSS ficou 0,2 MiB acima, dentro da variação.
+- **Lateral:** o mesmo ritmo. Com um player, a memória não sobe como em cima ou embaixo, provavelmente porque na coluna o bloco de mídia é só a capa, sem os botões com ícones simbólicos. A causa não foi isolada.
+- A versão anterior já tinha todos os blocos da seção passada; os números não são comparáveis linha a linha com os daquela tabela, medida em outro momento.
+
+### Custo do salto e do destaque
+
+Medidos no mesmo servidor aninhado, com um roteiro temporário que não faz parte da suíte. A CPU é do processo do dock, em % de um núcleo.
+
+| Situação | CPU (%) |
+|---|---:|
+| Dock em repouso, 4 s | 0,3 |
+| Um ícone saltando, 4 s (três rodadas) | 4,9 a 5,0 |
+| Painel com três prévias aberto, 10 s | 0,8 |
+| O mesmo painel, com uma janela em destaque, 10 s | 1,7 |
+
+| Leitura da janela em tamanho real | Mediana de 41 leituras | Memória da cópia |
+|---|---:|---:|
+| 620x437 | 0,7 ms | 1,0 MiB |
+| 1366x740 | 2,0 ms | 3,9 MiB |
+| 1560x1000 | 3,2 ms | 6,0 MiB |
+
+A cópia ocupa quatro bytes por pixel; uma janela que enche uma tela 4K ocuparia perto de 32 MiB enquanto durasse o destaque. Isso é uma conta, não uma medida. As janelas do ensaio são desenhos simples, sem GPU. O trabalho do compositor para escurecer a tela não entra nos números.
+
+Nada disso foi medido na sessão real, em telas de alta densidade ou com janelas aceleradas por GPU.

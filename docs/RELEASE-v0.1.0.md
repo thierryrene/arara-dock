@@ -13,8 +13,12 @@ Primeira versão publicada do Arara Dock, um dock independente para GNOME em X11
 - Menu do botão direito, rolagem para trocar de janela e clique do meio para abrir outra.
 - Aviso nos aplicativos que pedem atenção, contadores e barra de progresso publicados por eles.
 - Arraste aplicativos para fixar, arquivos para abrir e pastas para ter à mão; separadores e trava.
-- Painel ao passar o mouse com prévia de cada janela (`previews`, ligada por padrão); guias do
+- Ícones que saltam enquanto o aplicativo abre e quando ele pede atenção (`bounce`, ligada por padrão).
+- Painel ao passar o mouse com prévia de cada janela (`previews`, ligada por padrão), destaque da
+  janela na tela (`highlight`, ligada por padrão) e fechar pelo × ou pela tecla Delete; guias do
   Chrome, Chromium e Firefox com a extensão opcional.
+- Dock em cima, embaixo, à esquerda ou à direita. Nas laterais, uma coluna da largura de um ícone.
+- Interface em português do Brasil e em inglês, conforme a sessão ou a preferência `language`.
 - Player de mídia (MPRIS) com capa, progresso e troca de player. Letras sincronizadas são opcionais
   e vêm desligadas: quando ligadas, título, artista, álbum e duração são enviados ao `lrclib.net`.
 - Monitor de CPU e memória com alertas, os cinco processos mais pesados e um bloco do sistema.
@@ -29,7 +33,7 @@ Primeira versão publicada do Arara Dock, um dock independente para GNOME em X11
 
 ### Requisitos
 
-Sessão X11 (Wayland não é suportado). A interface está em português do Brasil.
+Sessão X11 (Wayland não é suportado).
 
 ### Instalar
 
@@ -53,10 +57,11 @@ atualizar a cópia do host.
 ### Limitações conhecidas
 
 Alguns itens de verificação em sessão real continuam abertos, como reconectar um monitor e tela
-cheia em telas reais. Contadores, lixeira, arrastes, histórico da área de transferência e o
-comportamento com dois monitores só foram conferidos em um servidor X aninhado. O histórico da área de
-transferência guarda a senha copiada de um programa que não a marca como tal. O dock fica só em cima
-ou embaixo, e a escala fracionária não foi testada. Veja o `PLANO.md` e as issues.
+cheia em telas reais. Contadores, lixeira, arrastes, histórico da área de transferência, os ícones
+que saltam, o destaque da janela, as bordas laterais, a interface em inglês e o comportamento com
+dois monitores só foram conferidos em um servidor X aninhado. O histórico da área de transferência
+guarda a senha copiada de um programa que não a marca como tal. A escala fracionária não foi
+testada, e a extensão do navegador não está em nenhuma loja. Veja o `PLANO.md` e as issues.
 
 ## English
 
@@ -69,8 +74,13 @@ First published version of Arara Dock, a standalone dock for GNOME on X11.
 - A mark on applications asking for attention, and the counters and progress they publish.
 - Drag applications to pin them, files to open them and folders to keep them at hand; separators and a
   lock.
-- A hover panel with a preview of each window (`previews`, on by default); Chrome, Chromium and
+- Icons that bounce while an application opens and when it asks for attention (`bounce`, on by default).
+- A hover panel with a preview of each window (`previews`, on by default), a highlight of the window on
+  the screen (`highlight`, on by default) and closing with the × or the Delete key; Chrome, Chromium and
   Firefox tabs with the optional extension.
+- The dock at the top, at the bottom, on the left or on the right. On the sides it is a column as wide as
+  an icon.
+- Interface in Brazilian Portuguese and English, following the session or the `language` preference.
 - An MPRIS media player with cover, progress and player selection. Synced lyrics are opt-in and off
   by default: when on, title, artist, album and duration are sent to `lrclib.net`.
 - A CPU and memory monitor with alerts, the five heaviest processes and a system block.
@@ -85,7 +95,7 @@ First published version of Arara Dock, a standalone dock for GNOME on X11.
 
 ### Requirements
 
-An X11 session (Wayland is not supported). The interface is in Brazilian Portuguese.
+An X11 session (Wayland is not supported).
 
 ### Install
 
@@ -109,7 +119,8 @@ copy.
 ### Known limitations
 
 Some real-session checks are still open, such as reconnecting a monitor and fullscreen on real
-screens. Counters, the trash, drags, the clipboard history and two monitor behavior were checked only on
-a nested X server. The clipboard history keeps a password copied from a program that does not mark it
-as one. The dock sits only at the top or bottom, and fractional scaling is untested. See `PLANO.md` and
-the issues.
+screens. Counters, the trash, drags, the clipboard history, the bouncing icons, the window
+highlight, the side edges, the English interface and two monitor behavior were checked only on a
+nested X server. The clipboard history keeps a password copied from a program that does not mark it
+as one. Fractional scaling is untested, and the browser extension is not in any store. See
+`PLANO.md` and the issues.
