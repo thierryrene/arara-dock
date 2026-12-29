@@ -30,12 +30,12 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
 twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
-containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 290 tests on 29 December 2026. One of them needs
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 310 <!-- TODO-0.2.0 --> tests on 29 December 2026. One of them needs
 `fakeroot` and is skipped without it.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 175 tests, about 200 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 191 <!-- TODO-0.2.0 --> tests, about 200 s <!-- TODO-0.2.0 -->
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
@@ -56,8 +56,8 @@ To keep your own nested server running:
 
 The component suite has a limit of 360 s: on a slow machine, set `ARARA_TIMEOUT=600`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
-`x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. With `mutter` installed the
-graphical suite also covers window management.
+`x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. The graphical suite also needs `libxtst6`,
+which is optional for the dock itself. With `mutter` installed that suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
 `ARARA_TIMEOUT` changes the time limit in seconds (360 for the
@@ -174,7 +174,8 @@ Follow what is already there:
   created, so it cannot read anything or hold a timer.
 - The bar can be on any of the four edges. Work out positions with `araradock/edges.py`, and give a tile
   a form that is no wider than an icon for the side edges.
-- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better.
+- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better, on the bar and in the
+  panels, which use its colors. <!-- TODO-0.2.0 -->
 - Comments are in English and explain why, not what.
 - Interface copy is written in Brazilian Portuguese and translated into English in the same change;
   see [Translations](#translations).
@@ -191,6 +192,8 @@ Follow what is already there:
 - Think about the cost when idle. Work that only a panel needs runs only while it is open, and a
   signal is better than a timer. An animation holds the frame clock only while something moves.
 - Never read process command lines.
+- Only `araradock/xkeys.py` sends keys, one combination on a click of the applications grid button. Do not
+  widen what it sends or when without updating [SECURITY.md](SECURITY.md).
 
 ## Finding something to work on
 
