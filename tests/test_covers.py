@@ -126,9 +126,22 @@ class Decoding(unittest.TestCase):
             run.assert_not_called()
 
     def test_broken_images(self):
-        for data in (b'', b'not an image', png(640, 640)[:40]):
-            with self.assertRaises(GLib.Error):
-                artwork.scaled(io.BytesIO(data))
+        with self.assertRaises(GLib.Error):
+            artwork.scaled(io.BytesIO(png(640, 640)[:40]))
+        for data in (b'', b'not an image'):
+            self.assertIsNone(artwork.scaled(io.BytesIO(data)))
+
+    def test_formats_that_may_lie_about_their_size_are_not_decoded_here(self):
+        # A frame of 3x2 in a GIF that says 1x1, and an XPM, whose size comes after the image.
+        gif = (b'GIF89a' + struct.pack('<HHBBB', 1, 1, 0x80, 0, 0) + b'\0\0\0\xff\xff\xff' +
+               b',' + struct.pack('<HHHHB', 0, 0, 3, 2, 0) + b'\x02\x03\x84\x8f\x05\0;')
+        xpm = b'/* XPM */\nstatic char *a[] = {\n"2 1 1 1",\n"a c #2080c0",\n"aa"};\n'
+        for data, size in ((gif, (400, 400)), (xpm, (400, 200))):
+            here = []
+            with patch.object(artwork, 'decode', side_effect=lambda stream, most, real=artwork.decode: (
+                    here.append(stream.getvalue()[:4]), real(stream, most))[1]):
+                self.assertEqual(self.size(io.BytesIO(data)), size)
+            self.assertEqual(here, [b'\x89PNG'])  # Only the small image that the process gave back.
 
     def test_process_that_fails_or_takes_too_long(self):
         for outcome in ({'return_value': Mock(returncode=1, stdout=b'')},
