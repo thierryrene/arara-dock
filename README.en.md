@@ -20,7 +20,7 @@
 
 </div>
 
-> The pictures on this page are renders of the real GTK widgets over an illustrated background, made by the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The figures in the network panel, the counters on the icons, the charge on the battery tile and every reading in the picture of the Transparent theme are made up too. The other readings come from the machine that ran the tests, and the data totals on the bar cover only that run. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
+> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The figures in the network panel, the counters on the icons, the charge on the battery tile and every reading in the picture of the Transparent theme are made up too. The other readings come from the machine that ran the tests, and the data totals on the bar cover only that run. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
 
 ## Why it exists
 
@@ -635,7 +635,7 @@ flowchart LR
 
 The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 360 seconds; on a slow machine, use `ARARA_TIMEOUT=600`.
 
-Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. If one fails for you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
+Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. One run of the component suite also stopped halfway, for no known reason. If something like this happens to you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` builds the [`.deb` package](#the-deb-package), and `/usr/bin/python3 tools/package.py` a portable archive at `dist/arara-dock-x11.zip`. Neither includes personal settings.
 

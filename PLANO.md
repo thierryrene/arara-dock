@@ -148,7 +148,7 @@ O tema foi verificado só em testes sem tela e no X aninhado, e o pacote, em con
 | Pacote (`tools/build-deb.sh`) | Compila os módulos ao instalar, de novo quando o Python padrão muda, e apaga tudo ao remover. Declara `librsvg2-common` e `python3-cairo`. | `tests/test_packaging.py`; `tools/test-deb.sh` na integração contínua, no Ubuntu 20.04, 22.04 e 24.04. | Um computador em uso; atualizar a versão do Ubuntu com o pacote instalado. |
 | Publicação (`release.yml`, `tools/check-release.sh`) | Uma tag `v*` repete os testes e publica o `.deb` e o zip testados, com `SHA256SUMS`. Se uma etapa falhar, nada é publicado. | `tests/test_packaging.py` confere a versão, as notas e o changelog. | — |
 
-Suítes nesta data: 282 testes de unidade, 175 de componentes (cerca de 200 s, com limite de 360 s), a suíte gráfica no X aninhado (com limite de 120 s) e o teste de protocolo do navegador.
+Suítes nesta data: 282 testes de unidade, 175 de componentes (cerca de 200 s, com limite de 360 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. Em quatro execuções da suíte de componentes, três passaram e uma parou em `test_stack_and_clipboard_panels_follow_the_theme` até o limite de tempo. O teste passou nas 40 repetições isoladas feitas em seguida, e a causa não foi encontrada.
 
 ## Revisão de uso e design · X11
 

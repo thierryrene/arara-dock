@@ -39,7 +39,8 @@ compares the copies, and a third installs, starts, upgrades and removes it in cl
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
-it did not allow for GLib timers with a granularity of one second. If one fails, run the suite again, and mention it in the pull request even if it then passes.
+it did not allow for GLib timers with a granularity of one second. One run of the component suite also
+stopped halfway until its time limit, for a reason not found yet. If one fails, run the suite again, and mention it in the pull request even if it then passes.
 
 **Never run GUI tests against your session display.** The script chooses a display in this order:
 

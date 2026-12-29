@@ -20,7 +20,7 @@
 
 </div>
 
-> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas pela suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números do painel de rede, os contadores sobre os ícones, a carga no bloco de bateria e todas as leituras na imagem do tema Transparente também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
+> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números do painel de rede, os contadores sobre os ícones, a carga no bloco de bateria e todas as leituras na imagem do tema Transparente também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
 
 ## Por que existe
 
@@ -635,7 +635,7 @@ O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/c
 
 As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 360 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=600`.
 
-Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Se uma falhar aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
+Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Uma execução da suíte de componentes também parou no meio, sem causa conhecida. Se algo assim acontecer aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` gera o [pacote `.deb`](#pacote-deb), e `/usr/bin/python3 tools/package.py`, um pacote portátil em `dist/arara-dock-x11.zip`. Nenhum dos dois inclui preferências pessoais.
 
