@@ -14,9 +14,9 @@ a minimal reproduction with made-up values is enough.
 ## Privacy sensitive parts
 
 Arara Dock has no telemetry and does not capture the screen for its glass effect. The parts below
-deserve attention. Active by default: window previews, the process list, the traffic history,
-counters from applications, dropped items, the trash, and pinned folders and theme files when you
-add them. Off by default: the clipboard history, the browser tab bridge, cover art and lyrics. Only
+deserve attention. Active by default: window previews and the window highlight, the process list, the
+traffic history, counters from applications, dropped items, the trash, and pinned folders and theme
+files when you add them. Off by default: the clipboard history, the browser tab bridge, cover art and lyrics. Only
 the last two make outbound connections.
 
 ### Window previews
@@ -28,10 +28,17 @@ the last two make outbound connections.
   kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent
   anywhere.
 - Minimized windows and windows on another workspace are not read.
+- **While a card is highlighted, a copy of its window at full size is kept in memory**, title bar
+  included, and only of that window. It is read when the highlight starts and at most once per
+  second while it lasts, and it is released when the highlight ends or the panel closes.
+- The layer that shows the highlight receives no clicks, keyboard or focus. Whoever sees your screen
+  sees the whole window, even if it was behind others.
 - **Private browser windows appear like any other window**: X11 does not tell them apart.
   Hiding titles does not hide thumbnails.
-- To turn it off: preferences, **Interação**, **Prévia das janelas no painel** (`previews` in
-  the settings file).
+- To turn the highlight off: preferences, **Behavior** (**Interação**), **Highlight the window when
+  hovering its preview** (**Destacar a janela na tela ao passar pelo cartão**, `highlight`).
+- To turn both off: **Window previews in the panel** (**Prévia das janelas no painel**, `previews`)
+  on the same page.
 
 X11 lets any program in the session read other windows. The dock uses that access; it does not
 offer it, or the thumbnails, to other programs.
@@ -57,10 +64,10 @@ offer it, or the thumbnails, to other programs.
   so they also appear in screenshots and shared screens.
 - A history of daily volumes can show when the computer was in use. The panel also shows interface
   names, so check a screenshot before sharing it.
-- With **Todas (inclui Docker)** (`netscope`), virtual interfaces are counted too, and their names
-  appear in the panel and in the file.
-- To stop recording: preferences, **Widgets**, **Rede: velocidade e consumo** (`network`). The
-  file stays until you delete it, and so does uninstalling.
+- With **All (includes Docker)** (**Todas (inclui Docker)**, `netscope`), virtual interfaces are
+  counted too, and their names appear in the panel and in the file.
+- To stop recording: preferences, **Widgets**, **Network: speed and usage** (**Rede: velocidade e
+  consumo**, `network`). The file stays until you delete it, and so does uninstalling.
 
 ### Counters and progress from applications
 
@@ -70,7 +77,8 @@ offer it, or the thumbnails, to other programs.
 - Every value is checked. The dock keeps at most 128 applications, at most 16 per sender, and redraws
   an icon at most once every 200 ms. What a program published goes away when it leaves the bus.
 - Kept in memory only, never executed and never logged. The dock does not read notifications.
-- To turn it off: preferences, **Interação**, **Contadores e progresso nos ícones** (`badges`).
+- To turn it off: preferences, **Behavior** (**Interação**), **Counters and progress on launchers**
+  (**Contadores e progresso nos ícones**, `badges`).
 
 ### Dropped items
 
@@ -83,7 +91,8 @@ offer it, or the thumbnails, to other programs.
 - Terminals, shells, interpreters and similar runners receive nothing. An application that declares
   that it opens programs receives only files that do not look like one. This is a filter by name,
   permission and first bytes, not a sandbox: what an application does with a document is up to it.
-- **Travar ícones** (`locked`) prevents pinning and reordering; files can still be opened.
+- **Lock launchers** (**Travar ícones**, `locked`) prevents pinning and reordering; files can still be
+  opened.
 
 ### Trash
 
@@ -92,7 +101,7 @@ offer it, or the thumbnails, to other programs.
 - Emptying deletes for good, and only after you confirm in a dialog whose default answer is to
   cancel. Links are deleted, not followed, and a trash folder that is itself a link is not emptied.
 - It reads how many items the trash has. Nothing is sent, and names appear only in error messages.
-- To turn it off: preferences, **Widgets**, **Lixeira** (`trash`).
+- To turn it off: preferences, **Widgets**, **Trash** (**Lixeira**, `trash`).
 
 ### Pinned folders
 
@@ -110,10 +119,10 @@ offer it, or the thumbnails, to other programs.
 
 ### Clipboard history
 
-- Off by default. To turn it on: preferences, **Widgets**, **Histórico da área de transferência**
-  (`clipboard`). While it is off, the dock does not watch the clipboard.
+- Off by default. To turn it on: preferences, **Widgets**, **Clipboard history** (**Histórico da área
+  de transferência**, `clipboard`). While it is off, the dock does not watch the clipboard.
 - While it is on, the 15 most recent texts are kept **in memory only**, never on disk. They are
-  dropped by **Limpar histórico**, by turning the tile off and by quitting the dock.
+  dropped by **Clear history** (**Limpar histórico**), by turning the tile off and by quitting the dock.
 - Images, copied files and texts above 64 KiB are not kept. The size is asked for first when the
   program that copied offers it; otherwise a large text passes through the memory of the dock once.
 - Content marked with `x-kde-passwordManagerHint` is not kept. The dock reads it once to store a
@@ -145,8 +154,8 @@ already running as the same user.
 
 ### Lyrics
 
-- Off by default. To turn it on: preferences, **Widgets**, **Mostrar letra da música (LRCLIB)**
-  (`lyrics`).
+- Off by default. To turn it on: preferences, **Widgets**, **Show song lyrics (LRCLIB)** (**Mostrar
+  letra da música (LRCLIB)**, `lyrics`).
 - While it is on **and the player panel is open**, the title, artist, album and duration of the
   current track are sent over HTTPS to `lrclib.net`, and to no other host. Redirects are not
   followed. The server also receives your IP address and a generic client name, `Arara Dock`.

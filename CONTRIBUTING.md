@@ -29,12 +29,12 @@ Run it from a terminal to see diagnostics. Settings live in
 These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs on every pull request and every push to `main`, plus a byte-compile
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` twice and
-compares the copies. The unit suite had 208 tests on 28 December 2026.
+compares the copies. The unit suite had 268 tests on 28 December 2026.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 105 tests, about 100 s
-    ./tests/check-ui.sh                         # end-to-end smoke test, about 60 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 162 tests, about 180 s
+    ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
 it did not allow for GLib timers with a granularity of one second. If one fails, run the suite again, and mention it in the pull request even if it then passes.
@@ -51,6 +51,7 @@ To keep your own nested server running:
     Xephyr :97 -screen 1366x768 -nolisten tcp        # in another terminal
     ARARA_DISPLAY=:97 ./tests/check-ui.sh
 
+The component suite comes close to its limit of 200 s: on a slow machine, set `ARARA_TIMEOUT=400`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
 `x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. With `mutter` installed the
 graphical suite also covers window management.
@@ -59,9 +60,10 @@ Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Pl
 `ARARA_TIMEOUT` changes the time limit in seconds (200 for the
 component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
 each one before publishing it: the graphical suite shows the real interface names of your machine in
-the network panel, and the component suite the real process names in the performance panel. For the
-documents, take the network panel from the component suite and the performance panel from the
-graphical one.
+the network panel, and the component suite the real process names in the performance panel. The
+panels it draws in both languages (`monitor-en.png`, `network-en.png` and the like) have the real
+names as well. For the documents, take the network panel from the component suite (`network.png`) and
+the performance panel from the graphical one (`monitor.png`).
 
 ### Package
 
@@ -69,6 +71,44 @@ graphical one.
     tools/build-deb.sh                  # .deb in dist/, with dpkg-deb and no root
 
 The version number is written only in `araradock/__init__.py`.
+
+## Translations
+
+The strings in the code are in Brazilian Portuguese. English comes from a gettext catalog in
+`araradock/locale/en/LC_MESSAGES/`. No gettext tools are needed: `tools/catalog.py` reads the code and
+writes the `.po` and the `.mo`.
+
+### Adding or changing a string
+
+1. Write it in Brazilian Portuguese inside one of the functions of `araradock/i18n.py`:
+   - `tr('Texto')` for text shown now. Fill in what varies afterwards, with named placeholders:
+     `tr('Fixar {name}').format(name=name)`. Never pass an f-string.
+   - `trn('{count} janela', '{count} janelas', count).format(count=count)` for a number of things.
+   - `later('Texto')` in a table made on import, and `tr()` where it is shown.
+2. Run `tools/catalog.py`, fill in the empty `msgstr` lines of
+   `araradock/locale/en/LC_MESSAGES/arara-dock.po` and run it again.
+3. Commit the `.po` and the `.mo` together with the code.
+
+The unit suite fails when a catalog is out of date or incomplete, when the placeholders of a
+translation do not match, and when a visible text skips these functions. `tools/catalog.py --check`
+does the first of these on its own.
+
+### Adding a language
+
+1. Create `araradock/locale/<code>/LC_MESSAGES/arara-dock.po` with the header of the English one and
+   its `Language:` line changed.
+2. Run `tools/catalog.py`, translate every `msgstr` and run it again.
+3. Add the code to `LANGUAGES` in `araradock/i18n.py`, with the name the language gives itself. It then
+   appears in the preferences and is chosen for the sessions that use it.
+4. For the browser extension, add `_locales/<code>/messages.json` to `browser/chrome` and
+   `browser/firefox`.
+5. Run the component suite. Its tests in `tests/languages.py` build the bar, the panels and the
+   preferences in each language of `SAMPLE` and check that nothing is cut: add yours there.
+
+The tool handles languages with two plural forms, as in Portuguese and English. One with another
+number of forms needs a change in `tools/catalog.py` first. The names of the months in short dates are
+in the catalog too. You do not have to speak Portuguese: the English catalog shows each string beside
+its translation.
 
 ## Documentation
 
@@ -82,25 +122,27 @@ Follow what is already there:
 
 - Four-space indentation, single quotes, lines of about 100 columns.
 - Pure logic goes in `araradock/core.py` or another module that does not import GTK, such as
-  `pins.py`, `launcher.py` or `themes.py`, and gets a unit test.
+  `pins.py`, `launcher.py`, `edges.py` or `themes.py`, and gets a unit test.
 - A tile of the bar is declared once, in `araradock/registry.py`. While it is off it must not be
   created, so it cannot read anything or hold a timer.
+- The bar can be on any of the four edges. Work out positions with `araradock/edges.py`, and give a tile
+  a form that is no wider than an icon for the side edges.
 - A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better.
 - Comments are in English and explain why, not what.
-- The interface copy is currently in Brazilian Portuguese. Keep new strings consistent
-  until translation support exists.
+- Interface copy is written in Brazilian Portuguese and translated into English in the same change;
+  see [Translations](#translations).
 - Do not add third-party Python dependencies.
 - Do not keep Wnck window objects in closures; store XIDs and look them up again.
 - Widgets must release their signal handlers and timers when destroyed.
 - Anything that connects to a server stays off by default, talks only to fixed hosts and is
   described in [SECURITY.md](SECURITY.md). Today that means cover art and lyrics.
-- Keep features that read personal data opt-in. Window previews, the process list and the network
-  history are the exceptions: they are on by default, stay local and have a switch. Do not widen
+- Keep features that read personal data opt-in. Window previews with their highlight, the process list
+  and the network history are the exceptions: they are on by default, stay local and have a switch. Do not widen
   what they read, how long it is kept or where it goes without updating [SECURITY.md](SECURITY.md).
 - Treat what comes from other programs, such as dropped items, bus signals and theme files, as
   untrusted: check it, limit it and never execute it.
 - Think about the cost when idle. Work that only a panel needs runs only while it is open, and a
-  signal is better than a timer.
+  signal is better than a timer. An animation holds the frame clock only while something moves.
 - Never read process command lines.
 
 ## Finding something to work on

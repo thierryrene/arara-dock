@@ -58,6 +58,21 @@ project notes; their dates are the days the work was recorded, not release dates
 - Hiding mode "Com janela maximizada" (`hide`: `dodge`): the dock leaves only while a maximized or
   full screen window would cover it.
 - `monitor_windows`: indicators, lists and previews consider only the monitor of the dock.
+- Icons that bounce while an application opened from the dock has no window yet, and three times when
+  one asks for attention (`bounce`, on by default). The animation exists only while an icon is in the
+  air, and the bar does not change size or place.
+- Highlight on the screen of the window whose preview card is pointed at or chosen with the arrow
+  keys, at its real place and size, without moving, raising or focusing any window (`highlight`, on by
+  default). Its full size picture is kept in memory only while the highlight lasts.
+- The Delete key closes the window selected in the hover panel, one per key press.
+- The dock on the left and right edges (`edge`: `left`, `right`), as a column no wider than an icon.
+  Panels, menus and tooltips open beside it, some tiles have a shorter form, and what does not fit
+  scrolls.
+- English interface, and a `language` preference: `auto` follows the session, and any session that is
+  not in Portuguese gets English. The change needs no restart. The browser extension and the menu
+  entry are in both languages too.
+- `tools/catalog.py` keeps the translation catalogs in step with the code, without gettext's tools. The
+  unit suite fails when a catalog is out of date or a visible text is not translated.
 - Network tile and panel in bits (`netunit`) and a count of every interface except loopback
   (`netscope`). The defaults did not change.
 - Version number 0.1.0, `arara-dock --version` and `tools/build-deb.sh`, which builds a
@@ -67,7 +82,7 @@ project notes; their dates are the days the work was recorded, not release dates
 
 - The performance panel has two columns.
 - Maximised windows keep 6 px clear of the bar instead of touching it.
-- Panels open 10 px away from the bar, on either edge.
+- Panels open 10 px away from the bar, on any edge.
 - The main README is in Brazilian Portuguese; the English version is `README.en.md`.
 - The component suite has a time limit of 200 seconds and the graphical one of 120, both up from 45.
 - On a narrow screen the launchers shrink first, down to three in sight, and then the tiles scroll.
@@ -79,6 +94,10 @@ project notes; their dates are the days the work was recorded, not release dates
 
 - With every widget on, the bar could be wider than the screen and lose its ends.
 - The closed preferences window stayed in memory.
+- The close button of a preview card was hard to find and never showed its tooltip. It is larger on the
+  card in use, and the tooltip names the Delete key when it works.
+- After closing a window from the panel, the selection goes to the card under the pointer or to its
+  neighbour, not to the first one.
 - The value of a disabled choice in the preferences was hard to read.
 - A lyrics server could ask the dock to stay away for any length of time; one hour is now the most.
 - A saved list of pinned apps with nothing usable in it left the dock without launchers on
