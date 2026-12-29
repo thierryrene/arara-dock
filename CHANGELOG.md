@@ -15,6 +15,9 @@ dates are the days the work was recorded, not release dates.
   to 40 it asks the shell directly. From 41 on, where the shell refuses that to ordinary programs, it presses
   the shortcut you have for the grid, and opens the overview when that cannot be done. It is not shown on
   other desktops, and it says why when it cannot work.
+- The `.deb` recommends `libxtst6`, which `apt` installs with it unless set not to install recommended
+  packages. Only the grid button uses it, to press the shortcut on GNOME Shell 41 or later: without it, the
+  click there opens only the overview.
 - `tools/package.py` takes an output folder, as `tools/build-deb.sh` does.
 
 ### Changed
@@ -24,13 +27,20 @@ dates are the days the work was recorded, not release dates.
 - The panels are solid in every theme and at every opacity. The background opacity applies only to the bar, or
   to the plates of a theme without a bar.
 - In a theme file, `panel` now names another theme of the same kind, light or dark, whose colors the panels
-  use. Without it, they use the colors of the theme itself, in light themes too. Older files keep loading: a
-  light theme that named a dark one gets light panels.
+  use. The kind is the one the colors show, even if `mode` says otherwise. Without the key, or when it names a
+  theme of the other kind, the panels use the colors of the theme itself, in light themes too. Older files keep
+  loading: a light theme that named a dark one gets light panels.
 - The text of the panels has the `text` color of the theme, instead of the same light color in every theme.
-- The list of players, the scroll bars and the search field of the panels take their colors from the theme of
-  the dock instead of the theme of the desktop.
-- An album cover of more than 36 million pixels (6000x6000) is not shown. Before, only the size of the file was
-  limited.
+- When the colors of a theme file would make its panels hard to read, with a contrast below 4.5 to 1, the panels
+  get another text color or a single background color, and the terminal warns about the contrast. The bar is
+  drawn as the file says.
+- The list of players, the scroll bars and the search field of the panels, with the text selected in it, take
+  their colors from the theme of the dock instead of the theme of the desktop.
+- The outline of the highlighted window is brighter with the colors of Sand and Lavender and with the blue,
+  orange, pink and purple accents.
+- An album cover that declares more than 36 million pixels (6000x6000) is not shown, nor is one that takes more
+  than 10 seconds to decode in the separate process described under Fixed. Before, only the size of the file
+  was limited.
 - Version 0.1.0 does not know the two preferences of the grid button. If you go back to it, it warns at each
   start that some preferences were not recognized, until you save a preference there. The others are kept.
 - The name of the portable zip has the version: `arara-dock-<version>-x11.zip`, instead of
@@ -47,9 +57,10 @@ dates are the days the work was recorded, not release dates.
   has no `malloc_trim` nothing changes.
 - Memory kept after highlighting a window on the screen. The picture of the window now stays in the X server
   while the highlight lasts, instead of being read into the dock.
-- Memory kept by the player. Covers and lyrics are read in pieces, instead of setting aside the largest size
-  allowed for each answer, and a cover of more than about one million pixels is reduced in a separate process
-  that ends right after.
+- Memory kept by the player. Covers and lyrics from the network are read in pieces, instead of setting aside
+  the largest size allowed for each answer. A cover of more than 1024x1024 pixels in total, or in a format other
+  than PNG and JPEG, is decoded in a separate process that ends right after. A local cover no longer loads the
+  HTTP client.
 - Each change of theme, preference or monitor left the previous list of installed applications in memory for a
   while.
 - Text that was hard to read in the panels: the lyrics around the current line, the hint of the search field,
