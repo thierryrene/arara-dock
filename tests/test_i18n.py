@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from araradock import i18n
-from araradock.clocktile import face
+from araradock.clockface import face
 from araradock.core import DEFAULTS, absence, recover, validate
 from araradock.folders import Listing
 from araradock.integrate import COMMENT, shortcut

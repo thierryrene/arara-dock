@@ -62,31 +62,31 @@ msgstr "Nothing copied since the history was turned on."
 msgid "Limpar histórico"
 msgstr "Clear history"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "seg"
 msgstr "Mon"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "ter"
 msgstr "Tue"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "qua"
 msgstr "Wed"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "qui"
 msgstr "Thu"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "sex"
 msgstr "Fri"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "sáb"
 msgstr "Sat"
 
-#: araradock/clocktile.py
+#: araradock/clockface.py
 msgid "dom"
 msgstr "Sun"
 
