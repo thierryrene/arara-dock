@@ -741,12 +741,9 @@ DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget
                 highlight=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
-def body_alpha(theme, opacity, composited=True, panel=False):
-    if not composited:
-        return 1
-    alpha = opacity / 100
-    alpha *= 1 - find(theme).transparency
-    return max(.92, alpha) if panel else alpha
+def body_alpha(theme, opacity, composited=True):
+    """Of the bar. A panel is read, not glanced at, so it is always solid."""
+    return opacity / 100 * (1 - find(theme).transparency) if composited else 1
 
 
 def valid_option(k, v):

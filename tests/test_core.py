@@ -683,8 +683,6 @@ class Contrast(unittest.TestCase):
     def test_body_alpha(self):
         self.assertEqual(body_alpha('noite', 65), .65)
         self.assertAlmostEqual(body_alpha('vidro', 90), .765)
-        self.assertEqual(body_alpha('vidro', 80, panel=True), .92)
-        self.assertEqual(body_alpha('noite', 98, panel=True), .98)
         self.assertEqual(body_alpha('vidro', 65, composited=False), 1)
 
     def test_preview_fit_keeps_proportions_and_never_enlarges(self):
