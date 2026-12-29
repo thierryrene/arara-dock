@@ -21,9 +21,9 @@ values is enough.
 
 Arara Dock has no telemetry and does not capture the screen for its glass effect. The parts below
 deserve attention. Active by default: window previews and the window highlight, the process list, the
-traffic history, counters from applications, dropped items, the trash, and pinned folders and theme
-files when you add them. Off by default: the clipboard history, the browser tab bridge, cover art and lyrics. Only
-the last two make outbound connections.
+traffic history, counters from applications, dropped items, the trash, the applications grid button, and
+pinned folders and theme files when you add them. Off by default: the clipboard history, the browser tab
+bridge, cover art and lyrics. Only the last two make outbound connections.
 
 ### Window previews
 
@@ -34,9 +34,9 @@ the last two make outbound connections.
   kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent
   anywhere.
 - Minimized windows and windows on another workspace are not read.
-- **While a card is highlighted, a copy of its window at full size is kept in memory**, title bar
-  included, and only of that window. It is read when the highlight starts and at most once per
-  second while it lasts, and it is released when the highlight ends or the panel closes.
+- **While a card is highlighted, a copy of its window at full size is kept in the memory of the X
+  server**, title bar included, and only of that window. It is read when the highlight starts and at
+  most once per second while it lasts, and it is released when the highlight ends or the panel closes. <!-- TODO-0.2.0 -->
 - The layer that shows the highlight receives no clicks, keyboard or focus. Whoever sees your screen
   sees the whole window, even if it was behind others.
 - **Private browser windows appear like any other window**: X11 does not tell them apart.
@@ -109,6 +109,30 @@ offer it, or the thumbnails, to other programs.
 - It reads how many items the trash has. Nothing is sent, and names appear only in error messages.
 - To turn it off: preferences, **Widgets**, **Trash** (**Lixeira**, `trash`).
 
+### Applications grid button
+
+- Nothing runs until you click it. The dock then talks only to the name `org.gnome.Shell` on the session
+  bus, with fixed calls. It reads the properties of that interface, of which it uses the version and
+  whether the overview is open, calls `ShowApplications`, and may set `OverviewActive` to true. No text from
+  outside the dock goes into these calls, an answer of an unexpected type is treated as a failure, and
+  `Eval` is never used.
+- From GNOME Shell 41 on, `ShowApplications` is refused to ordinary programs. The dock does not pretend to
+  be an allowed one and never asks you to turn on the unsafe mode of the shell.
+- When it is refused, the dock **presses one key combination** in your own X session, through the XTEST
+  extension: the one set in GNOME for showing all applications (`toggle-application-view`), read at that
+  moment. It is sent at most once per click, never while Shift, Ctrl, Alt or Super is held and never on
+  Wayland, and every key is released at once. The dock checks which modifier keys are down, and does not
+  read what you type in other programs.
+- Only a combination with Super, Ctrl or Alt, or a function or media key, is sent: never a letter, Enter or
+  Delete on its own, and never a lock key. The key is looked up in the keyboard layout in use, as the window
+  manager of GNOME does, so that it is one the window manager takes.
+- If another program holds the keyboard at that moment, such as a virtual machine or a remote desktop, that
+  program may receive the combination instead of GNOME Shell.
+- The libXtst library is optional. It is loaded only on the click that needs it, over a connection to the X
+  server that is closed right after. Without it no key is sent, and the click opens the overview instead.
+- To turn it off: preferences, **Widgets**, **GNOME applications grid** (**Grade de aplicativos do GNOME**,
+  `appgrid`).
+
 ### Pinned folders
 
 - A pinned folder is read when you open its panel, and its names stay in memory only while the panel
@@ -156,6 +180,8 @@ already running as the same user.
 - Off by default.
 - Only HTTPS image URLs on `i.scdn.co` and `i.spotifycdn.com` are fetched, without
   following redirects, up to 8 MiB, JPEG or PNG only. Images stay in memory.
+- A cover of more than about one million pixels is scaled down in a short-lived process of its own, and one
+  that declares more than 36 million is refused before it is decoded. <!-- TODO-0.2.0 -->
 - The image host receives your IP address and the identifier of the image.
 
 ### Lyrics
