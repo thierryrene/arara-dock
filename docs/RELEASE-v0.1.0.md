@@ -1,8 +1,5 @@
 # Arara Dock v0.1.0
 
-> Rascunho das notas de versão. Nenhuma release ou tag foi criada. Revise contra o
-> `CHANGELOG.md` antes de publicar, principalmente o que entrar depois deste texto.
-
 ## Português
 
 Primeira versão publicada do Arara Dock, um dock independente para GNOME em X11.
@@ -29,7 +26,7 @@ Primeira versão publicada do Arara Dock, um dock independente para GNOME em X11
 - Nove temas, temas próprios em arquivos JSON, claro ou escuro conforme o sistema e cor de destaque.
 - Preferências por monitor, cantos, opacidade e quatro modos de ocultação, inclusive só com janela
   maximizada.
-- Pacote `.deb`, além da execução direto da pasta do projeto.
+- Pacote `.deb`, além da execução direto da pasta do projeto, que também vem em um zip.
 
 ### Requisitos
 
@@ -37,7 +34,10 @@ Sessão X11 (Wayland não é suportado).
 
 ### Instalar
 
+Baixe o `.deb` e o `SHA256SUMS` desta página e, na pasta dos downloads:
+
 ```sh
+sha256sum --check --ignore-missing SHA256SUMS
 sudo apt install ./arara-dock_0.1.0_all.deb
 arara-dock
 ```
@@ -51,8 +51,20 @@ Para iniciar ao entrar no sistema, ligue a opção nas preferências ou rode
 do seu usuário têm prioridade sobre os do pacote e continuariam abrindo a pasta.
 
 **Ao remover o pacote:** rode antes `/usr/lib/arara-dock/integrar uninstall`; os arquivos criados
-na sua conta não são apagados pelo `apt`. Depois de atualizar, registre o navegador de novo para
-atualizar a cópia do host.
+na sua conta não são apagados pelo `apt`.
+
+**Depois de atualizar o pacote:** encerre o dock e abra-o de novo, e registre o navegador outra vez
+para atualizar a cópia do host.
+
+### O que foi testado
+
+- **Este pacote**, pela integração contínua, em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04:
+  instalar com o `apt`, abrir o dock por dez segundos em um servidor X virtual, atualizar e remover
+  sem deixar arquivos do pacote.
+- **O dock em uso diário:** só no Ubuntu 20.04 com GNOME, a partir da pasta do projeto.
+- **Não testado:** o pacote em um computador com uma sessão GNOME em uso, uma sessão real do Ubuntu
+  22.04 ou 24.04, a atualização da versão do Ubuntu com o pacote instalado, o Debian e outras
+  distribuições.
 
 ### Limitações conhecidas
 
@@ -91,7 +103,7 @@ First published version of Arara Dock, a standalone dock for GNOME on X11.
 - Nine themes, your own themes in JSON files, light or dark with the system and an accent color.
 - Per-monitor settings, corner radius, opacity and four hiding modes, one of them only for maximized
   windows.
-- A `.deb` package, besides running straight from the project folder.
+- A `.deb` package, besides running straight from the project folder, which also comes as a zip.
 
 ### Requirements
 
@@ -99,7 +111,10 @@ An X11 session (Wayland is not supported).
 
 ### Install
 
+Download the `.deb` and `SHA256SUMS` from this page and, in the downloads folder:
+
 ```sh
+sha256sum --check --ignore-missing SHA256SUMS
 sudo apt install ./arara-dock_0.1.0_all.deb
 arara-dock
 ```
@@ -113,8 +128,19 @@ To start at login, turn the option on in the preferences or run
 entries take precedence over the packaged one and would keep starting the folder.
 
 **Before removing the package:** run `/usr/lib/arara-dock/integrar uninstall`; `apt` does not delete
-the files created in your account. After an upgrade, register the browser again to refresh the host
-copy.
+the files created in your account.
+
+**After upgrading the package:** quit the dock and open it again, and register the browser once more to
+refresh the host copy.
+
+### What was tested
+
+- **This package**, by continuous integration, in clean containers of Ubuntu 20.04, 22.04 and 24.04:
+  installing with `apt`, opening the dock for ten seconds on a virtual X server, upgrading and removing
+  without leaving files of the package.
+- **The dock in daily use:** only on Ubuntu 20.04 with GNOME, from the project folder.
+- **Not tested:** the package on a computer with a GNOME session in use, a real session of Ubuntu 22.04
+  or 24.04, an upgrade of Ubuntu itself with the package installed, Debian and other distributions.
 
 ### Known limitations
 
