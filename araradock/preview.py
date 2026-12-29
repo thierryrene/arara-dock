@@ -1,5 +1,5 @@
 """Window contents through libX11: thumbnails, scaled at once, and one window at full size
-while it is highlighted. Read locally, never stored.
+while it is highlighted, which stays in the X server. Read locally, never stored.
 
 GDK's foreign windows are deliberately not used: GDK keeps them cached by XID with the size
 and map state they had first, so reading one again after a resize or a close returns stale
@@ -16,6 +16,7 @@ from gi.repository import Gdk, GdkX11
 from .core import fit
 
 VIEWABLE, Z_PIXMAP, LSB_FIRST, INCLUDE_INFERIORS = 2, 2, 0, 1
+XLIB_SURFACE = 3  # cairo_surface_type_t
 ALL_PLANES = c_ulong(-1)
 
 
@@ -39,6 +40,12 @@ class Image(ctypes.Structure):  # The public head of XImage.
 def libraries():
     x11, gdk = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libgdk-3.so.0')
     gdk.gdk_x11_get_default_xdisplay.restype = c_void_p
+    pixmaps = ctypes.CDLL('libcairo.so.2')
+    for function, result in (('cairo_surface_get_type', c_int),
+                             ('cairo_xlib_surface_get_depth', c_int),
+                             ('cairo_xlib_surface_get_drawable', c_ulong)):
+        getattr(pixmaps, function).restype = result
+        getattr(pixmaps, function).argtypes = c_void_p,
     for function, result, arguments in (
             ('XFree', c_int, (c_void_p,)),
             ('XInternAtom', c_ulong, (c_void_p, c_char_p, c_int)),
@@ -64,7 +71,7 @@ def libraries():
                                            c_ulong, c_int))):
         getattr(x11, function).restype = result
         getattr(x11, function).argtypes = arguments
-    return x11, gdk
+    return x11, gdk, pixmaps
 
 
 SHADOW = b'_GTK_FRAME_EXTENTS'  # The invisible border a client-decorated window draws.
@@ -133,10 +140,10 @@ def frame_of(x11, display, xid, root):
     return xid
 
 
-def read_framed(x11, display, xid):
+def read_framed(x11, display, xid, copy):
     """The window as it is seen on the screen, title bar included, or None.
 
-    With the XImage come its place on the screen and the part of it, if any, that has no
+    With what copy makes of it come its place on the screen and the part of it, if any, that has no
     transparency although the frame around it does. All in device pixels.
     """
     client = viewable(x11, display, xid)
@@ -166,43 +173,35 @@ def copy(x11, display, xid, attributes, left, top, width, height):
     """Part of a window as an XImage, or None if the window changed meanwhile."""
     # Through a pixmap: XGetImage on the window itself fails when part of it is off screen.
     pixmap = x11.XCreatePixmap(display, xid, width, height, attributes.depth)
-    context = x11.XCreateGC(display, pixmap, 0, None)
     try:
-        x11.XSetGraphicsExposures(display, context, False)
-        x11.XSetSubwindowMode(display, context, INCLUDE_INFERIORS)  # Video and web views.
-        x11.XCopyArea(display, xid, pixmap, context, left, top, width, height, 0, 0)
-        # A window unmapped during the copy leaves undefined pixels and no X error.
-        after = Attributes()
-        if (not x11.XGetWindowAttributes(display, xid, byref(after))
-                or after.map_state != VIEWABLE
-                or (after.width, after.height) != (attributes.width, attributes.height)):
+        if not transfer(x11, display, xid, attributes, pixmap, left, top, width, height):
             return None
         return x11.XGetImage(display, pixmap, 0, 0, width, height, ALL_PLANES, Z_PIXMAP)
     finally:
-        x11.XFreeGC(display, context)
         x11.XFreePixmap(display, pixmap)
 
 
-def duplicate(image, solid):
-    """A cairo copy of the XImage at its own size, in the format the screen is drawn from."""
-    width, height, stride = image.width, image.height, image.stride
-    if image.bits != 32 or image.byte_order != LSB_FIRST or stride != width * 4:
-        return None
-    data = (ctypes.c_ubyte * (stride * height)).from_address(image.data)
-    own = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
-    cr = cairo.Context(own)
-    cr.set_operator(cairo.OPERATOR_SOURCE)
-    parts = [(image.depth, (0, 0, width, height))] + ([(24, solid)] if solid else [])
-    for depth, part in parts:
-        kind = cairo.FORMAT_ARGB32 if depth == 32 else cairo.FORMAT_RGB24
-        full = cairo.ImageSurface.create_for_data(data, kind, width, height, stride)
-        cr.set_source_surface(full, 0, 0)
-        cr.rectangle(*part)
-        cr.fill()
-        cr.set_source_rgb(0, 0, 0)  # Lets go of the pixels, which are about to be freed.
-        full.finish()
-    own.flush()
-    return own
+def transfer(x11, display, xid, attributes, pixmap, left, top, width, height):
+    """Copy part of a window to a pixmap; False if the window changed meanwhile."""
+    context = x11.XCreateGC(display, pixmap, 0, None)
+    x11.XSetGraphicsExposures(display, context, False)
+    x11.XSetSubwindowMode(display, context, INCLUDE_INFERIORS)  # Video and web views.
+    x11.XCopyArea(display, xid, pixmap, context, left, top, width, height, 0, 0)
+    x11.XFreeGC(display, context)
+    # A window unmapped during the copy leaves undefined pixels and no X error.
+    after = Attributes()
+    return bool(x11.XGetWindowAttributes(display, xid, byref(after))
+                and after.map_state == VIEWABLE
+                and (after.width, after.height) == (attributes.width, attributes.height))
+
+
+def make_solid(shot, area):
+    """No transparency in this part: alpha is added, and the colours stay as they are."""
+    cr = cairo.Context(shot)
+    cr.set_operator(cairo.OPERATOR_ADD)
+    cr.set_source_rgba(0, 0, 0, 1)
+    cr.rectangle(*area)
+    cr.fill()
 
 
 def shrink(image, box_width, box_height):
@@ -229,42 +228,79 @@ def shrink(image, box_width, box_height):
 
 class Camera:
     def __init__(self):
-        self.x11, self.gdk = libraries()
+        self.x11, self.gdk, self.pixmaps = libraries()
 
     def capture(self, xid, box_width, box_height):
         """Thumbnail no larger than the box, in device pixels, or None."""
-        return self.take(read, xid, lambda image: shrink(image, box_width, box_height))
+        def free(image):
+            self.x11.XFree(image.contents.data)
+            self.x11.XFree(image)
+        image = self.ask(lambda display: read(self.x11, display, xid), free)
+        if not image:
+            return None
+        try:
+            return shrink(image.contents, box_width, box_height)
+        finally:
+            free(image)
 
     def portrait(self, xid):
-        """The whole window at full size and its (x, y, width, height) on the screen, or None."""
-        place = []
+        """The whole window at full size and its (x, y, width, height) on the screen, or None.
 
-        def framed(x11, display, xid):
-            found = read_framed(x11, display, xid)
-            if found:
-                place.extend(found[1:])
-            return found and found[0]
-        shot = self.take(framed, xid, lambda image: duplicate(image, place[1]))
-        return (shot, place[0]) if shot else None
+        The picture is a pixmap of the X server, in device pixels. Read into this process, every
+        one would leave its size behind in the heap, and painting it makes cairo open a pool of
+        shared memory, of 64 MiB for a window of 4 MiB, that it never closes.
+        """
+        def framed(display):
+            found = read_framed(self.x11, display, xid, self.keep)
+            if found and found[2]:
+                make_solid(found[0], found[2])
+            return found
+        found = self.ask(framed, lambda found: found[0].finish())
+        return found and found[:2]
 
-    def take(self, reader, xid, develop):
+    def keep(self, x11, display, xid, attributes, left, top, width, height):
+        """Part of a window as a cairo surface in the X server, or None if the window changed."""
+        content = cairo.CONTENT_COLOR_ALPHA if attributes.depth == 32 else cairo.CONTENT_COLOR
+        root = Gdk.get_default_root_window()
+        scale = root.get_scale_factor()  # GDK counts in logical pixels: rounded up, to fit all.
+        shot = root.create_similar_surface(content, -(-width // scale), -(-height // scale))
+        shot.set_device_scale(1, 1)
+        shot.flush()
+        pixmap = self.pixmap(shot, attributes.depth)
+        if not pixmap or not transfer(x11, display, xid, attributes, pixmap, left, top, width,
+                                      height):
+            return None
+        shot.mark_dirty()  # Not drawn by cairo.
+        return shot
+
+    def pixmap(self, surface, depth):
+        """The pixmap a cairo surface draws on, or None if it has none of this depth."""
+        # pycairo has no call for it. The address of the cairo_surface_t is the first field of
+        # its object, as the macros of its public header, compiled into PyGObject, rely on.
+        address = c_void_p.from_address(id(surface) + object.__basicsize__).value
+        if (self.pixmaps.cairo_surface_get_type(address) != XLIB_SURFACE
+                or self.pixmaps.cairo_xlib_surface_get_depth(address) != depth):
+            return None
+        return self.pixmaps.cairo_xlib_surface_get_drawable(address)
+
+    def ask(self, question, discard):
+        """What the server answers, or None if it cannot or if an X error came on the way."""
         screen = Gdk.Screen.get_default()
         if not screen.is_composited():  # Covered areas would hold other windows' pixels.
             return None
         gdk_display = screen.get_display()
         if not isinstance(gdk_display, GdkX11.X11Display):
             return None
-        display = self.gdk.gdk_x11_get_default_xdisplay()
-        image = None
+        answer = None
         gdk_display.error_trap_push()
         try:
-            image = reader(self.x11, display, xid)
+            answer = question(self.gdk.gdk_x11_get_default_xdisplay())
         finally:
             failed = gdk_display.error_trap_pop()
-        if not image:
+        if answer and failed:
+            # Trapped too: a pixmap the server had no memory for cannot be freed either.
+            gdk_display.error_trap_push()
+            discard(answer)
+            gdk_display.error_trap_pop_ignored()
             return None
-        try:
-            return None if failed else develop(image.contents)
-        finally:
-            self.x11.XFree(image.contents.data)
-            self.x11.XFree(image)
+        return answer or None

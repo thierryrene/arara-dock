@@ -169,6 +169,9 @@ class Apps(Gtk.Box):
         if self.pending:
             GLib.source_remove(self.pending)
             self.pending = None
+        # This list waits for the cyclic collector. The catalogue, by far its largest part,
+        # need not: a rebuild reads its own.
+        self.index = None
 
     def watch(self, win):
         xid = win.get_xid()
