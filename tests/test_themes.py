@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 
 from araradock.core import DEFAULTS, OPTIONS, THEMES, load, recover, resolve, validate
-from araradock.themes import (ACCENT_RGB, BASE, BUILTIN, CHOICES, MAX_BYTES, PLATE, RANGES,
-                             SHIPPED, SHIPPED_IDS, Library, indicator, parse, plate, read_theme,
-                             system_is_dark)
+from araradock.themes import (ACCENT_RGB, BASE, BUILTIN, CHOICES, CORE_TRACK, MAX_BYTES, PLATE, RANGES,
+                             SHIPPED, SHIPPED_IDS, Library, contrast, curves, faintest, highlights,
+                             indicator, middle, mix, parse, plate, read_theme, system_is_dark)
 
 GOOD = dict(version=1, body='#102030', rim='#000000', reflection='#ffffff')
 
@@ -52,6 +52,15 @@ class Parsing(unittest.TestCase):
         theme, problems = parse(dict(GOOD, text='#111111'), 'user:a', 'a')
         self.assertEqual(theme.text, (17, 17, 17))
         self.assertEqual(len(problems), 1)
+
+    def test_text_that_only_the_panels_make_hard_to_read_is_reported(self):
+        # A panel shows the rim of a theme whose bar has none, and more of a pale top than a bar.
+        for data in (dict(body='#05080e', rim='#ffffff', floating=True),
+                     dict(body='#7a8699', rim='#3a4250', text='#ffffff'),
+                     dict(body='#ffffff', rim='#000000', text='#757575')):  # Lost half way down.
+            with self.subTest(data):
+                problems = parse(dict(GOOD, **data), 'user:a', 'a')[1]
+                self.assertEqual([line[:5] for line in problems], ['text:'])
 
     def test_a_bar_without_a_body_is_asked_for(self):
         self.assertEqual([key for key, theme in SHIPPED.items() if theme.floating],
@@ -141,22 +150,92 @@ class Folder(unittest.TestCase):
         self.assertEqual(Library(None).reload(), [])
 
     def test_compose(self):
-        self.put('claro.json', mode='light', panel='user:escuro', accent='#ff0000')
-        self.put('escuro.json')
+        self.put('claro.json', mode='light', accent='#ff0000')
         self.library.reload()
         look = self.library.compose(dict(theme='user:claro'))
         self.assertEqual((look.theme.id, look.panel.id, look.accent),
-                         ('user:claro', 'user:escuro', (255, 0, 0)))
+                         ('user:claro', 'user:claro', (255, 0, 0)))
         self.assertEqual(self.library.compose(dict(theme='user:claro', accent='green')).accent,
                          ACCENT_RGB['green'])
-        # A panel must be dark, and a theme that is not there is the default one.
-        self.put('claro.json', mode='light', panel='neve')
-        self.library.reload()
-        self.assertEqual(self.library.compose(dict(theme='user:claro')).panel.id, 'noite')
+        # A theme that is not there is the default one.
         self.assertEqual(self.library.compose(dict(theme='user:sumiu')).theme.id, 'noite')
         follow = dict(theme='vidro', follow_system=True, theme_light='areia', theme_dark='mata')
         self.assertEqual(self.library.compose(follow, dark=True).theme.id, 'mata')
         self.assertEqual(self.library.compose(follow, dark=False).theme.id, 'areia')
+
+    def test_the_shipped_themes_dress_their_own_panels(self):
+        for key, theme in SHIPPED.items():
+            self.assertIs(self.library.compose(dict(theme=key)).panel, theme)
+
+    def test_the_panel_key_and_old_files(self):
+        """It names a theme of the same mode. Light files used to have to name a dark one, or got
+        Noite without asking: they load as before, now with panels as light as their bar."""
+        self.put('escuro.json')
+        for mode, panel, expected in (
+                ('dark', None, 'user:a'), ('dark', 'mata', 'mata'),
+                ('dark', 'user:escuro', 'user:escuro'), ('dark', 'neve', 'user:a'),
+                ('dark', 'sumiu', 'user:a'), ('light', None, 'user:a'), ('light', 'noite', 'user:a'),
+                ('light', 'user:escuro', 'user:a'), ('light', 'areia', 'areia'),
+                ('light', 'sumiu', 'user:a')):
+            for floating in (False, True):
+                with self.subTest(mode=mode, panel=panel, floating=floating):
+                    self.put('a.json', mode=mode, floating=floating,
+                             body='#f0f0f0' if mode == 'light' else '#101010',
+                             rim='#e0e0e0' if mode == 'light' else '#000000',
+                             **(dict(panel=panel) if panel else {}))
+                    self.assertEqual(self.library.reload(), [])
+                    look = self.library.compose(dict(theme='user:a'))
+                    self.assertEqual((look.theme.id, look.panel.id), ('user:a', expected))
+
+    def test_panels_read_even_when_the_theme_does_not(self):
+        light, dark = BASE['light'].text, BASE['dark'].text
+        slate = dict(body='#252f44', rim='#111728')
+        snow = dict(body='#f8fcff', rim='#dbe6f6')
+        self.put('ruim.json', text='#252f44', **slate)
+        for name, data, mode, text, ends in (
+                ('light text in a light theme', dict(snow, mode='light', text='#e0e8f0'),
+                 'light', light, ('#f8fcff', '#dbe6f6')),
+                ('text equal to the body', dict(slate, text='#252f44'),
+                 'dark', dark, ('#252f44', '#111728')),
+                ('the panels of an unreadable theme', dict(slate, panel='user:ruim'),
+                 'dark', dark, ('#252f44', '#111728')),
+                ('light plates with a dark rim', dict(snow, mode='light', rim='#102030',
+                                                      text='#112641', floating=True),
+                 'light', light, ('#f8fcff', '#f8fcff')),
+                ('dark plates with a white rim', dict(body='#05080e', rim='#ffffff', floating=True),
+                 'dark', dark, ('#05080e', '#05080e')),
+                ('text for the rim alone', dict(body='#7a8699', rim='#3a4250', text='#ffffff'),
+                 'dark', (255, 255, 255), ('#3a4250', '#3a4250')),
+                ('nothing for either end', dict(body='#ffffff', rim='#000000', text='#ffffff'),
+                 'dark', (255, 255, 255), ('#000000', '#000000')),
+                ('a text for no end at all', dict(body='#808080', rim='#808080', text='#808080'),
+                 'light', (0, 0, 0), ('#808080', '#808080')),
+                ('dark colours called light', dict(slate, mode='light', text='#f7fbff'),
+                 'dark', dark, ('#252f44', '#111728')),
+                ('light colours without a mode', dict(snow, text='#112641'),
+                 'light', light, ('#f8fcff', '#dbe6f6'))):
+            with self.subTest(name):
+                self.put('a.json', **data)
+                self.library.reload()
+                look = self.library.compose(dict(theme='user:a'))
+                panel = look.panel
+                self.assertEqual((panel.mode, panel.text), (mode, text))
+                self.assertEqual(('#%02x%02x%02x' % panel.body, '#%02x%02x%02x' % panel.rim), ends)
+                self.assertEqual(look.theme, self.library.find('user:a'))  # The bar is as written.
+                worst = faintest(panel)
+                self.assertGreaterEqual(contrast(panel.text, worst), 4.5)
+                self.assertGreaterEqual(contrast(panel.text, middle(panel)), 4.5)
+                selection, mark = highlights(look)
+                for rgb in (selection, mark) + curves(look)[:2]:
+                    self.assertGreaterEqual(contrast(rgb, worst), 3)
+                self.assertGreaterEqual(
+                    contrast(curves(look)[2], mix(worst, panel.text, CORE_TRACK)), 3)
+
+    def test_the_panel_key_goes_by_what_the_colours_are(self):
+        self.put('a.json', mode='light', body='#202838', rim='#101828', text='#f7fbff',
+                 panel='noite')
+        self.library.reload()
+        self.assertEqual(self.library.compose(dict(theme='user:a')).panel, SHIPPED['noite'])
 
     def test_default_marks_are_the_old_ones(self):
         self.assertEqual(indicator(self.library.compose(dict(theme='noite'))), (255, 255, 255))

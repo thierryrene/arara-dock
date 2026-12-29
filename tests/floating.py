@@ -14,7 +14,7 @@ from .render import capture
 
 THEME = 'transparente'
 # What a user makes of it by turning the plates light.
-LIGHT = dict(mode='light', body='#f8fcff', rim='#f8fcff', reflection='#ffffff', panel='noite',
+LIGHT = dict(mode='light', body='#f8fcff', rim='#f8fcff', reflection='#ffffff',
              transparency=.35, floating=True)
 RING = (255, 180, 84)
 HOVER, PRESSED = Gtk.StateFlags.PRELIGHT, Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE
@@ -67,9 +67,9 @@ class Floating:
         self.addCleanup(dock.entries.forget, ':1.99')
         return dock
 
-    def seen(self, backdrop):
-        """pixels(widget, spot=None): {(x, y): RGB} under a widget, the bar over the backdrop."""
-        dock = self.dock
+    def seen(self, backdrop, window=None):
+        """pixels(widget): {(x, y): RGB} under a widget, the bar or a panel over the backdrop."""
+        dock = window or self.dock
         width, height = dock.get_allocated_width(), dock.get_allocated_height()
         canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
         cr = cairo.Context(canvas)
@@ -106,7 +106,8 @@ class Floating:
                 tiles = {key: tile for key, tile in dock.widgets.items()
                          if isinstance(tile, Gtk.Button)}
                 self.assertEqual(set(tiles),
-                                 {'metrics', 'network', 'desktop', 'clipboard', 'trash'})
+                                 {'appgrid', 'metrics', 'network', 'desktop', 'clipboard',
+                                  'trash'})
                 for row, (state, flags) in enumerate((('hover', HOVER), ('pressed', PRESSED))):
                     last = [self.seen(backdrop)(dock) for backdrop in (black, white)]
                     for tile in tiles.values():
@@ -219,6 +220,18 @@ class Floating:
             with self.subTest(edge=edge):  # Together, the two are what each of them is alone.
                 self.assertEqual(painted(edge, (counter, (1,))),
                                  painted(edge, (counter, ()), (None, (1,))))
+
+    def test_the_menu_of_a_launcher_keeps_its_lines(self):
+        """GTK styles it as part of the bar, where this theme hides the separators."""
+        for theme in ('noite', THEME):
+            self.dock.saved = dict(self.prefs, theme=theme)
+            self.dock.build()
+            menu, line = Gtk.Menu(), Gtk.SeparatorMenuItem()
+            menu.append(line)
+            menu.attach_to_widget(self.dock.apps.launchers()[0], None)
+            self.addCleanup(menu.destroy)
+            context = line.get_style_context()
+            self.assertGreater(context.get_background_color(context.get_state()).alpha, .2, theme)
 
     def test_the_marks_of_a_launcher_need_no_bar(self):
         for edge in ('bottom', 'left'):
