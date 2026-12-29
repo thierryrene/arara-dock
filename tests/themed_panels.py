@@ -94,7 +94,10 @@ class ThemedPanels:
         views = []  # Not known to the list of launchers, which has no such windows.
 
         # Losing the focus to another program would close them half way through.
+        # And the real traffic, once a second, would now and then leave a panel waiting to be laid
+        # out again, when GTK draws nothing at all.
         with patch.object(Panel, 'dismiss', lambda *_: False), \
+                patch.object(dock.traffic, 'sample', lambda: None), \
                 patch.object(apps, 'live', return_value=self.fake_windows(6)), \
                 patch('araradock.preview.Camera.capture', side_effect=self.thumbnail):
             for name, show, find in (
