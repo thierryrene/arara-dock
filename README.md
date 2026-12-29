@@ -126,7 +126,7 @@ O cartão mostra o ícone do aplicativo no lugar da miniatura quando a janela es
 
 <img src="docs/highlight.png" alt="O dock no alto com o painel de três janelas aberto: o cartão Praia está escolhido, e a janela Praia aparece inteira na tela, com contorno azul, enquanto as outras janelas e o fundo ficam escurecidos" width="100%">
 
-Pare o ponteiro sobre um cartão, ou escolha-o com as setas, e a janela aparece em destaque na tela: no lugar e no tamanho reais, mesmo que esteja atrás de outras, com um contorno na cor do tema e o resto da tela escurecido. Nenhuma janela é movida, trazida para a frente ou recebe o foco.
+Pare o ponteiro sobre um cartão, ou escolha-o com as setas, e a janela aparece em destaque na tela: no lugar e no tamanho reais, mesmo que esteja atrás de outras, com um contorno em um tom claro da cor de destaque (azul-claro, se o tema não tiver uma) e o resto da tela escurecido. Nenhuma janela é movida, trazida para a frente ou recebe o foco.
 
 - **O destaque some** quando o ponteiro sai dos cartões, quando você digita uma busca, clica em um cartão ou fecha o painel.
 - **Ficam sem destaque** as janelas minimizadas, as de outro espaço de trabalho e as que estão quase todas atrás do painel e da barra. Nesses casos, a tela não escurece.
@@ -247,7 +247,7 @@ O clique abre a visão geral, a um passo da grade, quando o atalho não pode ser
 - você está segurando Shift, Ctrl, Alt ou Super;
 - falta a biblioteca libXtst, do pacote `libxtst6`, que o [`.deb`](#pacote-deb) recomenda.
 
-Se nada funcionar, o dock diz o motivo. Em outros ambientes, como KDE, XFCE e Budgie, o botão não aparece, e a opção fica desabilitada nas preferências.
+Se nem a visão geral abrir, o dock mostra um aviso. Em outros ambientes, como KDE, XFCE e Budgie, o botão não aparece, e a opção fica desabilitada nas preferências.
 
 O pedido ao GNOME Shell foi testado com um substituto dele, e o envio do atalho, com o gerenciador de janelas do GNOME em um servidor X aninhado. O botão ainda não foi testado em uma sessão real do GNOME Shell.
 
@@ -569,7 +569,7 @@ Precisa de docklets de terceiros, de vários docks ao mesmo tempo ou de outros i
 
 ## Desempenho
 
-Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, em um servidor X aninhado, com os painéis fechados e sem interação:
+Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o código anterior à 0.2.0, em um servidor X aninhado, com os painéis fechados e sem interação:
 
 | Configuração | CPU (um núcleo) | Trocas de contexto por segundo | RSS | PSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -579,23 +579,23 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, em um servid
 | Dock na borda esquerda | 0,2% | 6 | 53,0 MiB | 24,4 MiB |
 | Todos os blocos ligados | 0,3% | 6 | 62,3 MiB | 27,5 MiB |
 
-"Recursos mais novos" são os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. Em repouso, eles não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
+"Recursos mais novos" são, nesta tabela, os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. O botão da grade e as mudanças de memória da 0.2.0 não entraram nela. Em repouso, eles não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
 
 **O que trabalha o tempo todo, na configuração padrão,** são o bloco de CPU e memória, o de rede e a verificação de tela cheia, uma vez por segundo cada. Os totais de rede vêm da memória, e o histórico é gravado no máximo uma vez por minuto.
 
-**Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque.
+**Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque. Esses valores são de antes da 0.2.0, quando a imagem do destaque ainda era lida para dentro do dock.
 
 **O resto espera por sinais.** Contadores, lixeira, temas e janelas só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
 
-**Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
+**Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, em uma medição de antes da 0.2.0, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
 
-**Ao fechar um painel, a memória livre volta para o sistema.** Para desenhar as prévias, o dock lê cada janela em tamanho real, cerca de 8 MiB em uma de 1920x1080. Essas imagens são descartadas, mas a biblioteca C guardava o espaço livre. Agora o dock o devolve uma vez quando o último painel fecha, e uma vez depois de aparecer na tela; nada disso roda em repouso. Em um servidor X aninhado, em 29 de dezembro de 2026, com três janelas de 1920x1080 e dez usos seguidos do painel, a memória ao final caiu de cerca de 53<!-- TODO-0.2.0 --> para 35 MiB<!-- TODO-0.2.0 --> (PSS, mediana de três rodadas de cada versão). Ler uma janela continua levando cerca de 4 a 6 ms<!-- TODO-0.2.0 -->. O espaço devolvido precisa ser pedido de novo no uso seguinte: o custo foi de nada mensurável a cerca de 25 ms<!-- TODO-0.2.0 --> de CPU por uso, conforme a rodada. O pico com o painel aberto continua o mesmo, e em sistemas sem essa função na biblioteca C, como os que usam musl, a devolução não acontece.
+**Ao fechar um painel, a memória livre volta para o sistema.** Para desenhar as prévias, o dock lê cada janela em tamanho real, cerca de 8 MiB em uma de 1920x1080. Essas imagens são descartadas, mas a biblioteca C guardava o espaço livre. Agora o dock o devolve uma vez quando o último painel fecha, e uma vez depois de aparecer na tela; nada disso roda em repouso. Em um servidor X aninhado, em 29 de dezembro de 2026, com três janelas de teste de 1920x1080 e dez usos seguidos do painel com destaque, a memória ao final caiu de cerca de 53 para 35 MiB (PSS, mediana de três rodadas sem e três com essa mudança). Ler uma janela continuou levando de 4 a 5 ms, e não apareceu custo a mais de CPU: cada uso do painel gastou de 186 a 214 ms com a mudança e de 185 a 223 ms sem ela (medianas de cada rodada). O pico com o painel aberto continua o mesmo, e em sistemas sem essa função na biblioteca C, como os que usam musl, a devolução não acontece.
 
-**O player guarda menos memória depois das capas e da letra.** As respostas da rede são lidas em partes de 64 KiB. Antes, no Python 3.8, cada leitura reservava de uma vez o maior tamanho aceito: 8 MiB para uma capa e 1 MiB para uma letra. Uma capa com mais de 1024x1024 pixels no total, ou em formato que não seja PNG nem JPEG, é decodificada em um processo separado, que devolve a memória ao terminar e tem no máximo 10 segundos para isso. No servidor aninhado, a memória anônima do dock ao final caiu de cerca de 46<!-- TODO-0.2.0 --> para 39 MiB<!-- TODO-0.2.0 --> com capas remotas, e de 65<!-- TODO-0.2.0 --> para 40 MiB<!-- TODO-0.2.0 --> com capas locais em PNG de 3000x3000. Com capas locais comuns, não mudou.
+**O player guarda menos memória depois das capas e da letra.** As respostas da rede são lidas em partes de 64 KiB. Antes, no Python 3.8, cada leitura reservava de uma vez o maior tamanho aceito: 8 MiB para uma capa e 1 MiB para uma letra. Uma capa com mais de 1024x1024 pixels no total, ou em formato que não seja PNG nem JPEG, é decodificada em um processo separado, que devolve a memória ao terminar e tem no máximo 10 segundos para isso. No servidor aninhado, com players simulados, um substituto local no lugar da rede e uma rodada de cada versão, a memória anônima do dock ao final caiu de cerca de 46 para 39 MiB depois de 30 faixas com capas remotas, e de 65 para 40 MiB quando uma em cada cinco capas era um PNG local de 3000x3000. Com capas locais pequenas, ficou praticamente igual.
 
-**A imagem da janela em destaque fica no servidor X.** Antes, ela era lida para dentro do dock, e pintá-la fazia a biblioteca Cairo reservar 64 MiB de endereços de memória compartilhada; parte deles seguia ocupada até o dock encerrar. Agora a cópia é feita no próprio servidor X e liberada quando o destaque termina. Copiar uma janela de 1366x740 em tamanho real leva cerca de 2 ms<!-- TODO-0.2.0 -->, uma vez por segundo, e a imagem ocupa 3,9 MiB<!-- TODO-0.2.0 --> no servidor X enquanto o destaque dura. No servidor aninhado, depois de cinco destaques seguidos de uma janela de 1400x777, a memória do dock caiu de cerca de 40<!-- TODO-0.2.0 --> para 31 MiB<!-- TODO-0.2.0 --> (PSS).
+**A imagem da janela em destaque fica no servidor X.** Antes, ela era lida para dentro do dock, e pintá-la fazia a biblioteca Cairo reservar 64 MiB de endereços de memória compartilhada; parte deles seguia ocupada até o dock encerrar. Agora a cópia é feita no próprio servidor X e liberada quando o destaque termina. Ela é refeita uma vez por segundo: no servidor aninhado, copiar uma janela de 900x600 levou cerca de 0,5 ms (mediana), e a imagem de uma de 1400x777 ocupa 4,1 MiB no servidor X enquanto o destaque dura. Depois de cinco destaques seguidos dessa janela maior, o dock ficou com cerca de 36 MiB, contra 50 a 54 na 0.1.0 (PSS, duas rodadas de cada versão). Parte do ganho vem da devolução da memória ao fechar o painel: só com ela, foram 41 MiB.
 
-O ganho dessas três mudanças em uma área de trabalho real ainda não foi medido.
+Nenhuma dessas três mudanças foi medida em uma área de trabalho real.
 
 **Isolado, o Plank é mais leve.** Em uma rodada antiga e única, de 5 segundos, o Plank em repouso usou 17,2 MiB de PSS e o Arara Dock, 28,8 MiB. Em uma leitura de 20 segundos na sessão real, com os dois abertos, ficaram na mesma faixa: 21,9 e 22,0 MiB. É uma amostra pequena demais para apontar um vencedor.
 
@@ -672,9 +672,9 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 310<!-- TODO-0.2.0 --> testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 334 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
-| Componentes, 191<!-- TODO-0.2.0 --> testes, cerca de 200<!-- TODO-0.2.0 --> segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Componentes, 201 testes, cerca de 280 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
@@ -690,7 +690,7 @@ Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo fal
 
 A lista completa dos itens abertos está no [plano de produto](PLANO.md). Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
-1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, o tema Transparente sobre papéis de parede reais, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês, o botão da grade em cada versão do GNOME Shell e a instalação do `.deb` em um computador em uso.
+1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, o tema Transparente sobre papéis de parede reais, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês, o botão da grade em cada versão do GNOME Shell, os painéis nas cores do tema, a memória em uso real e a instalação do `.deb` em um computador em uso.
 2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
 3. **Avaliar outros provedores de guias**, como editores de código, só onde for possível listar e ativar guias de forma confiável.
 

@@ -126,7 +126,7 @@ A card shows the app icon instead of a thumbnail when the window is minimized (*
 
 <img src="docs/highlight.png" alt="The dock at the top with the panel of three windows open: the card Praia is selected, and the window Praia is shown whole on the screen, outlined in blue, while the other windows and the background are dimmed" width="100%">
 
-Rest the pointer on a card, or choose it with the arrow keys, and its window is highlighted on the screen: at its real place and size, even behind others, outlined in the theme's accent color while the rest of the screen is dimmed. No window is moved, raised or focused.
+Rest the pointer on a card, or choose it with the arrow keys, and its window is highlighted on the screen: at its real place and size, even behind others, outlined in a light shade of the accent color (light blue if the theme has none) while the rest of the screen is dimmed. No window is moved, raised or focused.
 
 - **The highlight goes away** when the pointer leaves the cards, or when you type a search, click a card or close the panel.
 - **Not highlighted:** minimized windows, those on another workspace and those almost entirely behind the panel and the bar. The screen is not dimmed for them.
@@ -183,7 +183,7 @@ Alerts are optional. They fire after three samples in a row at 95% CPU or 90% RA
 A tile on the dock shows speed and data use, with no panel to open:
 
 - **Speed**, on the left: download (↓) and upload (↑).
-- **Data used**, on the right, in three small rows: **T** for today, **W** for this week and **M** for this month. In Portuguese, and in the pictures, the letters are H, S and M. Each one adds download and upload. Rest the pointer on the tile to see what the letters mean.
+- **Data used**, on the right, in three small rows: **T** for today, **W** for this week and **M** for this month. In Portuguese, and in most of the pictures, the letters are H, S and M. Each one adds download and upload. Rest the pointer on the tile to see what the letters mean.
 
 To fit, the tile shortens the units: `460K/s` is 460 KiB/s and `1.2G` is 1.2 GiB. The totals start at MiB, so very little traffic shows as `0M`.
 
@@ -247,7 +247,7 @@ The click opens the overview, one step away from the grid, when the shortcut can
 - you are holding Shift, Ctrl, Alt or Super;
 - the libXtst library, from the package `libxtst6`, which the [`.deb`](#the-deb-package) recommends, is missing.
 
-If nothing works, the dock says why. On other desktops, such as KDE, XFCE and Budgie, the button is not shown, and its option is disabled in the preferences.
+If not even the overview opens, the dock shows a message. On other desktops, such as KDE, XFCE and Budgie, the button is not shown, and its option is disabled in the preferences.
 
 The request to GNOME Shell was tested with a stand-in for it, and sending the shortcut with the window manager of GNOME on a nested X server. The button has not been tested yet on a real session of GNOME Shell.
 
@@ -569,7 +569,7 @@ Need third party docklets, several docks at once or other languages on X11? [Pla
 
 ## Performance
 
-Medians of three 20-second runs on 28 December 2026, in a nested X server, with closed panels and no interaction:
+Medians of three 20-second runs on 28 December 2026, with the code from before 0.2.0, in a nested X server, with closed panels and no interaction:
 
 | Configuration | CPU (one core) | Context switches per second | RSS | PSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -579,23 +579,23 @@ Medians of three 20-second runs on 28 December 2026, in a nested X server, with 
 | Dock on the left edge | 0.2% | 6 | 53.0 MiB | 24.4 MiB |
 | Every tile on | 0.3% | 6 | 62.3 MiB | 27.5 MiB |
 
-"The newest features" are the bouncing icons, the window highlight, the side edges and the language. When idle, they cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
+In this table, "the newest features" are the bouncing icons, the window highlight, the side edges and the language. The grid button and the memory changes of 0.2.0 are not in it. When idle, they cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
 
 **What works all the time, in the default configuration,** is the CPU and memory tile, the network tile and the full screen check, once per second each. The network totals come from memory, and the history is written at most once a minute.
 
-**A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted.
+**A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted. These figures are from before 0.2.0, when the picture of the highlight was still read into the dock.
 
 **Everything else waits for signals.** Counters, trash, themes and windows only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
 
-**Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
+**Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, in a measurement from before 0.2.0, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
 
-**When a panel closes, free memory goes back to the system.** To draw the previews, the dock reads each window at full size, about 8 MiB for one of 1920x1080. Those pictures are dropped, but the C library kept the free space. The dock now returns it once when the last panel closes, and once after it first appears on the screen; none of this runs while idle. On a nested X server, on 29 December 2026, with three 1920x1080 windows and ten uses of the panel in a row, the memory left at the end fell from about 53<!-- TODO-0.2.0 --> to 35 MiB<!-- TODO-0.2.0 --> (PSS, median of three runs of each version). Reading a window still takes about 4 to 6 ms<!-- TODO-0.2.0 -->. The space given back has to be requested again at the next use: that cost ranged from nothing measurable to about 25 ms<!-- TODO-0.2.0 --> of CPU per use, depending on the run. The peak with the panel open stays the same, and on systems whose C library has no such call, such as those using musl, the memory is not returned.
+**When a panel closes, free memory goes back to the system.** To draw the previews, the dock reads each window at full size, about 8 MiB for one of 1920x1080. Those pictures are dropped, but the C library kept the free space. The dock now returns it once when the last panel closes, and once after it first appears on the screen; none of this runs while idle. On a nested X server, on 29 December 2026, with three 1920x1080 test windows and ten uses of the panel with the highlight in a row, the memory left at the end fell from about 53 to 35 MiB (PSS, median of three runs without this change and three with it). Reading a window still took 4 to 5 ms, and no added CPU cost showed: each use of the panel took 186 to 214 ms with the change and 185 to 223 ms without it (medians of each run). The peak with the panel open stays the same, and on systems whose C library has no such call, such as those using musl, the memory is not returned.
 
-**The player holds less memory after covers and lyrics.** Network answers are read in pieces of 64 KiB. Before, on Python 3.8, each reading set aside the largest size accepted at once: 8 MiB for a cover and 1 MiB for lyrics. A cover of more than 1024x1024 pixels in total, or in a format other than PNG and JPEG, is decoded in a separate process, which gives the memory back when it ends and has at most 10 seconds to do it. On the nested server, the anonymous memory of the dock at the end fell from about 46<!-- TODO-0.2.0 --> to 39 MiB<!-- TODO-0.2.0 --> with remote covers, and from 65<!-- TODO-0.2.0 --> to 40 MiB<!-- TODO-0.2.0 --> with local 3000x3000 PNG covers. With ordinary local covers it did not change.
+**The player holds less memory after covers and lyrics.** Network answers are read in pieces of 64 KiB. Before, on Python 3.8, each reading set aside the largest size accepted at once: 8 MiB for a cover and 1 MiB for lyrics. A cover of more than 1024x1024 pixels in total, or in a format other than PNG and JPEG, is decoded in a separate process, which gives the memory back when it ends and has at most 10 seconds to do it. On the nested server, with simulated players, a local stand-in for the network and one run of each version, the anonymous memory of the dock at the end fell from about 46 to 39 MiB after 30 tracks with remote covers, and from 65 to 40 MiB when one cover in five was a local 3000x3000 PNG. With small local covers it stayed practically the same.
 
-**The picture of the highlighted window stays in the X server.** Before, it was read into the dock, and painting it made the Cairo library reserve 64 MiB of shared memory addresses; part of them stayed in use until the dock quit. The copy is now made in the X server itself and released when the highlight ends. Copying a 1366x740 window at full size takes about 2 ms<!-- TODO-0.2.0 -->, once per second, and the picture takes 3.9 MiB<!-- TODO-0.2.0 --> in the X server while the highlight lasts. On the nested server, after five highlights in a row of a 1400x777 window, the memory of the dock fell from about 40<!-- TODO-0.2.0 --> to 31 MiB<!-- TODO-0.2.0 --> (PSS).
+**The picture of the highlighted window stays in the X server.** Before, it was read into the dock, and painting it made the Cairo library reserve 64 MiB of shared memory addresses; part of them stayed in use until the dock quit. The copy is now made in the X server itself and released when the highlight ends. It is made again once per second: on the nested server, copying a 900x600 window took about 0.5 ms (median), and the picture of a 1400x777 one takes 4.1 MiB in the X server while the highlight lasts. After five highlights in a row of that larger window, the dock was left with about 36 MiB, against 50 to 54 in 0.1.0 (PSS, two runs of each version). Part of the gain comes from giving memory back when the panel closes: with that alone, it was 41 MiB.
 
-The gain of these three changes on a real desktop has not been measured yet.
+None of these three changes was measured on a real desktop.
 
 **Plank is lighter in isolation.** In an old single 5-second run, idle Plank used 17.2 MiB of PSS and Arara Dock 28.8 MiB. In one 20-second reading on a real session with both open, they were in the same range: 21.9 and 22.0 MiB. That is too small a sample to name a winner.
 
@@ -672,9 +672,9 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 310<!-- TODO-0.2.0 --> tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 334 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 191<!-- TODO-0.2.0 --> tests, about 200<!-- TODO-0.2.0 --> seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 201 tests, about 280 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
@@ -690,7 +690,7 @@ Counts are from 29 December 2026. Three timing sensitive checks have failed once
 
 The full list of open items is in the [product plan](PLANO.md) (in Portuguese). Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues), in two milestones: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). In order of priority:
 
-1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, the Transparent theme over real wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English, the grid button on each version of GNOME Shell and installing the `.deb` on a computer in use.
+1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, the Transparent theme over real wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English, the grid button on each version of GNOME Shell, the panels in the colors of the theme, the memory in real use and installing the `.deb` on a computer in use.
 2. **Try the tab extension in real browsers**, including Snap packages, and then publish it.
 3. **Consider other tab providers**, such as code editors, only where they can list and activate tabs reliably.
 
