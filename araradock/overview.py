@@ -1,11 +1,13 @@
 """Interactive, transient window/tab list. The pointer alone never requests focus."""
 import os
+from .appearance import tone_hint
 from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
 from .tabs import Query
 from .core import THUMBNAIL, absence, card_columns
 from .i18n import tr, trn
 from .glass import bodiless, cross, emblem, glyph, rounded, texture
 from .preview import Camera
+from .themes import look_of
 from .peek import SETTLE, Peek
 
 GAP = 8  # between two cards
@@ -78,6 +80,8 @@ class Card(Gtk.FlowBoxChild):
 
     def paint(self, area, cr):
         width, height = area.get_allocated_width(), area.get_allocated_height()
+        context = area.get_style_context()
+        text = context.get_color(context.get_state())
         if self.shot:
             scale = self.shot.get_device_scale()[0]
             w, h = self.shot.get_width() / scale, self.shot.get_height() / scale
@@ -85,16 +89,21 @@ class Card(Gtk.FlowBoxChild):
             rounded(cr, x, y, w, h, self.radius)
             cr.set_source_surface(self.shot, x, y)
             cr.fill()
+            # Without a line, a white window has no edge on a light panel, nor a black one on a dark.
+            rounded(cr, x + .5, y + .5, w - 1, h - 1, self.radius)
+            cr.set_line_width(1)
+            cr.set_source_rgba(text.red, text.green, text.blue, .2)
+            cr.stroke()
             return
         rounded(cr, 0, 0, width, height, self.radius)
-        cr.set_source_rgba(1, 1, 1, .09)
+        cr.set_source_rgba(text.red, text.green, text.blue, .09)
         cr.fill()
         emblem(cr, self.icon, (width - 64) / 2, (height - 84) / 2 if self.note else
                (height - 64) / 2, 64)
         if self.note:
-            text = area.create_pango_layout(self.note)
-            w, h = text.get_pixel_size()
-            Gtk.render_layout(area.get_style_context(), cr, (width - w) / 2, height - h - 18, text)
+            note = area.create_pango_layout(self.note)
+            w, h = note.get_pixel_size()
+            Gtk.render_layout(context, cr, (width - w) / 2, height - h - 18, note)
 
 
 class Overview(Panel):
@@ -126,6 +135,7 @@ class Overview(Panel):
         self.box.add(head)
         self.search = styled(Gtk.SearchEntry(placeholder_text=tr('Buscar nas janelas e guias…')),
                              'search')
+        tone_hint(self.search, look_of(apps.prefs).panel)
         self.search.connect('search-changed', self.searched)
         self.search.connect('stop-search', lambda *_: self.destroy())
         self.search.connect('button-press-event', self.interact)

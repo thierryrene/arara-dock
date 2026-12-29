@@ -195,6 +195,34 @@ msgstr "No permission to read this folder."
 msgid "Não foi possível ler esta pasta."
 msgstr "This folder could not be read."
 
+#: araradock/gridtile.py
+msgid "O GNOME Shell não respondeu. Tente de novo em instantes."
+msgstr "GNOME Shell did not answer. Try again in a moment."
+
+#: araradock/gridtile.py
+msgid "O GNOME Shell demorou a responder. Tente de novo em instantes."
+msgstr "GNOME Shell took too long to answer. Try again in a moment."
+
+#: araradock/gridtile.py
+msgid "O GNOME Shell não abriu a grade de aplicativos desta vez. Tente de novo."
+msgstr "GNOME Shell did not open the applications grid this time. Try again."
+
+#: araradock/gridtile.py
+msgid "Este GNOME Shell não deixa o dock abrir a grade de aplicativos."
+msgstr "This GNOME Shell does not let the dock open the applications grid."
+
+#: araradock/gridtile.py
+msgid "A grade de aplicativos faz parte do GNOME Shell, que não está em uso aqui."
+msgstr "The applications grid is part of GNOME Shell, which is not in use here."
+
+#: araradock/gridtile.py
+msgid "Mostrar aplicativos"
+msgstr "Show applications"
+
+#: araradock/gridtile.py
+msgid "Mostrar a visão geral, de onde se abre a grade de aplicativos"
+msgstr "Show the overview, from where the applications grid opens"
+
 #: araradock/i18n.py
 msgid "01"
 msgstr "Jan"
@@ -392,6 +420,14 @@ msgid "MPRIS indisponível nesta sessão."
 msgstr "MPRIS is unavailable in this session."
 
 #: araradock/registry.py
+msgid "Grade de aplicativos do GNOME"
+msgstr "GNOME applications grid"
+
+#: araradock/registry.py
+msgid "Abre a grade de aplicativos do GNOME Shell; em outros ambientes o botão não aparece"
+msgstr "Opens the applications grid of GNOME Shell; on other desktops the button is not shown"
+
+#: araradock/registry.py
 msgid "Pastas fixadas"
 msgstr "Pinned folders"
 
@@ -534,8 +570,8 @@ msgid "Opacidade do fundo"
 msgstr "Background opacity"
 
 #: araradock/settings.py
-msgid "Num tema sem barra, como o Transparente, vale para a placa atrás de cada bloco"
-msgstr "In a theme without a bar, such as Transparent, it applies to the plate behind each tile"
+msgid "Num tema sem barra, como o Transparente, vale para a placa atrás de cada bloco. Os painéis são sempre opacos"
+msgstr "In a theme without a bar, such as Transparent, it applies to the plate behind each tile. The panels are always solid"
 
 #: araradock/settings.py
 msgid "Ampliação ao passar o mouse"
@@ -666,6 +702,22 @@ msgstr ""
 #: araradock/settings.py
 msgid "Widgets"
 msgstr "Widgets"
+
+#: araradock/settings.py
+msgid "Grade: posição do botão"
+msgstr "Grid: button position"
+
+#: araradock/settings.py
+msgid "Início da barra"
+msgstr "Start of the bar"
+
+#: araradock/settings.py
+msgid "Entre os widgets"
+msgstr "Among the widgets"
+
+#: araradock/settings.py
+msgid "No início, fica antes dos aplicativos. Entre os widgets, segue a lista Ordem na barra, no fim desta página."
+msgstr "At the start, it sits before the applications. Among the widgets, it follows the Order on the bar list, at the end of this page."
 
 #: araradock/settings.py
 msgid "Carregar capas HTTPS do Spotify"
@@ -918,8 +970,8 @@ msgid "{key}: use uma cor #rrggbb"
 msgstr "{key}: use a #rrggbb color"
 
 #: araradock/themes.py
-msgid "panel: use o identificador de um tema escuro"
-msgstr "panel: use the identifier of a dark theme"
+msgid "panel: use o identificador de um tema"
+msgstr "panel: use the identifier of a theme"
 
 #: araradock/themes.py
 msgid "{key}: use um número de {low} a {high}"

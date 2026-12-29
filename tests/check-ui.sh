@@ -77,6 +77,9 @@ export XDG_CACHE_HOME="$sandbox/cache" XDG_CONFIG_HOME="$sandbox/config"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=memory GIO_USE_VFS=local GDK_BACKEND=x11 ARARA_ISOLATED=yes
 # The suites read Portuguese labels, whatever the language of the machine.
 export LC_ALL=C.UTF-8 LANGUAGE=pt_BR
+# And expect every widget, one of which is only for this desktop.
+export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY
 unset DBUS_SESSION_BUS_ADDRESS XAUTHORITY SESSION_MANAGER
 limit=120  # The graphical suite takes about 70 s, mostly waiting for the window manager.
 [ "${ARARA_COMPONENTS:-no}" = yes ] && limit=360  # The component suite takes about 200 s.

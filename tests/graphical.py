@@ -17,7 +17,7 @@ from araradock.media import PLAYER, PATH, PREFIX
 from araradock.apps import Wnck, desktop
 from araradock.overview import Overview
 from araradock.settings import monitor_id
-from tests import bouncing, dnd, side_reserve
+from tests import bouncing, dnd, grid_click, side_reserve
 
 xml = """<node><interface name="org.mpris.MediaPlayer2.Player">
 <method name="SetPosition"><arg type="o" direction="in"/><arg type="x" direction="in"/></method>
@@ -406,6 +406,7 @@ def check():
             yield 300
             assert dock.apps.menu is None
             print('Mutter: rolagem alterna janelas, menu abre com o botão direito e fecha com Esc')
+            yield from grid_click.check(dock, fake, over, window)
             def pixel(x, y):
                 """RGB of the screen itself, as the compositor shows it."""
                 shot = Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), x, y, 1, 1)

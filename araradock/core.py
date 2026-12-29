@@ -728,10 +728,11 @@ OPTIONS = dict(corners=tuple(CORNERS), theme=tuple(THEMES), theme_light=tuple(TH
                theme_dark=tuple(THEMES), accent=tuple(ACCENTS), language=('auto', *LANGUAGES),
                edge=EDGES, size=(32, 42, 52),
                netunit=('bytes', 'bits'), netscope=('physical', 'all'),
+               appgrid_place=('start', 'order'),
                hide=('none', 'smart', 'dodge', 'auto'), zoom=(100, 115, 130, 150),
                opacity=(65, 80, 90, 98), delay=(150, 350, 600, 1000))
 DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget.
-                netunit='bytes', netscope='physical',
+                netunit='bytes', netscope='physical', appgrid_place='start',
                 corners=12, theme='noite', follow_system=False, theme_light='neve',
                 theme_dark='noite', accent='theme', language='auto', edge='top', size=42,
                 animations=True, bounce=True, pins=None, folders=[], hover=True, titles=True,
@@ -741,12 +742,9 @@ DEFAULTS = dict(SWITCHES, widget_order=arrange(()),  # One switch per bar widget
                 highlight=True)
 PROFILE = ('size', 'theme', 'edge', 'zoom', 'hide', 'opacity', 'corners')
 
-def body_alpha(theme, opacity, composited=True, panel=False):
-    if not composited:
-        return 1
-    alpha = opacity / 100
-    alpha *= 1 - find(theme).transparency
-    return max(.92, alpha) if panel else alpha
+def body_alpha(theme, opacity, composited=True):
+    """Of the bar. A panel is read, not glanced at, so it is always solid."""
+    return opacity / 100 * (1 - find(theme).transparency) if composited else 1
 
 
 def valid_option(k, v):
