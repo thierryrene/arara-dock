@@ -397,7 +397,7 @@ sudo apt install ./arara-dock_0.1.0_all.deb
 
 If the page is still empty, or if you would rather build the package, run `tools/build-deb.sh` in the project folder. It needs only `dpkg-deb` and no sudo, and leaves the file in `dist/`.
 
-The package installs the `arara-dock` command and the entry in the applications menu. On installation, the Python of your machine compiles the modules to bytecode, which saved about 45 ms per start on the development machine. Removing the package deletes those files too.
+The package installs the `arara-dock` command and the entry in the applications menu. On installation, the Python of your machine compiles the modules to bytecode, which saved about 45 ms per start on the development machine. They are compiled again when an upgrade of Ubuntu changes the Python version. Removing the package deletes those files too.
 
 **What was tested:** before each release, continuous integration installs the package with `apt` in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
 
@@ -613,7 +613,7 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 276 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 279 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
 | Components, 162 tests, about 180 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
@@ -631,7 +631,7 @@ Counts are from 29 December 2026. Three timing sensitive checks have failed once
 
 The open items are on the [issues page](https://github.com/thierryrene/arara-dock/issues), in two milestones: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). In order of priority:
 
-1. **Finish acceptance on real sessions and publish the first version:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb` on a computer in use.
+1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb` on a computer in use.
 2. **Try the tab extension in real browsers**, including Snap packages, and then publish it.
 3. **Consider other tab providers**, such as code editors, only where they can list and activate tabs reliably.
 

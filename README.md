@@ -397,7 +397,7 @@ sudo apt install ./arara-dock_0.1.0_all.deb
 
 Se a página ainda estiver vazia, ou se preferir gerar o pacote, rode `tools/build-deb.sh` na pasta do projeto. O comando precisa só do `dpkg-deb`, não pede sudo e deixa o arquivo em `dist/`.
 
-O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na instalação, os módulos são compilados para bytecode pelo Python da sua máquina, o que poupou cerca de 45 ms por abertura na máquina de desenvolvimento. Remover o pacote apaga também esses arquivos.
+O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na instalação, os módulos são compilados para bytecode pelo Python da sua máquina, o que poupou cerca de 45 ms por abertura na máquina de desenvolvimento. Eles são compilados de novo quando uma atualização do Ubuntu troca a versão do Python. Remover o pacote apaga também esses arquivos.
 
 **O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt` em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
 
@@ -613,7 +613,7 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 276 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 279 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
 | Componentes, 162 testes, cerca de 180 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
@@ -631,7 +631,7 @@ Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo fal
 
 Os itens abertos estão na [página de issues](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
-1. **Concluir a verificação em sessões reais e publicar a primeira versão:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
+1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
 2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
 3. **Avaliar outros provedores de guias**, como editores de código, só onde for possível listar e ativar guias de forma confiável.
 

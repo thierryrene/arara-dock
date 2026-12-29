@@ -30,7 +30,7 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` twice and
 compares the copies, and a third installs, starts, upgrades and removes it in clean containers of Ubuntu
-20.04, 22.04 and 24.04. The unit suite had 276 tests on 29 December 2026. One of them needs
+20.04, 22.04 and 24.04. The unit suite had 279 tests on 29 December 2026. One of them needs
 `fakeroot` and is skipped without it.
 
 ### Component and graphical suites (nested X server only)
@@ -75,7 +75,8 @@ the performance panel from the graphical one (`monitor.png`).
 The version number is written only in `araradock/__init__.py`.
 
 The `.deb` has no bytecode inside, because it serves several Python versions. Its `postinst` compiles the
-modules on the machine that installs it and its `prerm` deletes every `__pycache__`. Neither may fail:
+modules on the machine that installs it and its `prerm` deletes every `__pycache__`. A hook in
+`/usr/share/python3/runtime.d/` compiles them again when the default Python changes. None of them may fail:
 that would block an installation or a removal over a faster start.
 
 `tools/test-deb.sh file.deb` is the installation test of CI. It adds and removes packages as root, so
@@ -86,7 +87,8 @@ run it only in a disposable container:
 ### Release
 
 1. Write `docs/RELEASE-v<version>.md`, which is published as it is, and give the changelog a dated
-   section: `## [<version>] - <date>`.
+   section: `## [<version>] - <YYYY-MM-DD>`. Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md)
+   say about published versions: both go into the zip.
 2. Merge into `main` and wait for CI, including the three `install` jobs.
 3. Run `tools/check-release.sh v<version>`, then tag that commit and push the tag:
    `git tag v<version>` and `git push origin v<version>`.

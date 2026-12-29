@@ -3,8 +3,8 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-No version has been released yet. The milestones below were reconstructed from the
-project notes; their dates are the days the work was recorded, not release dates.
+The development milestones at the end were reconstructed from the project notes; their
+dates are the days the work was recorded, not release dates.
 
 ## [Unreleased]
 
@@ -78,8 +78,9 @@ project notes; their dates are the days the work was recorded, not release dates
 - Version number 0.1.0, `arara-dock --version` and `tools/build-deb.sh`, which builds a
   reproducible `.deb` without root.
 - The installed package compiles its modules to bytecode with the Python of the machine, which saved
-  about 45 ms per start on the development machine, and deletes it on upgrade and removal. A failure
-  there does not block the installation.
+  about 45 ms per start on the development machine, and deletes it on upgrade and removal. It
+  compiles them again when an upgrade of Ubuntu changes the default Python. A failure there does not block
+  the installation.
 - Continuous integration installs the `.deb` with `apt` in clean Ubuntu 20.04, 22.04 and 24.04
   containers, starts the dock on a virtual X server, upgrades it, removes it and checks that nothing is
   left.
