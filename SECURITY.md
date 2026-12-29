@@ -37,8 +37,8 @@ bridge, cover art and lyrics. Only the last two make outbound connections.
 - **While a card is highlighted, a copy of its window at full size is kept in the memory of the X
   server**, title bar included, and only of that window. The highlight does not bring its pixels into the
   dock. It is read when the highlight starts, once per second while it lasts and again shortly after the
-  window moves. Each reading replaces the one before, and the last one is released when the highlight ends or
-  the panel closes.
+  window moves or changes size. Each reading replaces the one before, and the last one is released when the
+  highlight ends or the panel closes.
 - The layer that shows the highlight receives no clicks, keyboard or focus. Whoever sees your screen
   sees the whole window, even if it was behind others.
 - **Private browser windows appear like any other window**: X11 does not tell them apart.

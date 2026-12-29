@@ -232,7 +232,7 @@ Nada disso foi medido na sessão real, nem com pastas na barra, contadores chega
 | Recurso | Em repouso | O que o faz trabalhar |
 |---|---|---|
 | Ícones que saltam (`bounce.py`, `bouncer.py`) | nada: sem ícone no ar, não há relógio de quadros nem desenho a mais | abrir um aplicativo ou um pedido de atenção; cada salto dura 0,65 s, até a janela aparecer ou por sete saltos, e três por pedido |
-| Destaque da janela (`peek.py`, `veil.py`) | nada, mesmo com o painel aberto e o ponteiro fora dos cartões | 250 ms sobre um cartão, ou 80 ms ao trocar de cartão ou usar as setas; depois, uma leitura por segundo |
+| Destaque da janela (`peek.py`, `veil.py`) | nada, mesmo com o painel aberto e o ponteiro fora dos cartões | 250 ms sobre um cartão, ou 80 ms ao trocar de cartão ou usar as setas; depois, uma leitura por segundo, e outra 250 ms depois que a janela se move ou muda de tamanho |
 | Bordas laterais (`edges.py`, `tips.py`) | nada a mais que em cima ou embaixo | montar o dock e abrir painéis, menus e dicas |
 | Idioma (`i18n.py`) | nada: o catálogo é lido uma vez, ao abrir ou trocar a opção | cada texto exibido custa uma consulta a um dicionário em memória |
 
