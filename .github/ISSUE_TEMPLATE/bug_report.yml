@@ -24,8 +24,8 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Distribution, GNOME Shell version, display scale, number of monitors.
-      placeholder: Ubuntu 24.04, GNOME on Xorg, 100%, two monitors
+      description: Arara Dock version (`arara-dock --version`, or `./arara-dock --version` in the project folder), distribution, GNOME Shell version, display scale, number of monitors.
+      placeholder: Arara Dock 0.1.0 (.deb), Ubuntu 24.04, GNOME on Xorg, 100%, two monitors
     validations:
       required: true
   - type: dropdown
@@ -42,7 +42,7 @@ body:
     id: log
     attributes:
       label: Terminal output
-      description: Run `./arara-dock` from a terminal. Remove window titles, paths and any personal data before pasting.
+      description: Run `arara-dock` (or `./arara-dock` in the project folder) from a terminal. Remove window titles, paths and any personal data before pasting.
       render: text
   - type: textarea
     id: window
