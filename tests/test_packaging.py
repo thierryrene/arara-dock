@@ -183,6 +183,8 @@ class MaintainerScripts(unittest.TestCase):
         self.unpack()
         control = {path.name: path.stat().st_mode & 0o777 for path in (self.root / 'DEBIAN').iterdir()}
         self.assertEqual(control, dict(control=0o644, md5sums=0o644, postinst=0o755, prerm=0o755))
+        # Imported by the code; without it here, it would only arrive through another package.
+        self.assertRegex((self.root / 'DEBIAN/control').read_text(), r'(?m)^Depends: .*\bgir1\.2-gdkpixbuf-2\.0,')
         for name in ('postinst', 'prerm'):
             subprocess.run(['sh', '-n', str(self.root / 'DEBIAN' / name)], check=True)
         self.assertTrue(self.modules())

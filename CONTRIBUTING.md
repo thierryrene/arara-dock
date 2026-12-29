@@ -7,7 +7,7 @@ There is no Wayland backend yet.
 
 Everything comes from the distribution; there is nothing to install with pip. On Ubuntu:
 
-    sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0 nodejs
+    sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common nodejs
 
 Python 3.8 or newer. Node is only needed for the browser extension test.
 
@@ -30,16 +30,17 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` twice and
 compares the copies, and a third installs, starts, upgrades and removes it in clean containers of Ubuntu
-20.04, 22.04 and 24.04. The unit suite had 279 tests on 29 December 2026. One of them needs
+20.04, 22.04 and 24.04. The unit suite had 282 tests on 29 December 2026. One of them needs
 `fakeroot` and is skipped without it.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 162 tests, about 180 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 175 tests, about 200 s
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
-it did not allow for GLib timers with a granularity of one second. If one fails, run the suite again, and mention it in the pull request even if it then passes.
+it did not allow for GLib timers with a granularity of one second. One run of the component suite also
+stopped halfway until its time limit, for a reason not found yet. If one fails, run the suite again, and mention it in the pull request even if it then passes.
 
 **Never run GUI tests against your session display.** The script chooses a display in this order:
 
@@ -53,13 +54,13 @@ To keep your own nested server running:
     Xephyr :97 -screen 1366x768 -nolisten tcp        # in another terminal
     ARARA_DISPLAY=:97 ./tests/check-ui.sh
 
-The component suite comes close to its limit of 200 s: on a slow machine, set `ARARA_TIMEOUT=400`.
+The component suite has a limit of 360 s: on a slow machine, set `ARARA_TIMEOUT=600`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
 `x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. With `mutter` installed the
 graphical suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit in seconds (200 for the
+`ARARA_TIMEOUT` changes the time limit in seconds (360 for the
 component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
 each one before publishing it: the graphical suite shows the real interface names of your machine in
 the network panel, and the component suite the real process names in the performance panel. The
@@ -89,13 +90,25 @@ run it only in a disposable container:
 1. Write `docs/RELEASE-v<version>.md`, which is published as it is, and give the changelog a dated
    section: `## [<version>] - <YYYY-MM-DD>`. Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md)
    say about published versions: both go into the zip.
-2. Merge into `main` and wait for CI, including the three `install` jobs.
-3. Run `tools/check-release.sh v<version>`, then tag that commit and push the tag:
-   `git tag v<version>` and `git push origin v<version>`.
+2. Merge into `main` and wait for the CI of that push, including the three `install` jobs.
+3. Pull `main` and run `tools/check-release.sh v<version>`. Then create a lightweight tag on that commit and
+   push it: `git tag v<version>` and `git push origin v<version>`.
 
-The tag starts the [release workflow](.github/workflows/release.yml). It repeats the tests, builds the
-packages, installs them in the containers and publishes those same files with a `SHA256SUMS`. If a step
-fails, nothing is published.
+The tag starts the [release workflow](https://github.com/thierryrene/arara-dock/blob/main/.github/workflows/release.yml).
+It repeats the tests, builds the `.deb` and the zip, installs the `.deb` in the containers and publishes those
+same files with a `SHA256SUMS`. The zip is not installed or run.
+
+If a step fails, nothing is published, but the tag stays on GitHub. What to do depends on the cause:
+
+- **Something outside the project**, such as the network, a container image or a runner: open the run and choose
+  *Re-run failed jobs*. A rerun always uses the commit of the original push.
+- **Something in the project:** a rerun cannot pick up a fix. Cancel the run if it is still going, delete the tag
+  with `git push origin --delete v<version>` and `git tag -d v<version>`, merge the fix into `main`, wait for CI
+  and go back to step 3. Do not rerun the old run afterwards.
+
+If the last job was interrupted, look for a draft on the releases page, which only maintainers see, and delete
+it before trying again. Once a version is published, do not move its tag or use its number again: publish a
+fix as the next version.
 
 ## Translations
 
@@ -172,15 +185,17 @@ Follow what is already there:
 
 ## Finding something to work on
 
-Pending work is on the [issues page](https://github.com/thierryrene/arara-dock/issues), in the milestones
+The full list of pending work is in [PLANO.md](PLANO.md), in Portuguese. Part of it is on the
+[issues page](https://github.com/thierryrene/arara-dock/issues), in the milestones
 [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and
 [Wayland](https://github.com/thierryrene/arara-dock/milestone/6).
 
 ## Reporting bugs
 
-Use the bug report template. Include the distribution, session type, scale and monitor setup,
-and for grouping problems the output of `xprop WM_CLASS`. Remove window titles, thumbnails,
-process and interface names, user names and paths from logs and screenshots. Security problems go through [SECURITY.md](SECURITY.md).
+Use the bug report template. Include the version (`arara-dock --version`, or `./arara-dock --version` in the
+project folder), the distribution, session type, scale and monitor setup, and for grouping problems the
+output of `xprop WM_CLASS`. Remove window titles, thumbnails, process and interface names, user names and
+paths from logs and screenshots. Security problems go through [SECURITY.md](SECURITY.md).
 
 ## Commits and pull requests
 

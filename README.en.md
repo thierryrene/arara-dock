@@ -20,7 +20,7 @@
 
 </div>
 
-> The pictures on this page are renders of the real GTK widgets over an illustrated background, made by the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The figures in the network panel, the counters on the icons and the charge on the battery tile are made up too. The other readings come from the machine that ran the tests, and the data totals on the bar cover only that run. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
+> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The figures in the network panel, the counters on the icons, the charge on the battery tile and every reading in the picture of the Transparent theme are made up too. The other readings come from the machine that ran the tests, and the data totals on the bar cover only that run. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
 
 ## Why it exists
 
@@ -38,17 +38,17 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 
 | Topic | Today |
 | --- | --- |
-| Releases | The first one is 0.1.0. Once published, it appears on the [releases page](https://github.com/thierryrene/arara-dock/releases) with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is left is in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
+| Releases | The first one is 0.1.0, published on 29 December 2026. It is on the [releases page](https://github.com/thierryrene/arara-dock/releases) with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is still missing is in the [plan](PLANO.md) (in Portuguese); part of it has an issue in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
 | Display server | X11 only. There is no Wayland backend, and the dock exits with a message if the session is not X11. |
-| Tested on | Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8. Continuous integration also runs the tests that need no display on Ubuntu 24.04 with Python 3.12, and installs the package and opens the dock for ten seconds in containers of Ubuntu 20.04, 22.04 and 24.04. Nobody has used the dock yet on a GNOME session of another version or distribution. |
+| Tested on | A real session of Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8, from the project folder, since 27 December 2026. Daily and prolonged use is still being validated. Continuous integration also runs the tests that need no display on Ubuntu 24.04 with Python 3.12, and installs the package and opens the dock for ten seconds in containers of Ubuntu 20.04, 22.04 and 24.04. The dock has not been tested yet on a GNOME session of another version or distribution. |
 | Interface language | Brazilian Portuguese and [English](#language), following the session or your choice. English is new and has not been used on a real session yet. |
 | Browser extension | Not published in any store. It is loaded by hand, and has been tested with a simulated browser, not with real ones. |
 | Fractional scaling | Not tested. |
 | Window previews | New. Checked with test windows on a nested X server, not yet with real GPU accelerated windows. They need a compositor, which GNOME always has. |
 | Network widget and lyrics | New. Checked on a nested X server. Lyrics have not been tried with a real player yet, nor the totals over a full month. |
 | Menu, counters, drag and drop, trash, folders, clipboard, theme files and hiding from maximized windows | New. Checked on a nested X server, with test windows. Not tried yet with real applications that publish counters, with the GNOME trash (GVfs), with drags from a file manager, with a password manager or with two physical monitors. |
-| Bouncing icons, window highlight, side edges and the English interface | New. Checked only on a nested X server, with test windows. Still to be tried: real apps, a real session with the dock on a side edge, two physical monitors and high density displays. |
-| Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. They are tracked as [issues](https://github.com/thierryrene/arara-dock/issues). |
+| Bouncing icons, window highlight, side edges, the English interface and the Transparent theme | New. Checked only on a nested X server, with test windows and drawn backgrounds. Still to be tried: real apps, a real session with the dock on a side edge, two physical monitors, high density displays and real wallpapers. |
+| Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Features
 
@@ -253,13 +253,24 @@ The history is kept in memory only: it is gone when you turn the tile off or qui
 
 ### Themes and glass
 
-<img src="docs/assets/themes.svg" alt="Color swatches of the nine themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia and Lavanda" width="100%">
+<img src="docs/assets/themes.svg" alt="Color swatches of the ten themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda and Transparente. The one of Transparente has no bar: it shows icons directly on a background that is half light and half dark, and the name on a dark plate" width="100%">
 
-Nine themes. The dark ones are **Night** (*Noite*, the default), **Ocean** (*Oceano*), **Glass** (*Vidro*), **Plum** (*Ameixa*), **Forest** (*Mata*) and **Ember** (*Brasa*); the light ones are **Snow** (*Neve*), **Sand** (*Areia*) and **Lavender** (*Lavanda*). The names in Portuguese are the ones in the pictures and in the settings file. Each one combines with four opacity levels, four corner radii, three icon sizes and up to 150% hover zoom. Icon slots are fixed, so zooming never pushes the bar around.
+Ten themes. The dark ones are **Night** (*Noite*, the default), **Ocean** (*Oceano*), **Glass** (*Vidro*), **Plum** (*Ameixa*), **Forest** (*Mata*), **Ember** (*Brasa*) and **Transparent** (*Transparente*); the light ones are **Snow** (*Neve*), **Sand** (*Areia*) and **Lavender** (*Lavanda*). The names in Portuguese are the ones in the pictures and in the settings file. Each one combines with four opacity levels, four corner radii, three icon sizes and up to 150% hover zoom. Icon slots are fixed, so zooming never pushes the bar around.
 
 ![Arara Dock in the Glass theme over an illustrated landscape](docs/vidro.png)
 
-- **Light or dark with the system.** With **Follow the system light or dark mode**, you choose a theme for each mode and the dock switches along with the system. In this mode, the two themes apply to every monitor.
+**Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the preferences button have no plate, like the icons.
+
+![The bar in the Transparent theme over the same landscape: five apps float with nothing behind them, one with a counter and a progress bar; the player, CPU and RAM, network, clock and trash each have a dark plate; and the preferences button, on the right, has no plate either](docs/transparente.png)
+
+- **The marks get a dark line around them:** this way the dot of a running app, the dash of the active one and the amber attention outline show over light and dark backgrounds.
+- **Background opacity** and **Bar corners** apply to the plates. With the opacity at 65%, their real opacity is 70%; at 98%, about 90%. With the dock on a side edge, the corners of the player's plate do not change.
+- **The space reserved on the screen** is the same as with the other themes.
+- **Without a compositor**, the bar has an ordinary background.
+
+Other options apply to every theme:
+
+- **Light or dark with the system.** With **Follow the system light or dark mode**, you choose a theme for each mode and the dock switches along with the system. In this mode, the two themes apply to every monitor. Transparent suits both modes, because it does not depend on what is behind it.
 - **Accent color.** Use the one from the theme or choose blue, teal, green, orange, pink or purple. The dock lightens or darkens the color only as far as needed for it to show on the theme.
 
 ![The bar in the light theme Lavender, with every tile on](docs/theme-light.png)
@@ -291,8 +302,9 @@ A theme is a `.json` file in `~/.config/arara-dock/themes/`. It appears in the l
 | `text` | `#rrggbb`: text color of the bar | Light or dark, depending on `mode` |
 | `accent` | `#rrggbb`: accent color | The dock's default colors |
 | `panel` | ID of the dark theme used for the panels | The theme itself if it is dark; otherwise `noite` |
-| `transparency` | 0 to 0.35: share of the chosen opacity that the theme takes away | 0 |
+| `transparency` | 0 to 0.35: share of the chosen opacity that the theme takes away; with `floating`, it lowers the greatest opacity of the plates | 0 |
 | `shine` | 0 to 0.4: strength of the shine | 0.12 |
+| `floating` | `true` or `false`: no bar, with a plate in the color of `body` behind each tile except pinned folders | `false` |
 
 An invalid value falls back to the default and does not stop the dock from opening. Problems are written only to the terminal, so run `./arara-dock` from one while you edit.
 
@@ -357,7 +369,7 @@ Want to help with another language? See [how to translate](CONTRIBUTING.md#trans
 - **What you drop on the dock is not trusted.** Only an application that is already installed can be pinned, and what the dropped shortcut says inside is not read. A dropped file is never run, and only local files and common remote addresses, such as `https` and `smb`, are handed to an app.
 - **The trash only touches what you ask it to.** It moves to the trash what you drop on it, refuses your home folder and deletes for good only after you confirm.
 - **Counters are data from other programs.** Any program in your session can publish them. The dock checks and limits what it receives, keeps it in memory only and never runs anything.
-- **Themes are only colors and numbers.** A theme file contains no code.
+- **Themes are only colors, numbers and options.** A theme file contains no code.
 - **Two possible outbound connections, both off by default.** Neither follows redirects, and what they return is kept in memory only. Each server also sees your IP address.
   - **Spotify covers:** the dock fetches images only from `i.scdn.co` and `i.spotifycdn.com`, which receive the image identifier.
   - **Lyrics:** while the player panel is open, the dock sends the title, artist, album and duration of the current track to `lrclib.net`, once per track. This applies to whichever player is selected, not only Spotify. Nothing is sent while the panel is closed.
@@ -368,10 +380,10 @@ A window or tab title can itself be personal. Turn off **Show window and tab tit
 
 ## Install
 
-**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf and Wnck 3. No pip packages. On Ubuntu 20.04:
+**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for the symbolic icons. No pip packages. On Ubuntu 20.04:
 
 ```sh
-sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0
+sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
 ```
 
 **Run it** from the project folder, without sudo:
@@ -395,17 +407,17 @@ sha256sum --check --ignore-missing SHA256SUMS
 sudo apt install ./arara-dock_0.1.0_all.deb
 ```
 
-If the page is still empty, or if you would rather build the package, run `tools/build-deb.sh` in the project folder. It needs only `dpkg-deb` and no sudo, and leaves the file in `dist/`.
+If you would rather build the package, run `tools/build-deb.sh` in the project folder. It needs only `dpkg-deb` and no sudo, and leaves the file in `dist/`.
 
 The package installs the `arara-dock` command and the entry in the applications menu. On installation, the Python of your machine compiles the modules to bytecode, which saved about 45 ms per start on the development machine. They are compiled again when an upgrade of Ubuntu changes the Python version. Removing the package deletes those files too.
 
 **What was tested:** before each release, continuous integration installs the package with `apt` in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
 
-The zip on the same page is the project folder, to run without installing. It does not install the requirements above.
+The zip on the same page is the project folder, to run without installing. It does not install the requirements above. Continuous integration builds it and computes its SHA-256 sum, but does not open or run it.
 
-- **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the folder.
+- **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the dock from the folder.
 - **After upgrading the package**, quit the dock and open it again: the one that is open stays on the previous version. If you use the browser extension, register the browser again to renew the copy of the bridge.
-- **Before removing the package**, run `/usr/lib/arara-dock/integrar uninstall`. `apt` does not delete what was created in your account.
+- **Before removing the package**, quit the dock and run `/usr/lib/arara-dock/integrar uninstall`. `apt` does not delete what was created in your account. The command removes the menu entry, the login entry and the browser hosts, but [keeps](#integration-with-your-account) your settings, your themes and the traffic history.
 
 ### Integration with your account
 
@@ -416,7 +428,7 @@ If you like the dock, integrate it with your account. The commands work in the p
 | `./integrar menu` | Adds Arara Dock to the applications menu |
 | `./integrar login` | Starts it when you log in |
 | `./integrar no-login` | Stops starting it at login |
-| `./integrar uninstall` | Removes the menu entry, autostart and browser hosts |
+| `./integrar uninstall` | Removes the menu entry, the login entry and the browser hosts |
 
 From the project folder, the shortcuts point to it, so run the command again if you move it. With the package, they point to the installed command. Before uninstalling, remove the extension from the browser and quit the dock with **Quit Arara Dock** in the preferences. Uninstalling keeps the project folder, your settings and your themes in `~/.config/arara-dock`, and the traffic history in `~/.local/share/arara-dock`; delete them by hand if you want them gone.
 
@@ -450,7 +462,7 @@ Preferences live in `~/.config/arara-dock/settings.json`, or under `$XDG_CONFIG_
 
 | Key | Values | Default |
 | --- | --- | --- |
-| `theme` | `noite`, `oceano`, `neve`, `vidro`, `ameixa`, `mata`, `brasa`, `areia`, `lavanda`, or `user:` and the name of your theme file, without `.json` | `noite` |
+| `theme` | `noite`, `oceano`, `neve`, `vidro`, `ameixa`, `mata`, `brasa`, `areia`, `lavanda`, `transparente`, or `user:` and the name of your theme file, without `.json` | `noite` |
 | `follow_system` | true, false (light or dark theme with the system) | false |
 | `theme_light`, `theme_dark` | the same values as `theme`, used with `follow_system` | `neve`, `noite` |
 | `accent` | `theme` (the one of the theme), `blue`, `teal`, `green`, `orange`, `pink`, `purple` | `theme` |
@@ -507,7 +519,7 @@ This compares Arara Dock with the original Plank, 0.11.89 plus its 2023 commits.
 | Hiding modes | 4, plus full screen | 6 |
 | On hover | Panel with thumbnails, the window highlighted on the screen and, optionally, tabs | Tooltip |
 | Right-click menu with app actions | Yes | Yes |
-| Themes | 9 bundled, your own in JSON, and switching between light and dark with the system | 3 bundled |
+| Themes | 10 bundled, your own in JSON, and switching between light and dark with the system | 3 bundled |
 | Music player on the dock | Built in (MPRIS), with optional lyrics | Not among the bundled docklets |
 | CPU and RAM | Rings, history, cores, swap, PSI, alerts and the five heaviest processes | CPU monitor docklet |
 | Network | Speed and data used per day, week and month on the dock, with graphs in the panel | Not among the bundled docklets |
@@ -603,7 +615,7 @@ flowchart LR
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | MPRIS players, and optional covers from the known hosts |
 | [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
-| [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Reading and checking themes, the nine bundled ones, reloading and the system's light or dark mode |
+| [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Reading and checking themes, the ten bundled ones, reloading and the system's light or dark mode |
 | [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materials, shadow and icons in Cairo, and GTK styles |
 | [`settings.py`](araradock/settings.py) | Preferences window and monitor profiles |
 | [`xstrut.py`](araradock/xstrut.py) | Screen space reservation through libX11 |
@@ -613,25 +625,25 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 279 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 282 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 162 tests, about 180 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 175 tests, about 200 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
 [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package twice, checks that the copies are identical, [installs, upgrades and removes](#the-deb-package) the result in clean containers and keeps the packages as an artifact. The component and graphical suites run only by hand.
 
-The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite comes close to its limit of 200 seconds; on a slow machine, use `ARARA_TIMEOUT=400`.
+The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 360 seconds; on a slow machine, use `ARARA_TIMEOUT=600`.
 
-Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. If one fails for you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
+Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. One run of the component suite also stopped halfway, for no known reason. If something like this happens to you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` builds the [`.deb` package](#the-deb-package), and `/usr/bin/python3 tools/package.py` a portable archive at `dist/arara-dock-x11.zip`. Neither includes personal settings.
 
 ## Roadmap
 
-The open items are on the [issues page](https://github.com/thierryrene/arara-dock/issues), in two milestones: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). In order of priority:
+The full list of open items is in the [product plan](PLANO.md) (in Portuguese). Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues), in two milestones: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). In order of priority:
 
-1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb` on a computer in use.
+1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, the Transparent theme over real wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb` on a computer in use.
 2. **Try the tab extension in real browsers**, including Snap packages, and then publish it.
 3. **Consider other tab providers**, such as code editors, only where they can list and activate tabs reliably.
 
@@ -639,7 +651,7 @@ Wayland would need its own backend and is not promised. The [product plan](PLANO
 
 ## Contributing
 
-Reports from other distributions, monitors and players are especially useful, and so are [translations to other languages](CONTRIBUTING.md#translations). The [open issues](https://github.com/thierryrene/arara-dock/issues) show what is pending. Start with [CONTRIBUTING.md](CONTRIBUTING.md). For vulnerabilities, see [SECURITY.md](SECURITY.md).
+Reports from other distributions, monitors and players are especially useful, and so are [translations to other languages](CONTRIBUTING.md#translations). The [open issues](https://github.com/thierryrene/arara-dock/issues) show part of what is pending, and the [plan](PLANO.md) (in Portuguese) has the full list. Start with [CONTRIBUTING.md](CONTRIBUTING.md). For vulnerabilities, see [SECURITY.md](SECURITY.md).
 
 ## License
 
