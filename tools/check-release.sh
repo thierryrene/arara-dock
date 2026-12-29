@@ -15,4 +15,10 @@ notes=docs/RELEASE-$tag.md
 [ -s "$notes" ] || fail "no release notes in $notes"
 heading="## \[$(echo "$version" | sed 's/\./\\./g')\] - [0-9]{4}-[0-9]{2}-[0-9]{2}"
 grep -qxE "$heading" CHANGELOG.md || fail "CHANGELOG.md has no dated section for $version"
+# What is still to be settled carries this mark in a comment, which the published page would not show.
+if git grep -nIF "TODO-$version" >&2; then
+    fail "TODO-$version is still in the files above"
+elif [ $? -ne 1 ]; then
+    fail 'git cannot search this checkout'
+fi
 echo "$notes"

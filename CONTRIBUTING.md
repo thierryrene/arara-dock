@@ -30,12 +30,13 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
 twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
-containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 290 tests on 29 December 2026. One of them needs
-`fakeroot` and is skipped without it.
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 334 tests on 29 December 2026. One of them needs
+`fakeroot` and two, of the covers in the player, need `python3-cairo`; each is skipped without it. CI does not
+have `python3-cairo`, so run those two on your machine.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 175 tests, about 200 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 201 tests, about 280 s
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
@@ -54,19 +55,21 @@ To keep your own nested server running:
     Xephyr :97 -screen 1366x768 -nolisten tcp        # in another terminal
     ARARA_DISPLAY=:97 ./tests/check-ui.sh
 
-The component suite has a limit of 360 s: on a slow machine, set `ARARA_TIMEOUT=600`.
+The component suite has a limit of 480 s: on a slow machine, set `ARARA_TIMEOUT=800`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
-`x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. With `mutter` installed the
-graphical suite also covers window management.
+`x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. The graphical suite also needs `libxtst6`,
+which is optional for the dock itself and only recommended by the `.deb`. With `mutter` installed that
+suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit in seconds (360 for the
+`ARARA_TIMEOUT` changes the time limit in seconds (480 for the
 component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
 each one before publishing it: the graphical suite shows the real interface names of your machine in
 the network panel, and the component suite the real process names in the performance panel. The
 panels it draws in both languages (`monitor-en.png`, `network-en.png` and the like) have the real
 names as well. For the documents, take the network panel from the component suite (`network.png`) and
-the performance panel from the graphical one (`monitor.png`).
+the performance panel from the graphical one (`monitor.png`), which fills it with invented readings and
+processes: the READMEs say that every number in the pictures is made up.
 
 ### Package
 
@@ -98,8 +101,9 @@ run it only in a disposable container:
    Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md) say about published versions: both go into
    the zip.
 2. Merge into `main` and wait for the CI of that push, including the three `install` jobs.
-3. Pull `main` and run `tools/check-release.sh v<version>`. Then create a lightweight tag on that commit and
-   push it: `git tag v<version>` and `git push origin v<version>`.
+3. Pull `main` and run `tools/check-release.sh v<version>`. It also stops while a `TODO-<version>` mark, for
+   something that version still has to settle, is left in a tracked file. Then create a lightweight
+   tag on that commit and push it: `git tag v<version>` and `git push origin v<version>`.
 
 The tag starts the [release workflow](https://github.com/thierryrene/arara-dock/blob/main/.github/workflows/release.yml).
 It repeats the tests, builds the `.deb` and the zip, installs the `.deb` in the containers, checks that the
@@ -174,7 +178,10 @@ Follow what is already there:
   created, so it cannot read anything or hold a timer.
 - The bar can be on any of the four edges. Work out positions with `araradock/edges.py`, and give a tile
   a form that is no wider than an icon for the side edges.
-- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better.
+- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better on the bar and everywhere
+  between `body` and `rim`, because the panels use its colors and show both. The unit suite checks this.
+  What a panel draws must read in every bundled theme, text at 4.5:1 and symbols at 3:1, and take its colors
+  from the theme: `tests/themed_panels.py`, in the component suite, measures each panel, so add a new one there.
 - Comments are in English and explain why, not what.
 - Interface copy is written in Brazilian Portuguese and translated into English in the same change;
   see [Translations](#translations).
@@ -191,6 +198,8 @@ Follow what is already there:
 - Think about the cost when idle. Work that only a panel needs runs only while it is open, and a
   signal is better than a timer. An animation holds the frame clock only while something moves.
 - Never read process command lines.
+- Only `araradock/xkeys.py` sends keys, one combination on a click of the applications grid button. Do not
+  widen what it sends or when without updating [SECURITY.md](SECURITY.md).
 
 ## Finding something to work on
 

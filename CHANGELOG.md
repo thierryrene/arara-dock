@@ -6,21 +6,73 @@ All notable changes to this project are documented here. The format follows
 The development milestones at the end were reconstructed from the project notes; their
 dates are the days the work was recorded, not release dates.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-29
 
 ### Added
 
+- A button that opens the applications grid of GNOME Shell, at the start of the bar. On by default
+  (`appgrid`), also after an upgrade; `appgrid_place` moves it among the other widgets. On GNOME Shell 3.36
+  to 40 it asks the shell directly. From 41 on, where the shell refuses that to ordinary programs, it presses
+  the shortcut you have for the grid, and opens the overview when that cannot be done. It is not shown on
+  other desktops, and it shows a message when not even the overview opens.
+- The `.deb` recommends `libxtst6`, which `apt` installs with it unless set not to install recommended
+  packages. Only the grid button uses it, to press the shortcut on GNOME Shell 41 or later: without it, the
+  click there opens only the overview.
 - `tools/package.py` takes an output folder, as `tools/build-deb.sh` does.
 
 ### Changed
 
+- The panels follow the chosen theme. The light themes Snow, Sand and Lavender now have light panels, and
+  Transparent has nearly black ones, like its plates; before, they borrowed the colors of a dark theme.
+- The panels are solid in every theme and at every opacity. The background opacity applies only to the bar, or
+  to the plates of a theme without a bar.
+- In a theme file, `panel` now names another theme of the same kind, light or dark, whose colors the panels
+  use. The kind is the one the colors show, even if `mode` says otherwise. Without the key, or when it names a
+  theme of the other kind, the panels use the colors of the theme itself, in light themes too. Older files keep
+  loading: a light theme that named a dark one gets light panels.
+- The text of the panels has the `text` color of the theme, instead of the same light color in every theme.
+- When the colors of a theme file would make its panels hard to read, with a contrast below 4.5 to 1, the panels
+  get another text color or a single background color, and the terminal warns about the contrast. The bar is
+  drawn as the file says.
+- The list of players, the scroll bars and the search field of the panels, with the text selected in it, take
+  their colors from the theme of the dock instead of the theme of the desktop.
+- Each window preview has a thin line around it, and light panels have a dark edge, so that white windows and
+  light panels stand out from what is around them.
+- The outline of the highlighted window is brighter with the colors of Sand and Lavender and with the blue,
+  orange, pink and purple accents.
+- An album cover that declares more than 36 million pixels (6000x6000) is not shown, nor is one that takes more
+  than 10 seconds to decode in the separate process described under Fixed. Before, only the size of the file
+  was limited.
+- Version 0.1.0 does not know the two preferences of the grid button. If you go back to it, it warns at each
+  start that some preferences were not recognized, until you save a preference there. The others are kept.
 - The name of the portable zip has the version: `arara-dock-<version>-x11.zip`, instead of
   `arara-dock-x11.zip` for every version. The folder inside is still `arara-dock`.
+- `tools/check-release.sh` refuses a version while a `TODO-<version>` mark is left in a file that git tracks.
 - Continuous integration builds the zip twice and compares the copies, as it does with the `.deb`, and its
   actions run on Node.js 24.
+- The component suite has a time limit of 480 seconds, up from 360: it now runs 201 tests in about 280
+  seconds on the development machine.
 
 ### Fixed
 
+- Memory kept after using the window previews. The full size pictures were freed, but the C library held on to
+  the space. The dock now gives it back once when the last panel closes, and once after its first frame. On a
+  nested X server, with three 1920x1080 test windows and ten uses of the panel, the dock ended with about
+  35 MiB (PSS, median of three runs) instead of 53; it was not measured on a real desktop. Nothing of this runs
+  while the dock is idle, and where the C library has no `malloc_trim` nothing changes.
+- Memory kept after highlighting a window on the screen. The picture of the window now stays in the X server
+  while the highlight lasts, instead of being read into the dock.
+- Memory kept by the player. Covers and lyrics from the network are read in pieces, instead of setting aside
+  the largest size allowed for each answer. A cover of more than 1024x1024 pixels in total, or in a format other
+  than PNG and JPEG, is decoded in a separate process that ends right after. A local cover no longer loads the
+  HTTP client.
+- Each change of theme, preference or monitor left the previous list of installed applications in memory for a
+  while.
+- Text that was hard to read in the panels: the lyrics around the current line, the hint of the search field,
+  the selected row, and the dot of the active window in Sand and Lavender. In all ten themes, text in the
+  panels now has a contrast of at least 4.5 to 1 and symbols at least 3 to 1; buttons that are turned off are
+  fainter.
+- The right click menu of an application shows its separators again in the Transparent theme.
 - A `.deb` or zip built in a git checkout could take in stray files of the folder, such as notes and
   editor backups. Only files tracked by git go in now. The files of 0.1.0 were built from a clean copy and are
   not affected.
@@ -240,5 +292,6 @@ The first published version.
 - The window chooser closing as soon as focus changed.
 - A native crash caused by keeping references to closed windows.
 
-[Unreleased]: https://github.com/thierryrene/arara-dock/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/thierryrene/arara-dock/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/thierryrene/arara-dock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thierryrene/arara-dock/releases/tag/v0.1.0

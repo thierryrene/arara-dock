@@ -16,11 +16,11 @@
 
 [Português do Brasil](README.md) • **English**
 
-<img src="docs/arara.png" alt="Arara Dock in the Night theme: six launchers, a music player, CPU and RAM rings, network speed with the data used today, this week and this month, the trash and the preferences button" width="100%">
+<img src="docs/arara.png" alt="Arara Dock in the Night theme: the applications grid button, six launchers, a music player, CPU and RAM rings, network speed with the data used today, this week and this month, the trash and the preferences button" width="100%">
 
 </div>
 
-> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The figures in the network panel, the counters on the icons, the charge on the battery tile and every reading in the picture of the Transparent theme are made up too. The other readings come from the machine that ran the tests, and the data totals on the bar cover only that run. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
+> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The numbers are made up too: the readings of CPU, memory, network and battery, the data totals and the counters on the icons. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
 
 ## Why it exists
 
@@ -38,7 +38,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 
 | Topic | Today |
 | --- | --- |
-| Releases | The first one is 0.1.0, published on 29 December 2026. It is on the [releases page](https://github.com/thierryrene/arara-dock/releases) with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is still missing is in the [plan](PLANO.md) (in Portuguese); part of it has an issue in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
+| Releases | The current one is 0.2.0, published on 29 December 2026. The first was 0.1.0, on the same day. Both are on the [releases page](https://github.com/thierryrene/arara-dock/releases), each with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is still missing is in the [plan](PLANO.md) (in Portuguese); part of it has an issue in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
 | Display server | X11 only. There is no Wayland backend, and the dock exits with a message if the session is not X11. |
 | Tested on | A real session of Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8, from the project folder, since 27 December 2026. Daily and prolonged use is still being validated. Continuous integration also runs the tests that need no display on Ubuntu 24.04 with Python 3.12, and installs the package and opens the dock for ten seconds in containers of Ubuntu 20.04, 22.04 and 24.04. The dock has not been tested yet on a GNOME session of another version or distribution. |
 | Interface language | Brazilian Portuguese and [English](#language), following the session or your choice. English is new and has not been used on a real session yet. |
@@ -48,6 +48,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 | Network widget and lyrics | New. Checked on a nested X server. Lyrics have not been tried with a real player yet, nor the totals over a full month. |
 | Menu, counters, drag and drop, trash, folders, clipboard, theme files and hiding from maximized windows | New. Checked on a nested X server, with test windows. Not tried yet with real applications that publish counters, with the GNOME trash (GVfs), with drags from a file manager, with a password manager or with two physical monitors. |
 | Bouncing icons, window highlight, side edges, the English interface and the Transparent theme | New. Checked only on a nested X server, with test windows and drawn backgrounds. Still to be tried: real apps, a real session with the dock on a side edge, two physical monitors, high density displays and real wallpapers. |
+| Applications grid button, panels that follow the theme and less memory held after use | New in 0.2.0. Checked only on a nested X server, with a stand-in for GNOME Shell in the case of the button. Still to be done: a real session of GNOME Shell, on each version, and measuring the memory in real use. |
 | Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Features
@@ -61,7 +62,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 - A second click on a slow app does not open a second copy.
 - Optionally, list only windows from the current workspace, or only those on the dock's monitor.
 
-![The dock bar on its own, without a background: launchers, music player, CPU and RAM, network, trash and preferences](docs/dock.png)
+![The dock bar on its own, without a background: applications grid, launchers, music player, CPU and RAM, network, trash and preferences](docs/dock.png)
 
 | Gesture on an icon | What happens |
 | --- | --- |
@@ -125,7 +126,7 @@ A card shows the app icon instead of a thumbnail when the window is minimized (*
 
 <img src="docs/highlight.png" alt="The dock at the top with the panel of three windows open: the card Praia is selected, and the window Praia is shown whole on the screen, outlined in blue, while the other windows and the background are dimmed" width="100%">
 
-Rest the pointer on a card, or choose it with the arrow keys, and its window is highlighted on the screen: at its real place and size, even behind others, outlined in the theme's accent color while the rest of the screen is dimmed. No window is moved, raised or focused.
+Rest the pointer on a card, or choose it with the arrow keys, and its window is highlighted on the screen: at its real place and size, even behind others, outlined in a light shade of the accent color (light blue if the theme has none) while the rest of the screen is dimmed. No window is moved, raised or focused.
 
 - **The highlight goes away** when the pointer leaves the cards, or when you type a search, click a card or close the panel.
 - **Not highlighted:** minimized windows, those on another workspace and those almost entirely behind the panel and the bar. The screen is not dimmed for them.
@@ -158,7 +159,7 @@ Lyrics come from [LRCLIB](https://lrclib.net), an open lyrics database. Turn on 
 
 Spotify's own lyrics are not used, because Spotify has no public API for them. There is no like button and no link to your Spotify account.
 
-The dock reads playback information from MPRIS and never captures audio.
+The dock reads playback information from MPRIS and never captures audio. A cover of more than 36 million pixels (6000x6000) is not shown, nor is one that takes more than 10 seconds to decode.
 
 ### System load
 
@@ -182,7 +183,7 @@ Alerts are optional. They fire after three samples in a row at 95% CPU or 90% RA
 A tile on the dock shows speed and data use, with no panel to open:
 
 - **Speed**, on the left: download (↓) and upload (↑).
-- **Data used**, on the right, in three small rows: **T** for today, **W** for this week and **M** for this month. In Portuguese, and in the pictures, the letters are H, S and M. Each one adds download and upload. Rest the pointer on the tile to see what the letters mean.
+- **Data used**, on the right, in three small rows: **T** for today, **W** for this week and **M** for this month. In Portuguese, and in most of the pictures, the letters are H, S and M. Each one adds download and upload. Rest the pointer on the tile to see what the letters mean.
 
 To fit, the tile shortens the units: `460K/s` is 460 KiB/s and `1.2G` is 1.2 GiB. The totals start at MiB, so very little traffic shows as `0M`.
 
@@ -207,12 +208,13 @@ The tile is on by default. To remove it, turn off **Network: speed and usage** u
 
 ### Other tiles on the bar
 
-![The bar in the Forest theme with every tile on: one icon with a counter and progress, another with the amber attention outline, five folders, CPU and RAM, network, clock, battery, workspace, show desktop, clipboard and trash](docs/tiles.png)
+![The bar in the Forest theme with every tile on: the applications grid, one icon with a counter and progress, another with the amber attention outline, five folders, CPU and RAM, network, clock, battery, workspace, show desktop, clipboard and trash](docs/tiles.png)
 
 Under **Widgets** you turn each tile of the bar on or off and set their order. A tile that is off is not even created: it reads nothing and has no timer.
 
 | Tile | Default | What it does |
 | --- | --- | --- |
+| **GNOME applications grid** | On | Opens the [applications grid](#applications-grid) of GNOME Shell. |
 | **Pinned folders** | On | Shows the [folders](#folders-on-the-dock) you pin. With none, it takes no space. |
 | **Media**, **CPU and memory**, **Network** | On | Described above. |
 | **Clock** | Off | Time and date. Follows changes of the clock and the time zone, and waking from suspend. |
@@ -224,7 +226,30 @@ Under **Widgets** you turn each tile of the bar on or off and set their order. A
 
 Click the **Trash** to open it, or drop files from this computer on it. On right click, **Empty trash…** always asks for confirmation.
 
-If the screen is too narrow for everything, or too short with the dock on a side edge, the list of apps shrinks first and scrolls, always with room for three. If there is still not enough room, the tiles scroll too. The preferences button always stays in sight.
+If the screen is too narrow for everything, or too short with the dock on a side edge, the list of apps shrinks first and scrolls, always with room for three. If there is still not enough room, the tiles scroll too. The preferences button always stays in sight, and so does the grid button when it is at the start of the bar.
+
+### Applications grid
+
+The button with nine dots, at the start of the bar, opens the applications grid of GNOME itself, the same one as Super+A. To move it, open the **Widgets** tab and choose **Among the widgets** under **Grid: button position**: it then follows the **Order on the bar** list, at the end of the same page. To remove it, turn off **GNOME applications grid**.
+
+How it gets to the grid depends on the version of GNOME Shell:
+
+| X11 session | What the click does |
+| --- | --- |
+| GNOME Shell 3.36 to 40 (Ubuntu 20.04) | Asks GNOME Shell for the grid directly. |
+| GNOME Shell 41 or later (Ubuntu 22.04 and 24.04) | GNOME Shell refuses that request from ordinary programs. The dock then presses the shortcut you have for showing all applications. |
+
+The click opens the overview, one step away from the grid, when the shortcut cannot be sent:
+
+- the shortcut is disabled;
+- the shortcut has no Super, Ctrl or Alt, and is not a function or media key;
+- the key of the shortcut is not in the keyboard layout in use (the letters A to Z also work in layouts such as Greek and Russian);
+- you are holding Shift, Ctrl, Alt or Super;
+- the libXtst library, from the package `libxtst6`, which the [`.deb`](#the-deb-package) recommends, is missing.
+
+If not even the overview opens, the dock shows a message. On other desktops, such as KDE, XFCE and Budgie, the button is not shown, and its option is disabled in the preferences.
+
+The request to GNOME Shell was tested with a stand-in for it, and sending the shortcut with the window manager of GNOME on a nested X server. The button has not been tested yet on a real session of GNOME Shell.
 
 ### Folders on the dock
 
@@ -257,14 +282,17 @@ The history is kept in memory only: it is gone when you turn the tile off or qui
 
 Ten themes. The dark ones are **Night** (*Noite*, the default), **Ocean** (*Oceano*), **Glass** (*Vidro*), **Plum** (*Ameixa*), **Forest** (*Mata*), **Ember** (*Brasa*) and **Transparent** (*Transparente*); the light ones are **Snow** (*Neve*), **Sand** (*Areia*) and **Lavender** (*Lavanda*). The names in Portuguese are the ones in the pictures and in the settings file. Each one combines with four opacity levels, four corner radii, three icon sizes and up to 150% hover zoom. Icon slots are fixed, so zooming never pushes the bar around.
 
-![Arara Dock in the Glass theme over an illustrated landscape](docs/vidro.png)
+The panels (performance, network, music, windows, folders, trash and clipboard) follow the chosen theme: light in the light themes, dark in the dark ones. They are always solid, in every theme and at any opacity, so their text never mixes with what is behind it.
+
+![Arara Dock in the Glass theme over an illustrated landscape, with the applications grid button at the start of the bar](docs/vidro.png)
 
 **Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the preferences button have no plate, like the icons.
 
-![The bar in the Transparent theme over the same landscape: five apps float with nothing behind them, one with a counter and a progress bar; the player, CPU and RAM, network, clock and trash each have a dark plate; and the preferences button, on the right, has no plate either](docs/transparente.png)
+![The bar in the Transparent theme over the same landscape: five apps float with nothing behind them, one with a counter and a progress bar; the applications grid, the player, CPU and RAM, network, clock and trash each have a dark plate; and the preferences button, on the right, has no plate either](docs/transparente.png)
 
 - **The marks get a dark line around them:** this way the dot of a running app, the dash of the active one and the amber attention outline show over light and dark backgrounds.
 - **Background opacity** and **Bar corners** apply to the plates. With the opacity at 65%, their real opacity is 70%; at 98%, about 90%. With the dock on a side edge, the corners of the player's plate do not change.
+- **The panels** are solid, in the same near black as the plates.
 - **The space reserved on the screen** is the same as with the other themes.
 - **Without a compositor**, the bar has an ordinary background.
 
@@ -273,7 +301,7 @@ Other options apply to every theme:
 - **Light or dark with the system.** With **Follow the system light or dark mode**, you choose a theme for each mode and the dock switches along with the system. In this mode, the two themes apply to every monitor. Transparent suits both modes, because it does not depend on what is behind it.
 - **Accent color.** Use the one from the theme or choose blue, teal, green, orange, pink or purple. The dock lightens or darkens the color only as far as needed for it to show on the theme.
 
-![The bar in the light theme Lavender, with every tile on](docs/theme-light.png)
+![The bar in the light theme Lavender, with every tile on, starting with the applications grid](docs/theme-light.png)
 
 The system reports the mode through GNOME's `color-scheme` key. Older versions, such as 3.36, do not have it; there, the dock goes by the name of the GTK theme, such as `Yaru-dark`.
 
@@ -299,22 +327,26 @@ A theme is a `.json` file in `~/.config/arara-dock/themes/`. It appears in the l
 | `body`, `rim`, `reflection` | `#rrggbb`: the three colors of the glass (body, edge and reflection) | Those of Night or Snow, with a warning |
 | `name` | Name in the preferences, up to 32 characters | The file name |
 | `mode` | `dark` or `light` | `dark` |
-| `text` | `#rrggbb`: text color of the bar | Light or dark, depending on `mode` |
+| `text` | `#rrggbb`: text color of the bar and the panels | Light or dark, depending on `mode` |
 | `accent` | `#rrggbb`: accent color | The dock's default colors |
-| `panel` | ID of the dark theme used for the panels | The theme itself if it is dark; otherwise `noite` |
+| `panel` | ID of another theme of the same mode, light or dark, whose colors the panels should use | The theme itself |
 | `transparency` | 0 to 0.35: share of the chosen opacity that the theme takes away; with `floating`, it lowers the greatest opacity of the plates | 0 |
 | `shine` | 0 to 0.4: strength of the shine | 0.12 |
 | `floating` | `true` or `false`: no bar, with a plate in the color of `body` behind each tile except pinned folders | `false` |
 
 An invalid value falls back to the default and does not stop the dock from opening. Problems are written only to the terminal, so run `./arara-dock` from one while you edit.
 
+A `panel` that is unknown or of the other mode is ignored without a warning, and the panels use the colors of the theme itself. Older files of light themes that named a dark one keep working, now with light panels.
+
+Panels show all of `body` and `rim`, even in a theme with `floating`. If the text does not have a contrast of 4.5:1 with both, the terminal warns you and the dock adjusts the panels only: it changes the text color or uses a single background color. The bar stays as the file says. Whether a panel is light or dark depends on the colors of the theme, even if `mode` says otherwise.
+
 </details>
 
-The glass is real transparency drawn with Cairo. It does not blur what is behind it, because that would mean capturing the screen all the time. For daily use over light windows, prefer 90% opacity: below that, small text in Glass can lose contrast.
+The glass is real transparency drawn with Cairo. It does not blur what is behind it, because that would mean capturing the screen all the time. For daily use over light windows, prefer 90% opacity: below that, small text on the bar in Glass can lose contrast. The panels do not change with this option.
 
 ### On any edge of the screen
 
-<img src="docs/side.png" alt="The dock as a column on the left edge, with apps, CPU and RAM, network, trash and preferences, and the panel of three windows open beside it" width="100%">
+<img src="docs/side.png" alt="The dock as a column on the left edge, with the applications grid at the top, apps, CPU and RAM, network, trash and preferences, and the panel of three windows open beside it" width="100%">
 
 The dock sits at the top, at the bottom, on the left or on the right. Choose it in **Position**, under **Appearance**. On the side edges it becomes a column as wide as an icon, and panels, menus and tooltips open beside it.
 
@@ -349,7 +381,7 @@ Only the **Never** mode reserves space. A separate option hides the dock in full
 
 ### Language
 
-![The bar in English, with every tile on: the letters of the network totals are T, W and M, and the date is Sat 26 Dec](docs/bar-en.png)
+![The bar in English, with every tile on, starting with the applications grid: the letters of the network totals are T, W and M, and the date is Sat 26 Dec](docs/bar-en.png)
 
 The interface is in Brazilian Portuguese and in English. It follows the language of the session; a session in any other language gets English. To choose one, use **Language**, under **Behavior**. The change takes effect as soon as you click **Apply**, without a restart.
 
@@ -361,13 +393,14 @@ Want to help with another language? See [how to translate](CONTRIBUTING.md#trans
 
 - **No telemetry**, and no capture of the screen for the glass effect.
 - **Window previews read the contents of other windows.** To draw the thumbnails, the dock reads the windows of the app whose panel is open. This happens on your computer and only while that panel is open: once when it opens, then once per second, and again if its list of windows changes. Each reading is scaled down right away. Only the small copy is kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent anywhere.
-- **The highlight reads the window at full size.** While a window is highlighted on the screen, the dock keeps a whole picture of it, and only of it, in memory. It is read when the highlight starts and at most once per second while it lasts. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
+- **The highlight reads the window at full size.** While a window is highlighted on the screen, a whole picture of it, and only of it, is kept in the memory of the X server. The window is read when the highlight starts, once per second while it lasts and again shortly after it moves or changes size. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
 - **Private browser windows appear in thumbnails like any other window.** X11 does not tell the dock which ones are private. Previews are on by default; to stop them, turn off **Window previews in the panel** under **Behavior**.
 - **Process names only.** While the performance panel is open, the dock reads the name and the CPU and memory counters of each process, never its command line.
 - **Traffic totals stay on this computer.** The network tile saves the bytes received and sent per day in `~/.local/share/arara-dock/traffic.json`, a file only your user can read, for about 400 days. It records amounts, never sites or programs, and is never sent anywhere.
 - **The clipboard history is off by default.** When on, it keeps up to 15 texts, in memory only. What a password manager marks with `x-kde-passwordManagerHint` is dropped, but **a program that does not use that mark has its password kept like any other text**, until you clear the history, turn it off or quit the dock.
 - **What you drop on the dock is not trusted.** Only an application that is already installed can be pinned, and what the dropped shortcut says inside is not read. A dropped file is never run, and only local files and common remote addresses, such as `https` and `smb`, are handed to an app.
 - **The trash only touches what you ask it to.** It moves to the trash what you drop on it, refuses your home folder and deletes for good only after you confirm.
+- **The grid button acts only when clicked.** It talks only to the GNOME Shell of your session. When GNOME Shell refuses the request, the dock presses a single key combination, the one you have set for showing the applications.
 - **Counters are data from other programs.** Any program in your session can publish them. The dock checks and limits what it receives, keeps it in memory only and never runs anything.
 - **Themes are only colors, numbers and options.** A theme file contains no code.
 - **Two possible outbound connections, both off by default.** Neither follows redirects, and what they return is kept in memory only. Each server also sees your IP address.
@@ -380,7 +413,7 @@ A window or tab title can itself be personal. Turn off **Show window and tab tit
 
 ## Install
 
-**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for the symbolic icons. No pip packages. On Ubuntu 20.04:
+**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for the symbolic icons. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. The [`.deb` package](#the-deb-package) recommends `libxtst6`, which `apt` installs along with it in its default configuration; to run from the folder, install it separately if it is missing. On Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -404,16 +437,16 @@ Download the `.deb` from the [releases page](https://github.com/thierryrene/arar
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-sudo apt install ./arara-dock_0.1.0_all.deb
+sudo apt install ./arara-dock_0.2.0_all.deb
 ```
 
 If you would rather build the package, run `tools/build-deb.sh` in the project folder. It needs only `dpkg-deb` and no sudo, and leaves the file in `dist/`.
 
 The package installs the `arara-dock` command and the entry in the applications menu. On installation, the Python of your machine compiles the modules to bytecode, which saved about 45 ms per start on the development machine. They are compiled again when an upgrade of Ubuntu changes the Python version. Removing the package deletes those files too.
 
-**What was tested:** before each release, continuous integration installs the package with `apt` in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
+**What was tested:** before each release, continuous integration installs the package with `apt`, without the recommended packages, in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
 
-The zip on the same page is the project folder, to run without installing. It does not install the requirements above. Continuous integration builds it and computes its SHA-256 sum, but does not open or run it.
+The zip on the same page is the project folder, to run without installing. It does not install the requirements above, or `libxtst6`. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not open or run it.
 
 - **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the dock from the folder.
 - **After upgrading the package**, quit the dock and open it again: the one that is open stays on the previous version. If you use the browser extension, register the browser again to renew the copy of the bridge.
@@ -446,7 +479,7 @@ Click the button with two sliders at the end of the dock. Nothing is saved until
 <td align="center"><b>Behavior</b>, for windows, marks and the panel</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/widgets-en.png" alt="Widgets tab with a switch for each tile of the bar and the options for covers, lyrics, alerts and network"></td>
+<td width="50%"><img src="docs/widgets-en.png" alt="Widgets tab with the applications grid and the position of its button at the top, a switch for each tile of the bar and the options for covers, lyrics, alerts and network; the others appear when you scroll"></td>
 <td width="50%"><img src="docs/apps-en.png" alt="Applications tab with a search field, the list of pinned apps, the Add separator button and the Pin folder button"></td>
 </tr>
 <tr>
@@ -487,9 +520,11 @@ Preferences live in `~/.config/arara-dock/settings.json`, or under `$XDG_CONFIG_
 | `monitor_windows` | true, false (only windows on the dock's monitor) | false |
 | `fullscreen`, `animations`, `hover`, `titles`, `media`, `metrics` | true, false | true |
 | `workspace`, `tabs`, `alerts`, `remote` | true, false | false |
+| `appgrid` | true, false (button of the GNOME applications grid) | true |
+| `appgrid_place` | `start` (start of the bar), `order` (the place given by `widget_order`) | `start` |
 | `stacks`, `trash` | true, false (folder and trash tiles) | true |
 | `clock`, `battery`, `workspaces`, `desktop`, `clipboard` | true, false (the other tiles) | false |
-| `widget_order` | list with the order of the tiles: `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `workspaces`, `desktop`, `clipboard`, `trash` | that order |
+| `widget_order` | list with the order of the tiles: `appgrid`, `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `workspaces`, `desktop`, `clipboard`, `trash` | that order |
 | `pins` | list of `.desktop` IDs and separators (`separator_1`, `separator_2`…); an empty list means no pinned apps | up to six GNOME favorites |
 | `folders` | list of up to five absolute folder paths | empty |
 | `profiles` | per monitor values, managed by the preferences window | empty |
@@ -524,7 +559,8 @@ This compares Arara Dock with the original Plank, 0.11.89 plus its 2023 commits.
 | CPU and RAM | Rings, history, cores, swap, PSI, alerts and the five heaviest processes | CPU monitor docklet |
 | Network | Speed and data used per day, week and month on the dock, with graphs in the panel | Not among the bundled docklets |
 | Trash, clock, battery, show desktop and clipboard history | Bundled tiles | Bundled docklets |
-| Extensible with docklets | No; the ten tiles are part of the dock | Yes, seven bundled |
+| Applications button | Bundled; opens the GNOME applications grid | Bundled docklet |
+| Extensible with docklets | No; the eleven tiles are part of the dock | Yes, seven bundled |
 | Settings per monitor | Yes, in one dock | Through separate docks |
 | Interface languages | Brazilian Portuguese and English | About 60 translations |
 | License | MIT | GPL-3.0 |
@@ -533,7 +569,7 @@ Need third party docklets, several docks at once or other languages on X11? [Pla
 
 ## Performance
 
-Medians of three 20-second runs on 28 December 2026, in a nested X server, with closed panels and no interaction:
+Medians of three 20-second runs on 28 December 2026, with the code from before 0.2.0, in a nested X server, with closed panels and no interaction:
 
 | Configuration | CPU (one core) | Context switches per second | RSS | PSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -543,15 +579,23 @@ Medians of three 20-second runs on 28 December 2026, in a nested X server, with 
 | Dock on the left edge | 0.2% | 6 | 53.0 MiB | 24.4 MiB |
 | Every tile on | 0.3% | 6 | 62.3 MiB | 27.5 MiB |
 
-"The newest features" are the bouncing icons, the window highlight, the side edges and the language. When idle, they cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
+In this table, "the newest features" are the bouncing icons, the window highlight, the side edges and the language. The grid button and the memory changes of 0.2.0 are not in it. When idle, the newest features of the table cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
 
 **What works all the time, in the default configuration,** is the CPU and memory tile, the network tile and the full screen check, once per second each. The network totals come from memory, and the history is written at most once a minute.
 
-**A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted. Reading a 1366x740 window at full size took about 2 ms, once per second, and the picture took 3.9 MiB until the highlight ended.
+**A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted. These figures are from before 0.2.0, when the picture of the highlight was still read into the dock.
 
 **Everything else waits for signals.** Counters, trash, themes and windows only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
 
-**Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
+**Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, in a measurement from before 0.2.0, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
+
+**When a panel closes, free memory goes back to the system.** To draw the previews, the dock reads each window at full size, about 8 MiB for one of 1920x1080. Those pictures are dropped, but the C library kept the free space. The dock now returns it once when the last panel closes, and once after it first appears on the screen; none of this runs while idle. On a nested X server, on 29 December 2026, with three 1920x1080 test windows and ten uses of the panel with the highlight in a row, the memory left at the end fell from about 53 to 35 MiB (PSS, median of three runs without this change and three with it). Reading a window still took 4 to 5 ms, and no added CPU cost showed: each use of the panel took 186 to 214 ms with the change and 185 to 223 ms without it (medians of each run). The peak with the panel open stays the same, and on systems whose C library has no such call, such as those using musl, the memory is not returned.
+
+**The player holds less memory after covers and lyrics.** Network answers are read in pieces of 64 KiB. Before, on Python 3.8, each reading set aside the largest size accepted at once: 8 MiB for a cover and 1 MiB for lyrics. A cover of more than 1024x1024 pixels in total, or in a format other than PNG and JPEG, is decoded in a separate process, which gives the memory back when it ends and has at most 10 seconds to do it. On the nested server, with simulated players, a local stand-in for the network and one run of each version, the anonymous memory of the dock at the end fell from about 46 to 39 MiB after 30 tracks with remote covers, and from 65 to 40 MiB when one cover in five was a local 3000x3000 PNG. With small local covers it stayed practically the same.
+
+**The picture of the highlighted window stays in the X server.** Before, it was read into the dock, and painting it made the Cairo library reserve 64 MiB of shared memory addresses; part of them stayed in use until the dock quit. The copy is now made in the X server itself and released when the highlight ends. It is made again once per second: on the nested server, copying a 900x600 window took about 0.5 ms (median), and the picture of a 1400x777 one takes 4.1 MiB in the X server while the highlight lasts. After five highlights in a row of that larger window, the dock was left with about 36 MiB, against 50 to 54 in 0.1.0 (PSS, two runs of each version). Part of the gain comes from giving memory back when the panel closes: with that alone, it was 41 MiB.
+
+None of these three changes was measured on a real desktop.
 
 **Plank is lighter in isolation.** In an old single 5-second run, idle Plank used 17.2 MiB of PSS and Arara Dock 28.8 MiB. In one 20-second reading on a real session with both open, they were in the same range: 21.9 and 22.0 MiB. That is too small a sample to name a winner.
 
@@ -603,16 +647,19 @@ flowchart LR
 | [`overview.py`](araradock/overview.py) | Hover panel: a card per window, or the text list with tabs |
 | [`preview.py`](araradock/preview.py) | Reading windows through libX11: thumbnails scaled at once and the highlighted window at full size, never stored |
 | [`peek.py`](araradock/peek.py), [`veil.py`](araradock/veil.py) | Highlight on the screen of the window chosen in the panel, and its geometry, without GTK |
+| [`memory.py`](araradock/memory.py) | Returning to the system the memory that large pictures leave free, once when the panels close and once when the dock starts |
 | [`bounce.py`](araradock/bounce.py), [`bouncer.py`](araradock/bouncer.py) | Rules of the bouncing icons, without GTK, and the animation, which exists only while an icon is in the air |
 | [`edges.py`](araradock/edges.py), [`tips.py`](araradock/tips.py) | Geometry of the four edges, without GTK, and tooltips beside the bar on the side edges |
 | [`i18n.py`](araradock/i18n.py), [`locale/`](araradock/locale) | Language of the interface and translation catalogs |
 | [`registry.py`](araradock/registry.py), [`bar.py`](araradock/bar.py), [`orderlist.py`](araradock/orderlist.py) | Registry of the tiles, putting them on the bar and their order in the preferences |
 | [`widgets.py`](araradock/widgets.py) | Music, performance and network widgets and their panels |
+| [`appgrid.py`](araradock/appgrid.py), [`gridtile.py`](araradock/gridtile.py), [`xkeys.py`](araradock/xkeys.py) | Ways to open the GNOME applications grid, its button, and sending the shortcut through libXtst, loaded only on the click that needs it |
 | [`trashbin.py`](araradock/trashbin.py), [`trashtile.py`](araradock/trashtile.py) | Counting, filling and emptying the trash, and its tile |
 | [`folders.py`](araradock/folders.py), [`stacks.py`](araradock/stacks.py), [`background.py`](araradock/background.py) | Reading folders, their tiles and panel, and disk work off the interface |
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Clipboard history in memory, and its tile |
 | [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Clock, battery, workspaces and show desktop |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | MPRIS players, and optional covers from the known hosts |
+| [`artwork.py`](araradock/artwork.py), [`bounded.py`](araradock/bounded.py) | Decoding of covers at the size shown, in a separate process for large or unusual ones, and bounded reading of network answers |
 | [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Reading and checking themes, the ten bundled ones, reloading and the system's light or dark mode |
@@ -625,9 +672,9 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 290 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 334 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 175 tests, about 200 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 201 tests, about 280 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
@@ -643,7 +690,7 @@ Counts are from 29 December 2026. Three timing sensitive checks have failed once
 
 The full list of open items is in the [product plan](PLANO.md) (in Portuguese). Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues), in two milestones: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) and [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). In order of priority:
 
-1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, the Transparent theme over real wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English and installing the `.deb` on a computer in use.
+1. **Finish acceptance on real sessions:** previews of GPU accelerated windows and their cost with many large windows, several monitors, fractional scaling, light wallpapers, the Transparent theme over real wallpapers, lyrics with real players, a full month of traffic totals and long use. Among the new features, still to be tried are counters from real apps, the trash through GVfs, drags from a file manager, a password manager with the history on, the bouncing icons and the highlight with real apps, the dock on the side edges, the interface in English, the grid button on each version of GNOME Shell, the panels in the colors of the theme, the memory in real use and installing the `.deb` on a computer in use.
 2. **Try the tab extension in real browsers**, including Snap packages, and then publish it.
 3. **Consider other tab providers**, such as code editors, only where they can list and activate tabs reliably.
 

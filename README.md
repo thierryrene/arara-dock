@@ -16,11 +16,11 @@
 
 **Português do Brasil** • [English](README.en.md)
 
-<img src="docs/arara.png" alt="Arara Dock no tema Noite: seis aplicativos, player de música, anéis de CPU e RAM, velocidade da rede com o consumo de hoje, da semana e do mês, lixeira e botão de preferências" width="100%">
+<img src="docs/arara.png" alt="Arara Dock no tema Noite: botão da grade de aplicativos, seis aplicativos, player de música, anéis de CPU e RAM, velocidade da rede com o consumo de hoje, da semana e do mês, lixeira e botão de preferências" width="100%">
 
 </div>
 
-> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números do painel de rede, os contadores sobre os ícones, a carga no bloco de bateria e todas as leituras na imagem do tema Transparente também são inventados. As outras leituras são da máquina que rodou os testes, e os totais de consumo na barra cobrem só essa execução.
+> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números também são inventados: as leituras de CPU, memória, rede e bateria, os totais de consumo e os contadores sobre os ícones.
 
 ## Por que existe
 
@@ -38,7 +38,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 
 | Tema | Hoje |
 | --- | --- |
-| Versões | A primeira é a 0.1.0, de 29 de dezembro de 2026. Ela está na [página de releases](https://github.com/thierryrene/arara-dock/releases), com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que ainda falta está no [plano](PLANO.md); parte disso tem uma issue no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
+| Versões | A atual é a 0.2.0, de 29 de dezembro de 2026. A primeira foi a 0.1.0, do mesmo dia. As duas estão na [página de releases](https://github.com/thierryrene/arara-dock/releases), cada uma com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que ainda falta está no [plano](PLANO.md); parte disso tem uma issue no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
 | Servidor gráfico | Só X11. Não há backend Wayland, e o dock encerra com um aviso se a sessão não for X11. |
 | Testado em | Uma sessão real do Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8, a partir da pasta do projeto, desde 27 de dezembro de 2026. O uso diário e prolongado ainda está sendo validado. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12, e instala o pacote e abre o dock por dez segundos em contêineres do Ubuntu 20.04, 22.04 e 24.04. O dock ainda não foi testado em uma sessão GNOME de outra versão ou distribuição. |
 | Idioma da interface | Português do Brasil e [inglês](#idioma), conforme a sessão ou a sua escolha. O inglês é novo e ainda não foi usado em uma sessão real. |
@@ -48,6 +48,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 | Widget de rede e letra da música | Novos. Conferidos em um servidor X aninhado. A letra ainda não foi testada com um player real, nem os totais ao longo de um mês inteiro. |
 | Menu, contadores, arrastar e soltar, lixeira, pastas, área de transferência, temas em arquivo e ocultação com janela maximizada | Novos. Conferidos em um servidor X aninhado, com janelas de teste. Ainda não foram testados com aplicativos reais que publicam contadores, com a lixeira do GNOME (GVfs), com arrastes a partir de um gerenciador de arquivos, com um gerenciador de senhas nem com dois monitores físicos. |
 | Ícones que saltam, destaque da janela, bordas laterais, interface em inglês e tema Transparente | Novos. Conferidos só em um servidor X aninhado, com janelas de teste e fundos desenhados. Faltam aplicativos reais, uma sessão real com o dock na lateral, dois monitores físicos, telas de alta densidade e papéis de parede reais. |
+| Botão da grade de aplicativos, painéis que seguem o tema e menos memória retida depois do uso | Novos na 0.2.0. Conferidos só em um servidor X aninhado, com um substituto do GNOME Shell no caso do botão. Faltam uma sessão real do GNOME Shell, em cada versão, e a medida da memória em uso real. |
 | Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Recursos
@@ -61,7 +62,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 - Um segundo clique em um aplicativo lento não abre outra cópia.
 - Se preferir, veja só as janelas do espaço de trabalho atual ou só as do monitor em que o dock está.
 
-![A barra do dock sozinha, sem fundo: aplicativos, player de música, CPU e RAM, rede, lixeira e preferências](docs/dock.png)
+![A barra do dock sozinha, sem fundo: grade de aplicativos, aplicativos, player de música, CPU e RAM, rede, lixeira e preferências](docs/dock.png)
 
 | Gesto no ícone | O que acontece |
 | --- | --- |
@@ -125,7 +126,7 @@ O cartão mostra o ícone do aplicativo no lugar da miniatura quando a janela es
 
 <img src="docs/highlight.png" alt="O dock no alto com o painel de três janelas aberto: o cartão Praia está escolhido, e a janela Praia aparece inteira na tela, com contorno azul, enquanto as outras janelas e o fundo ficam escurecidos" width="100%">
 
-Pare o ponteiro sobre um cartão, ou escolha-o com as setas, e a janela aparece em destaque na tela: no lugar e no tamanho reais, mesmo que esteja atrás de outras, com um contorno na cor do tema e o resto da tela escurecido. Nenhuma janela é movida, trazida para a frente ou recebe o foco.
+Pare o ponteiro sobre um cartão, ou escolha-o com as setas, e a janela aparece em destaque na tela: no lugar e no tamanho reais, mesmo que esteja atrás de outras, com um contorno em um tom claro da cor de destaque (azul-claro, se o tema não tiver uma) e o resto da tela escurecido. Nenhuma janela é movida, trazida para a frente ou recebe o foco.
 
 - **O destaque some** quando o ponteiro sai dos cartões, quando você digita uma busca, clica em um cartão ou fecha o painel.
 - **Ficam sem destaque** as janelas minimizadas, as de outro espaço de trabalho e as que estão quase todas atrás do painel e da barra. Nesses casos, a tela não escurece.
@@ -158,7 +159,7 @@ As letras vêm do [LRCLIB](https://lrclib.net), um banco de letras aberto. Ligue
 
 As letras do próprio Spotify não são usadas, porque ele não oferece uma API pública para isso. Não há botão de curtir nem ligação com a sua conta do Spotify.
 
-O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio.
+O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio. Uma capa com mais de 36 milhões de pixels (6000x6000) não é exibida, nem uma que leve mais de 10 segundos para ser decodificada.
 
 ### Uso do sistema
 
@@ -207,12 +208,13 @@ O bloco vem ligado. Para tirá-lo, desligue **Rede: velocidade e consumo** na ab
 
 ### Outros blocos da barra
 
-![A barra no tema Mata com todos os blocos ligados: um ícone com contador e progresso, outro com o contorno âmbar de atenção, cinco pastas, CPU e RAM, rede, relógio, bateria, espaço de trabalho, área de trabalho, área de transferência e lixeira](docs/tiles.png)
+![A barra no tema Mata com todos os blocos ligados: a grade de aplicativos, um ícone com contador e progresso, outro com o contorno âmbar de atenção, cinco pastas, CPU e RAM, rede, relógio, bateria, espaço de trabalho, área de trabalho, área de transferência e lixeira](docs/tiles.png)
 
 Na aba **Widgets** você liga, desliga e põe em ordem cada bloco da barra. Um bloco desligado não é nem criado: não lê nada e não tem timer.
 
 | Bloco | Padrão | O que faz |
 | --- | --- | --- |
+| **Grade de aplicativos do GNOME** | Ligado | Abre a [grade de aplicativos](#grade-de-aplicativos) do GNOME Shell. |
 | **Pastas fixadas** | Ligado | Mostra as [pastas](#pastas-no-dock) que você fixar. Sem nenhuma, não ocupa espaço. |
 | **Mídia**, **CPU e memória**, **Rede** | Ligados | Descritos acima. |
 | **Relógio** | Desligado | Hora e data. Acompanha mudanças de hora e de fuso e a volta da suspensão. |
@@ -224,7 +226,30 @@ Na aba **Widgets** você liga, desliga e põe em ordem cada bloco da barra. Um b
 
 Clique na **Lixeira** para abri-la, ou solte nela arquivos deste computador. No botão direito, **Esvaziar a lixeira…** sempre pede confirmação.
 
-Se a tela for estreita demais para tudo, ou baixa demais com o dock na lateral, a lista de aplicativos encolhe primeiro e passa a rolar, sempre com espaço para três. Se ainda faltar lugar, os blocos também rolam. O botão de preferências continua sempre visível.
+Se a tela for estreita demais para tudo, ou baixa demais com o dock na lateral, a lista de aplicativos encolhe primeiro e passa a rolar, sempre com espaço para três. Se ainda faltar lugar, os blocos também rolam. O botão de preferências continua sempre visível, assim como o da grade quando está no início da barra.
+
+### Grade de aplicativos
+
+O botão de nove pontos, no início da barra, abre a grade de aplicativos do próprio GNOME, a mesma do atalho Super+A. Para mudá-lo de lugar, abra a aba **Widgets** e escolha **Entre os widgets** em **Grade: posição do botão**: ele passa a seguir a lista **Ordem na barra**, no fim da mesma página. Para removê-lo, desligue **Grade de aplicativos do GNOME**.
+
+O caminho até a grade depende da versão do GNOME Shell:
+
+| Sessão X11 | O que o clique faz |
+| --- | --- |
+| GNOME Shell 3.36 a 40 (Ubuntu 20.04) | Pede a grade diretamente ao GNOME Shell. |
+| GNOME Shell 41 ou mais novo (Ubuntu 22.04 e 24.04) | O GNOME Shell recusa esse pedido a programas comuns. O dock então aciona o atalho que você tem para mostrar todos os aplicativos. |
+
+O clique abre a visão geral, a um passo da grade, quando o atalho não pode ser enviado:
+
+- o atalho está desativado;
+- o atalho não tem Super, Ctrl nem Alt, e não é uma tecla de função ou de mídia;
+- a tecla do atalho não existe no layout de teclado em uso (as letras de A a Z funcionam também em layouts como o grego e o russo);
+- você está segurando Shift, Ctrl, Alt ou Super;
+- falta a biblioteca libXtst, do pacote `libxtst6`, que o [`.deb`](#pacote-deb) recomenda.
+
+Se nem a visão geral abrir, o dock mostra um aviso. Em outros ambientes, como KDE, XFCE e Budgie, o botão não aparece, e a opção fica desabilitada nas preferências.
+
+O pedido ao GNOME Shell foi testado com um substituto dele, e o envio do atalho, com o gerenciador de janelas do GNOME em um servidor X aninhado. O botão ainda não foi testado em uma sessão real do GNOME Shell.
 
 ### Pastas no dock
 
@@ -257,14 +282,17 @@ O histórico fica só na memória: some ao desligar o bloco ou encerrar o dock. 
 
 São dez temas: os escuros **Noite** (o padrão), **Oceano**, **Vidro**, **Ameixa**, **Mata**, **Brasa** e **Transparente**, e os claros **Neve**, **Areia** e **Lavanda**. Cada um combina com quatro níveis de opacidade, quatro raios de canto, três tamanhos de ícone e ampliação de até 150%. Os ícones ocupam espaços fixos, então o zoom não empurra a barra.
 
-![Arara Dock no tema Vidro sobre uma paisagem ilustrada](docs/vidro.png)
+Os painéis (desempenho, rede, música, janelas, pastas, lixeira e área de transferência) seguem o tema escolhido: claros nos temas claros, escuros nos escuros. Eles são sempre opacos, em qualquer tema e com qualquer opacidade, para o texto não se misturar com o que está atrás.
+
+![Arara Dock no tema Vidro sobre uma paisagem ilustrada, com o botão da grade de aplicativos no início da barra](docs/vidro.png)
 
 **Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e o botão de preferências ficam sem placa, como os ícones.
 
-![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura; e o botão de preferências, à direita, também fica sem placa](docs/transparente.png)
+![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; a grade de aplicativos, o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura; e o botão de preferências, à direita, também fica sem placa](docs/transparente.png)
 
 - **As marcas ganham uma linha escura em volta:** assim, o ponto do aplicativo aberto, o traço do ativo e o contorno âmbar de atenção aparecem sobre fundos claros e escuros.
 - **Opacidade do fundo** e **Cantos da barra** valem para as placas. Com a opacidade em 65%, elas ficam com 70% de opacidade real; em 98%, com cerca de 90%. Com o dock na lateral, os cantos da placa do player não mudam.
+- **Os painéis** são opacos, no mesmo tom quase preto das placas.
 - **O espaço reservado na tela** é o mesmo dos outros temas.
 - **Sem um compositor**, a barra aparece com um fundo comum.
 
@@ -273,7 +301,7 @@ Outras opções valem para todos os temas:
 - **Claro ou escuro conforme o sistema.** Com **Seguir claro ou escuro do sistema**, você escolhe um tema para cada modo, e o dock troca junto com o sistema. Nesse modo, os dois temas valem para todos os monitores. O Transparente serve para os dois modos, porque não depende do que está atrás.
 - **Cor de destaque.** Use a do tema ou escolha azul, turquesa, verde, laranja, rosa ou roxo. O dock clareia ou escurece a cor só o necessário para que ela apareça sobre o tema.
 
-![A barra no tema claro Lavanda, com todos os blocos ligados](docs/theme-light.png)
+![A barra no tema claro Lavanda, com todos os blocos ligados, a começar pela grade de aplicativos](docs/theme-light.png)
 
 O sistema informa o modo pela chave `color-scheme` do GNOME. Versões antigas, como a 3.36, não têm essa chave; nelas, o dock se guia pelo nome do tema GTK, como `Yaru-dark`.
 
@@ -299,22 +327,26 @@ Um tema é um arquivo `.json` em `~/.config/arara-dock/themes/`. Ele aparece na 
 | `body`, `rim`, `reflection` | `#rrggbb`: as três cores do vidro (corpo, borda e reflexo) | As do Noite ou do Neve, com um aviso |
 | `name` | Nome nas preferências, com até 32 caracteres | Nome do arquivo |
 | `mode` | `dark` ou `light` | `dark` |
-| `text` | `#rrggbb`: cor do texto da barra | Claro ou escuro, conforme `mode` |
+| `text` | `#rrggbb`: cor do texto da barra e dos painéis | Claro ou escuro, conforme `mode` |
 | `accent` | `#rrggbb`: cor de destaque | As cores padrão do dock |
-| `panel` | ID do tema escuro usado nos painéis | O próprio tema, se for escuro; senão, `noite` |
+| `panel` | ID de outro tema do mesmo modo, claro ou escuro, para os painéis usarem as cores dele | O próprio tema |
 | `transparency` | 0 a 0,35: parte da opacidade escolhida que o tema retira; com `floating`, reduz a opacidade máxima das placas | 0 |
 | `shine` | 0 a 0,4: força do brilho | 0,12 |
 | `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco, menos as pastas fixadas | `false` |
 
 Um valor inválido volta ao padrão e não impede o dock de abrir. Os problemas são escritos só no terminal, então rode `./arara-dock` por lá enquanto edita.
 
+Um `panel` desconhecido ou de outro modo é ignorado sem aviso, e os painéis usam as cores do próprio tema. Assim, arquivos antigos de temas claros que indicavam um tema escuro continuam funcionando, agora com painéis claros.
+
+Os painéis mostram `body` e `rim` por inteiro, mesmo em um tema com `floating`. Se o texto não tiver contraste de 4,5:1 com os dois, o terminal avisa e o dock ajusta só os painéis: troca a cor do texto ou usa uma única cor de fundo. A barra continua como está no arquivo. Para decidir se um painel é claro ou escuro, valem as cores do tema, mesmo que `mode` diga outra coisa.
+
 </details>
 
-O vidro é transparência real desenhada com Cairo. Ele não desfoca o que está atrás, porque isso exigiria capturar a tela o tempo todo. Para uso diário sobre janelas claras, prefira 90% de opacidade: abaixo disso, o texto pequeno do Vidro pode perder contraste.
+O vidro é transparência real desenhada com Cairo. Ele não desfoca o que está atrás, porque isso exigiria capturar a tela o tempo todo. Para uso diário sobre janelas claras, prefira 90% de opacidade: abaixo disso, o texto pequeno da barra no Vidro pode perder contraste. Os painéis não mudam com essa opção.
 
 ### Em qualquer borda da tela
 
-<img src="docs/side.png" alt="O dock em coluna na borda esquerda, com aplicativos, CPU e RAM, rede, lixeira e preferências, e o painel de três janelas aberto ao lado dele" width="100%">
+<img src="docs/side.png" alt="O dock em coluna na borda esquerda, com a grade de aplicativos no alto, aplicativos, CPU e RAM, rede, lixeira e preferências, e o painel de três janelas aberto ao lado dele" width="100%">
 
 O dock fica em cima, embaixo, à esquerda ou à direita. Escolha em **Posição**, na aba **Aparência**. Nas laterais, ele vira uma coluna da largura de um ícone, e os painéis, os menus e as dicas abrem ao lado dela.
 
@@ -349,7 +381,7 @@ Só o modo **Nunca** reserva espaço. Uma opção separada esconde o dock em tel
 
 ### Idioma
 
-![A barra em inglês, com todos os blocos ligados: as letras dos totais de rede são T, W e M, e a data é Sat 26 Dec](docs/bar-en.png)
+![A barra em inglês, com todos os blocos ligados, a começar pela grade de aplicativos: as letras dos totais de rede são T, W e M, e a data é Sat 26 Dec](docs/bar-en.png)
 
 A interface está em português do Brasil e em inglês. Ela segue o idioma da sessão; uma sessão em qualquer outro idioma fica em inglês. Para escolher, use **Idioma**, na aba **Interação**. A troca vale assim que você clica em **Aplicar**, sem reiniciar.
 
@@ -361,13 +393,14 @@ Quer ajudar com outro idioma? Veja [como traduzir](CONTRIBUTING.md#translations)
 
 - **Sem telemetria** e sem captura da tela para o efeito de vidro.
 - **As prévias leem o conteúdo de outras janelas.** Para desenhar as miniaturas, o dock lê as janelas do aplicativo cujo painel está aberto. Isso acontece no seu computador e só enquanto esse painel está aberto: uma vez ao abrir, depois uma vez por segundo, e de novo se a lista de janelas mudar. Cada leitura é reduzida na hora. Só a cópia pequena fica guardada, em memória, e é descartada quando o painel fecha. Nada é gravado em disco nem enviado a lugar nenhum.
-- **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, o dock guarda em memória uma imagem inteira dela, e só dela. A leitura acontece quando o destaque começa e, enquanto ele durar, no máximo uma vez por segundo. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
+- **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, uma imagem inteira dela, e só dela, fica na memória do servidor X. A janela é lida quando o destaque começa, uma vez por segundo enquanto ele dura e de novo logo depois que ela se move ou muda de tamanho. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
 - **Janelas privadas do navegador aparecem nas miniaturas como qualquer outra.** O X11 não informa ao dock quais são privadas. As prévias vêm ligadas; para não usá-las, desligue **Prévia das janelas no painel** na aba **Interação**.
 - **Só o nome dos processos.** Com o painel de desempenho aberto, o dock lê o nome e os contadores de CPU e memória de cada processo, nunca a linha de comando.
 - **Os totais de rede ficam neste computador.** O widget de rede grava os bytes recebidos e enviados por dia em `~/.local/share/arara-dock/traffic.json`, um arquivo que só o seu usuário pode ler, por cerca de 400 dias. Ele registra quantidades, nunca sites nem programas, e não é enviado a lugar nenhum.
 - **O histórico da área de transferência vem desligado.** Quando ligado, ele guarda até 15 textos, só em memória. O que um gerenciador de senhas marca com `x-kde-passwordManagerHint` é descartado, mas **um programa que não usa essa marca tem a senha guardada como qualquer texto**, até você limpar o histórico, desligá-lo ou encerrar o dock.
 - **O que você solta no dock não é confiado.** Só um aplicativo já instalado pode ser fixado, e o conteúdo do atalho solto não é lido. Um arquivo solto nunca é executado, e só arquivos locais e endereços remotos comuns, como `https` e `smb`, são entregues a um aplicativo.
 - **A lixeira só mexe no que você pede.** Ela move para a lixeira o que você solta nela, recusa a sua pasta pessoal e só apaga de vez depois da sua confirmação.
+- **O botão da grade só age no clique.** Ele fala apenas com o GNOME Shell da sua sessão. Quando o GNOME Shell recusa o pedido, o dock aciona uma única combinação de teclas, a que você configurou para mostrar os aplicativos.
 - **Contadores são dados de outros programas.** Qualquer programa da sua sessão pode publicá-los. O dock valida e limita o que recebe, guarda só em memória e nunca executa nada.
 - **Temas são só cores, números e opções.** Um arquivo de tema não contém código.
 - **Duas conexões externas possíveis, ambas desligadas por padrão.** Nenhuma segue redirecionamentos, e o que elas trazem fica só em memória. Cada servidor também recebe seu IP.
@@ -380,7 +413,7 @@ O título de uma janela ou guia pode ser pessoal. Desligue **Exibir títulos de 
 
 ## Instalar
 
-**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones simbólicos. Nenhum pacote do pip. No Ubuntu 20.04:
+**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones simbólicos. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. O [pacote `.deb`](#pacote-deb) recomenda a `libxtst6`, que o `apt` instala junto na configuração padrão; para rodar a partir da pasta, instale-a à parte se faltar. No Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -404,16 +437,16 @@ Baixe o `.deb` da [página de releases](https://github.com/thierryrene/arara-doc
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-sudo apt install ./arara-dock_0.1.0_all.deb
+sudo apt install ./arara-dock_0.2.0_all.deb
 ```
 
 Se preferir gerar o pacote, rode `tools/build-deb.sh` na pasta do projeto. O comando precisa só do `dpkg-deb`, não pede sudo e deixa o arquivo em `dist/`.
 
 O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na instalação, os módulos são compilados para bytecode pelo Python da sua máquina, o que poupou cerca de 45 ms por abertura na máquina de desenvolvimento. Eles são compilados de novo quando uma atualização do Ubuntu troca a versão do Python. Remover o pacote apaga também esses arquivos.
 
-**O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt` em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
+**O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt`, sem os pacotes recomendados, em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
 
-O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima. A integração contínua o monta e calcula a soma SHA-256, mas não o abre nem o executa.
+O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima, nem a `libxtst6`. A integração contínua o monta duas vezes, confere que as cópias são idênticas e calcula a soma SHA-256, mas não o abre nem o executa.
 
 - **Se você já usava o dock a partir da pasta**, rode antes `./integrar uninstall` nela. Os atalhos antigos têm prioridade sobre os do pacote e continuariam abrindo o dock a partir da pasta.
 - **Depois de atualizar o pacote**, encerre o dock e abra-o de novo: o que está aberto continua na versão anterior. Se usa a extensão do navegador, registre o navegador de novo para renovar a cópia da ponte.
@@ -446,7 +479,7 @@ Clique no botão com dois controles na ponta do dock. Nada é salvo até você c
 <td align="center"><b>Interação</b>, para janelas, avisos e painel</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/widgets.png" alt="Aba Widgets com um interruptor para cada bloco da barra e as opções de capas, letra, alertas e rede"></td>
+<td width="50%"><img src="docs/widgets.png" alt="Aba Widgets com a grade de aplicativos e a posição do botão no alto, um interruptor para cada bloco da barra e as opções de capas, letra, alertas e rede; as demais aparecem ao rolar"></td>
 <td width="50%"><img src="docs/apps.png" alt="Aba Aplicativos com busca, lista de aplicativos fixados, botão Adicionar separador e botão Fixar pasta"></td>
 </tr>
 <tr>
@@ -487,9 +520,11 @@ As preferências ficam em `~/.config/arara-dock/settings.json`, ou em `$XDG_CONF
 | `monitor_windows` | true, false (só janelas do monitor do dock) | false |
 | `fullscreen`, `animations`, `hover`, `titles`, `media`, `metrics` | true, false | true |
 | `workspace`, `tabs`, `alerts`, `remote` | true, false | false |
+| `appgrid` | true, false (botão da grade de aplicativos do GNOME) | true |
+| `appgrid_place` | `start` (início da barra), `order` (no lugar dado por `widget_order`) | `start` |
 | `stacks`, `trash` | true, false (blocos de pastas e lixeira) | true |
 | `clock`, `battery`, `workspaces`, `desktop`, `clipboard` | true, false (os outros blocos) | false |
-| `widget_order` | lista com a ordem dos blocos: `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `workspaces`, `desktop`, `clipboard`, `trash` | essa ordem |
+| `widget_order` | lista com a ordem dos blocos: `appgrid`, `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `workspaces`, `desktop`, `clipboard`, `trash` | essa ordem |
 | `pins` | lista de IDs `.desktop` e separadores (`separator_1`, `separator_2`…); vazia, nenhum aplicativo fixado | até seis favoritos do GNOME |
 | `folders` | lista de até cinco caminhos absolutos de pastas | vazia |
 | `profiles` | valores por monitor, mantidos pela janela de preferências | vazio |
@@ -524,7 +559,8 @@ A comparação é com o Plank original, versão 0.11.89 mais os commits de 2023.
 | CPU e RAM | Anéis, histórico, núcleos, swap, PSI, alertas e os cinco processos mais pesados | Docklet de monitor de CPU |
 | Rede | Velocidade e consumo por dia, semana e mês no dock, com gráficos no painel | Não está entre os docklets incluídos |
 | Lixeira, relógio, bateria, área de trabalho e histórico da área de transferência | Blocos incluídos | Docklets incluídos |
-| Extensível com docklets | Não; os dez blocos fazem parte do dock | Sim, sete incluídos |
+| Botão de aplicativos | Incluído; abre a grade de aplicativos do GNOME | Docklet incluído |
+| Extensível com docklets | Não; os onze blocos fazem parte do dock | Sim, sete incluídos |
 | Ajustes por monitor | Sim, em um só dock | Por meio de docks separados |
 | Idiomas da interface | Português do Brasil e inglês | Cerca de 60 traduções |
 | Licença | MIT | GPL-3.0 |
@@ -533,7 +569,7 @@ Precisa de docklets de terceiros, de vários docks ao mesmo tempo ou de outros i
 
 ## Desempenho
 
-Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, em um servidor X aninhado, com os painéis fechados e sem interação:
+Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o código anterior à 0.2.0, em um servidor X aninhado, com os painéis fechados e sem interação:
 
 | Configuração | CPU (um núcleo) | Trocas de contexto por segundo | RSS | PSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -543,15 +579,23 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, em um servid
 | Dock na borda esquerda | 0,2% | 6 | 53,0 MiB | 24,4 MiB |
 | Todos os blocos ligados | 0,3% | 6 | 62,3 MiB | 27,5 MiB |
 
-"Recursos mais novos" são os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. Em repouso, eles não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
+"Recursos mais novos" são, nesta tabela, os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. O botão da grade e as mudanças de memória da 0.2.0 não entraram nela. Em repouso, os recursos mais novos da tabela não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
 
 **O que trabalha o tempo todo, na configuração padrão,** são o bloco de CPU e memória, o de rede e a verificação de tela cheia, uma vez por segundo cada. Os totais de rede vêm da memória, e o histórico é gravado no máximo uma vez por minuto.
 
-**Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque. Ler uma janela de 1366x740 em tamanho real levou cerca de 2 ms, uma vez por segundo, e a imagem ocupou 3,9 MiB até o destaque terminar.
+**Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque. Esses valores são de antes da 0.2.0, quando a imagem do destaque ainda era lida para dentro do dock.
 
 **O resto espera por sinais.** Contadores, lixeira, temas e janelas só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
 
-**Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
+**Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, em uma medição de antes da 0.2.0, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
+
+**Ao fechar um painel, a memória livre volta para o sistema.** Para desenhar as prévias, o dock lê cada janela em tamanho real, cerca de 8 MiB em uma de 1920x1080. Essas imagens são descartadas, mas a biblioteca C guardava o espaço livre. Agora o dock o devolve uma vez quando o último painel fecha, e uma vez depois de aparecer na tela; nada disso roda em repouso. Em um servidor X aninhado, em 29 de dezembro de 2026, com três janelas de teste de 1920x1080 e dez usos seguidos do painel com destaque, a memória ao final caiu de cerca de 53 para 35 MiB (PSS, mediana de três rodadas sem e três com essa mudança). Ler uma janela continuou levando de 4 a 5 ms, e não apareceu custo a mais de CPU: cada uso do painel gastou de 186 a 214 ms com a mudança e de 185 a 223 ms sem ela (medianas de cada rodada). O pico com o painel aberto continua o mesmo, e em sistemas sem essa função na biblioteca C, como os que usam musl, a devolução não acontece.
+
+**O player guarda menos memória depois das capas e da letra.** As respostas da rede são lidas em partes de 64 KiB. Antes, no Python 3.8, cada leitura reservava de uma vez o maior tamanho aceito: 8 MiB para uma capa e 1 MiB para uma letra. Uma capa com mais de 1024x1024 pixels no total, ou em formato que não seja PNG nem JPEG, é decodificada em um processo separado, que devolve a memória ao terminar e tem no máximo 10 segundos para isso. No servidor aninhado, com players simulados, um substituto local no lugar da rede e uma rodada de cada versão, a memória anônima do dock ao final caiu de cerca de 46 para 39 MiB depois de 30 faixas com capas remotas, e de 65 para 40 MiB quando uma em cada cinco capas era um PNG local de 3000x3000. Com capas locais pequenas, ficou praticamente igual.
+
+**A imagem da janela em destaque fica no servidor X.** Antes, ela era lida para dentro do dock, e pintá-la fazia a biblioteca Cairo reservar 64 MiB de endereços de memória compartilhada; parte deles seguia ocupada até o dock encerrar. Agora a cópia é feita no próprio servidor X e liberada quando o destaque termina. Ela é refeita uma vez por segundo: no servidor aninhado, copiar uma janela de 900x600 levou cerca de 0,5 ms (mediana), e a imagem de uma de 1400x777 ocupa 4,1 MiB no servidor X enquanto o destaque dura. Depois de cinco destaques seguidos dessa janela maior, o dock ficou com cerca de 36 MiB, contra 50 a 54 na 0.1.0 (PSS, duas rodadas de cada versão). Parte do ganho vem da devolução da memória ao fechar o painel: só com ela, foram 41 MiB.
+
+Nenhuma dessas três mudanças foi medida em uma área de trabalho real.
 
 **Isolado, o Plank é mais leve.** Em uma rodada antiga e única, de 5 segundos, o Plank em repouso usou 17,2 MiB de PSS e o Arara Dock, 28,8 MiB. Em uma leitura de 20 segundos na sessão real, com os dois abertos, ficaram na mesma faixa: 21,9 e 22,0 MiB. É uma amostra pequena demais para apontar um vencedor.
 
@@ -603,16 +647,19 @@ flowchart LR
 | [`overview.py`](araradock/overview.py) | Painel com um cartão por janela, ou a lista de texto com guias |
 | [`preview.py`](araradock/preview.py) | Leitura das janelas pela libX11: miniaturas reduzidas na hora e a janela em destaque em tamanho real, nunca gravadas |
 | [`peek.py`](araradock/peek.py), [`veil.py`](araradock/veil.py) | Destaque na tela da janela escolhida no painel, e a geometria dele, sem GTK |
+| [`memory.py`](araradock/memory.py) | Devolução ao sistema da memória que as imagens grandes deixam livre, uma vez ao fechar os painéis e uma vez ao abrir o dock |
 | [`bounce.py`](araradock/bounce.py), [`bouncer.py`](araradock/bouncer.py) | Regras do salto dos ícones, sem GTK, e a animação, que só existe enquanto há um ícone no ar |
 | [`edges.py`](araradock/edges.py), [`tips.py`](araradock/tips.py) | Geometria das quatro bordas, sem GTK, e dicas ao lado da barra nas laterais |
 | [`i18n.py`](araradock/i18n.py), [`locale/`](araradock/locale) | Idioma da interface e catálogos de tradução |
 | [`registry.py`](araradock/registry.py), [`bar.py`](araradock/bar.py), [`orderlist.py`](araradock/orderlist.py) | Registro dos blocos, montagem na barra e ordem nas preferências |
 | [`widgets.py`](araradock/widgets.py) | Widgets de música, desempenho e rede e seus painéis |
+| [`appgrid.py`](araradock/appgrid.py), [`gridtile.py`](araradock/gridtile.py), [`xkeys.py`](araradock/xkeys.py) | Formas de abrir a grade de aplicativos do GNOME, o botão dela e o envio do atalho pela libXtst, carregada só no clique que precisa dela |
 | [`trashbin.py`](araradock/trashbin.py), [`trashtile.py`](araradock/trashtile.py) | Contagem, envio e esvaziamento da lixeira, e o bloco dela |
 | [`folders.py`](araradock/folders.py), [`stacks.py`](araradock/stacks.py), [`background.py`](araradock/background.py) | Leitura de pastas, blocos e painel delas, e trabalho de disco fora da interface |
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Histórico da área de transferência em memória, e o bloco dele |
 | [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Relógio, bateria, espaços de trabalho e área de trabalho |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | Players MPRIS e capas opcionais dos servidores conhecidos |
+| [`artwork.py`](araradock/artwork.py), [`bounded.py`](araradock/bounded.py) | Decodificação das capas no tamanho exibido, em processo separado para as grandes ou de formato incomum, e leitura limitada das respostas da rede |
 | [`lyrics.py`](araradock/lyrics.py) | Letra opcional de `lrclib.net`, mantida só em memória |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Consulta de guias por D-Bus, ponte nativa e extensões |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Leitura e validação dos temas, os dez incluídos, recarga e modo claro ou escuro do sistema |
@@ -625,9 +672,9 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 290 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 334 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
-| Componentes, 175 testes, cerca de 200 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Componentes, 201 testes, cerca de 280 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
@@ -643,7 +690,7 @@ Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo fal
 
 A lista completa dos itens abertos está no [plano de produto](PLANO.md). Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
-1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, o tema Transparente sobre papéis de parede reais, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
+1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, o tema Transparente sobre papéis de parede reais, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês, o botão da grade em cada versão do GNOME Shell, os painéis nas cores do tema, a memória em uso real e a instalação do `.deb` em um computador em uso.
 2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
 3. **Avaliar outros provedores de guias**, como editores de código, só onde for possível listar e ativar guias de forma confiável.
 
