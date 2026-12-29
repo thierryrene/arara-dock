@@ -57,7 +57,8 @@ To keep your own nested server running:
 The component suite has a limit of 360 s: on a slow machine, set `ARARA_TIMEOUT=600`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
 `x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. The graphical suite also needs `libxtst6`,
-which is optional for the dock itself. With `mutter` installed that suite also covers window management.
+which is optional for the dock itself and only recommended by the `.deb`. With `mutter` installed that
+suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
 `ARARA_TIMEOUT` changes the time limit in seconds (360 for the
@@ -174,8 +175,10 @@ Follow what is already there:
   created, so it cannot read anything or hold a timer.
 - The bar can be on any of the four edges. Work out positions with `araradock/edges.py`, and give a tile
   a form that is no wider than an icon for the side edges.
-- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better, on the bar and in the
-  panels, which use its colors. <!-- TODO-0.2.0 -->
+- A bundled theme is a file in `araradock/palettes/`, with text at 4.5:1 or better on the bar and everywhere
+  between `body` and `rim`, because the panels use its colors and show both. The unit suite checks this.
+  What a panel draws must read in every bundled theme, text at 4.5:1 and symbols at 3:1, and take its colors
+  from the theme: `tests/themed_panels.py`, in the component suite, measures each panel, so add a new one there.
 - Comments are in English and explain why, not what.
 - Interface copy is written in Brazilian Portuguese and translated into English in the same change;
   see [Translations](#translations).

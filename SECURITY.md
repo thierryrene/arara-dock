@@ -35,8 +35,10 @@ bridge, cover art and lyrics. Only the last two make outbound connections.
   anywhere.
 - Minimized windows and windows on another workspace are not read.
 - **While a card is highlighted, a copy of its window at full size is kept in the memory of the X
-  server**, title bar included, and only of that window. It is read when the highlight starts and at
-  most once per second while it lasts, and it is released when the highlight ends or the panel closes. <!-- TODO-0.2.0 -->
+  server**, title bar included, and only of that window. The highlight does not bring its pixels into the
+  dock. It is read when the highlight starts, once per second while it lasts and again shortly after the
+  window moves. Each reading replaces the one before, and the last one is released when the highlight ends or
+  the panel closes.
 - The layer that shows the highlight receives no clicks, keyboard or focus. Whoever sees your screen
   sees the whole window, even if it was behind others.
 - **Private browser windows appear like any other window**: X11 does not tell them apart.
@@ -128,8 +130,9 @@ offer it, or the thumbnails, to other programs.
   manager of GNOME does, so that it is one the window manager takes.
 - If another program holds the keyboard at that moment, such as a virtual machine or a remote desktop, that
   program may receive the combination instead of GNOME Shell.
-- The libXtst library is optional. It is loaded only on the click that needs it, over a connection to the X
-  server that is closed right after. Without it no key is sent, and the click opens the overview instead.
+- The libXtst library is optional; the `.deb` recommends it (`libxtst6`). It is loaded only on the click that
+  needs it, over a connection to the X server that is closed right after. Without it no key is sent, and the
+  click opens the overview instead.
 - To turn it off: preferences, **Widgets**, **GNOME applications grid** (**Grade de aplicativos do GNOME**,
   `appgrid`).
 
@@ -180,8 +183,11 @@ already running as the same user.
 - Off by default.
 - Only HTTPS image URLs on `i.scdn.co` and `i.spotifycdn.com` are fetched, without
   following redirects, up to 8 MiB, JPEG or PNG only. Images stay in memory.
-- A cover of more than about one million pixels is scaled down in a short-lived process of its own, and one
-  that declares more than 36 million is refused before it is decoded. <!-- TODO-0.2.0 -->
+- An image that declares more than 36 million pixels is refused before it is decoded. One with more than
+  1024x1024 pixels in total is decoded in a separate process, for at most 10 seconds, and only the reduced
+  copy, at most 400x400, comes back to the dock. The same process decodes local covers that are neither PNG
+  nor JPEG, whatever their size, because such files can hold a larger image than they declare. It receives
+  the image through a pipe or an open file and writes nothing to disk.
 - The image host receives your IP address and the identifier of the image.
 
 ### Lyrics
