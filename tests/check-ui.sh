@@ -78,7 +78,7 @@ export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=memory GIO_USE_VFS=local GDK_BACKEND=x11
 # The suites read Portuguese labels, whatever the language of the machine.
 export LC_ALL=C.UTF-8 LANGUAGE=pt_BR
 unset DBUS_SESSION_BUS_ADDRESS XAUTHORITY SESSION_MANAGER
-limit=120  # The graphical suite takes about 60 s, mostly waiting for the window manager.
+limit=120  # The graphical suite takes about 70 s, mostly waiting for the window manager.
 [ "${ARARA_COMPONENTS:-no}" = yes ] && limit=360  # The component suite takes about 200 s.
 [ "${ARARA_BENCH:-no}" = yes ] && limit=180  # Four configurations, two states each.
 set -- dbus-run-session --config-file=tests/bus.conf -- timeout "${ARARA_TIMEOUT:-$limit}" sh tests/isolated.sh
