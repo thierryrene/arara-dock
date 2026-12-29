@@ -1,5 +1,4 @@
 """GTK layout tests using a virtual screen, in-memory settings and no browser or player."""
-import ctypes
 import gc
 import json
 import os
@@ -35,7 +34,7 @@ from araradock.history import SECRET
 from araradock.stacks import FolderTile
 from araradock.overview import Overview
 from araradock.apps import desktop
-from araradock.preview import Camera, Image, duplicate
+from araradock.preview import Camera
 from araradock.peek import Veil
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
@@ -45,6 +44,7 @@ from araradock.bounce import PERIOD
 from .render import capture, glass_preview
 from .floating import Floating
 from .languages import Languages
+from .portraits import Portraits, pixels
 from .side_edges import SideEdges
 
 
@@ -54,7 +54,7 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(Floating, Languages, SideEdges, unittest.TestCase):
+class Components(Floating, Languages, Portraits, SideEdges, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -4167,9 +4167,11 @@ class Components(Floating, Languages, SideEdges, unittest.TestCase):
         self.assertTrue(frame.x <= x <= left and frame.y <= y <= top)
         self.assertEqual((x + width >= left + 500, y + height >= top + 300), (True, True))
 
+        data = pixels(shot)
+
         def pixel(px, py):
-            at = (py - y) * shot.get_stride() + (px - x) * 4
-            blue, green, red, alpha = bytes(shot.get_data()[at:at + 4])
+            at = ((py - y) * width + px - x) * 4
+            blue, green, red, alpha = data[at:at + 4]
             return red, green, blue, alpha
         for px, py in ((left, top), (left + 499, top + 299), (left + 250, top + 150)):
             self.assertEqual(pixel(px, py), (0, 255, 0, 255))
@@ -4179,20 +4181,6 @@ class Components(Floating, Languages, SideEdges, unittest.TestCase):
         window.destroy()
         settle(300)
         self.assertIsNone(Camera().portrait(xid))
-
-    def test_opaque_window_inside_a_translucent_frame(self):
-        """The window has no alpha of its own: what its pixels hold there means nothing."""
-        width, height = 8, 6
-        pixels = (ctypes.c_uint32 * (width * height))(*[0x00336699] * (width * height))
-        image = Image(width=width, height=height, stride=width * 4, bits=32, depth=32,
-                      data=ctypes.cast(pixels, ctypes.c_void_p))
-
-        def alphas(solid):
-            shot = duplicate(image, solid)
-            data, stride = bytes(shot.get_data()), shot.get_stride()
-            return [data[y * stride + x * 4 + 3] for x, y in ((0, 0), (1, 2), (7, 5))]
-        self.assertEqual(alphas(None), [0, 0, 0])
-        self.assertEqual(alphas((1, 2, 7, 4)), [0, 255, 255])
 
     def test_previews_off_is_the_text_list(self):
         apps = self.dock.apps
