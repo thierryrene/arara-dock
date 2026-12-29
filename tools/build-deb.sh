@@ -33,9 +33,10 @@ put() {  # mode source destination
 }
 
 # Everything the dock needs at run time, including data files added beside the modules.
-# Core dumps are left out by name; core.py is a module.
+# Core dumps are left out by name; core.py is a module. The dock reads the .mo of a language,
+# made from the .po by tools/catalog.py.
 find araradock browser -type f ! -path '*/__pycache__/*' ! -name '*.py[co]' ! -name '.*' \
-    ! -name '*~' ! -name core ! -name 'core.[0-9]*' | sort | while IFS= read -r path; do
+    ! -name '*~' ! -name '*.po' ! -name core ! -name 'core.[0-9]*' | sort | while IFS= read -r path; do
     put 644 "$path" "$lib/$path"
 done
 chmod 755 "$lib/browser/host"
@@ -109,7 +110,7 @@ Homepage: $homepage
 Description: dock for GNOME on X11 with media, system and network widgets
  Pinned and running applications with window previews, an MPRIS media
  player, processor, memory and network monitors, and optional browser tab
- listing. The interface is in Brazilian Portuguese.
+ listing. The interface is in Brazilian Portuguese and English.
  .
  An X11 session is required.
 EOF
