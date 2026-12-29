@@ -453,7 +453,8 @@ class StartCheck(unittest.TestCase):
                     1, 'no bar on the screen (the dock ended with code %d)' % code))
 
 
-@unittest.skipUnless((ROOT / 'tools/check-release.sh').exists(), 'installed tree')
+@unittest.skipUnless((ROOT / 'tools/check-release.sh').exists() and shutil.which('git'),
+                     'installed tree or no git')
 class ReleaseCheck(unittest.TestCase):
     """What the release workflow asks of a tag before it builds anything."""
     def setUp(self):
@@ -467,10 +468,20 @@ class ReleaseCheck(unittest.TestCase):
         self.notes = 'docs/RELEASE-v%s.md' % __version__
         (self.tmp / self.notes).write_text('Notes\n')
         (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
+        # Not the environment of the caller: in a git hook, GIT_DIR names the real repository.
+        self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.tmp)}
+        self.git('init', '-q')
+        self.git('add', '.')
+
+    def git(self, *arguments):
+        subprocess.run(['git', *arguments], cwd=str(self.tmp), env=self.env, check=True)
+
+    def run_check(self, *arguments):
+        return subprocess.run([str(self.tmp / 'tools/check-release.sh'), *arguments], env=self.env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
 
     def check(self, tag):
-        done = subprocess.run([str(self.tmp / 'tools/check-release.sh'), tag], stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, universal_newlines=True)
+        done = self.run_check(tag)
         return done.returncode, done.stdout.strip()
 
     def test_names_the_notes_of_the_tag(self):
@@ -478,8 +489,7 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_without_a_tag_shows_the_usage(self):
         for args in ((), ('',), ('v' + __version__, '')):
-            done = subprocess.run([str(self.tmp / 'tools/check-release.sh'), *args], stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, universal_newlines=True)
+            done = self.run_check(*args)
             with self.subTest(args=args):
                 self.assertEqual((done.returncode, done.stdout, done.stderr),
                                  (1, '', 'check-release: usage: tools/check-release.sh v<version>\n'))
@@ -498,6 +508,29 @@ class ReleaseCheck(unittest.TestCase):
         (self.tmp / 'CHANGELOG.md').write_text('## [%s] - 2026-12-31\n' % __version__)
         (self.tmp / self.notes).unlink()
         self.assertEqual(self.check('v' + __version__), (1, ''))
+
+    def test_refuses_what_is_still_to_be_settled(self):
+        mark = '<!-- TODO-%s -->' % __version__
+        (self.tmp / 'stray.md').write_text(mark)  # Not in git, so not in the release.
+        (self.tmp / 'PLANO.md').write_text('<!-- TODO-%s -->\n' % __version__.replace('.', 'x'))
+        self.git('add', 'PLANO.md')
+        self.assertEqual(self.check('v' + __version__), (0, self.notes))
+        for name in (self.notes, 'CHANGELOG.md', 'PLANO.md'):
+            path = self.tmp / name
+            before = path.read_text()
+            path.write_text(before + '53 MiB ' + mark + '\n')
+            done = self.run_check('v' + __version__)
+            path.write_text(before)
+            with self.subTest(name=name):
+                self.assertEqual((done.returncode, done.stdout), (1, ''))
+                self.assertIn(name + ':2:53 MiB', done.stderr)
+                self.assertIn('check-release: TODO-%s is still' % __version__, done.stderr)
+
+    def test_refuses_where_git_cannot_search(self):
+        shutil.rmtree(str(self.tmp / '.git'))
+        done = self.run_check('v' + __version__)
+        self.assertEqual((done.returncode, done.stdout), (1, ''))
+        self.assertIn('check-release: git cannot search this checkout', done.stderr)
 
 
 if __name__ == '__main__':
