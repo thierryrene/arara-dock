@@ -46,6 +46,7 @@ from .render import capture, glass_preview
 from .floating import Floating
 from .languages import Languages
 from .side_edges import SideEdges
+from .themed_panels import ThemedPanels
 
 
 def settle(ms=100):
@@ -54,7 +55,7 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(Floating, Languages, SideEdges, unittest.TestCase):
+class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()

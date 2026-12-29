@@ -14,7 +14,7 @@ from .render import capture
 
 THEME = 'transparente'
 # What a user makes of it by turning the plates light.
-LIGHT = dict(mode='light', body='#f8fcff', rim='#f8fcff', reflection='#ffffff', panel='noite',
+LIGHT = dict(mode='light', body='#f8fcff', rim='#f8fcff', reflection='#ffffff',
              transparency=.35, floating=True)
 RING = (255, 180, 84)
 HOVER, PRESSED = Gtk.StateFlags.PRELIGHT, Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE
@@ -67,9 +67,9 @@ class Floating:
         self.addCleanup(dock.entries.forget, ':1.99')
         return dock
 
-    def seen(self, backdrop):
-        """pixels(widget, spot=None): {(x, y): RGB} under a widget, the bar over the backdrop."""
-        dock = self.dock
+    def seen(self, backdrop, window=None):
+        """pixels(widget): {(x, y): RGB} under a widget, the bar or a panel over the backdrop."""
+        dock = window or self.dock
         width, height = dock.get_allocated_width(), dock.get_allocated_height()
         canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
         cr = cairo.Context(canvas)
