@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 import cairo
 
 from araradock.core import MAX_FOLDERS, dock_width
-from araradock.dock import Gdk, Gtk
+from araradock.dock import Gdk, Gtk, rect_tuple
 from araradock.glass import paint_icon
 from araradock.overview import Overview
 from araradock.registry import KEYS
@@ -389,6 +389,31 @@ class SideEdges:
                 dock.monitors_changed()
                 self.until(lambda: dock.layout_timer is None)
             build.assert_called_once_with()
+
+    def test_a_panel_that_appears_before_a_change_of_edge_is_kept_clear_of(self):
+        dock = self.dock
+        self.side_monitors()
+        for edge in ('left', 'right'):
+            with self.subTest(edge=edge):
+                self.switch(True)
+                screen = dock.monitors()[0]
+                area = Gdk.Rectangle()
+                area.x, area.y, area.width, area.height = 0, 27, 1366, 873
+                screen.get_workarea = lambda area=area: area
+                dock.release_strut()  # The work areas are read again, as on a new screen.
+                dock.base, dock.released = {}, float('-inf')
+                dock.reserve()
+                self.assertEqual(rect_tuple(dock.workarea()), (0, 27, 1366, 873))
+                lower = Gdk.Rectangle()
+                lower.x, lower.y, lower.width, lower.height = 0, 127, 1366, 700
+                screen.get_workarea = lambda lower=lower: lower
+                dock.saved = dict(dock.saved, edge=edge)
+                dock.update_layout()
+                self.until(lambda: dock.reread_timer is None and dock.layout_timer is None)
+                self.settled()
+                self.assertEqual(dock.shelf.available, 700)
+                self.assertGreaterEqual(dock.bounds[1], 127)
+                self.assertLessEqual(dock.bounds[1] + dock.bounds[3], 827)
 
     def test_side_dock_hides_and_returns_in_every_mode(self):
         self.two_monitors()

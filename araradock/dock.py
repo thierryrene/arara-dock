@@ -484,8 +484,8 @@ class Dock(Gtk.ApplicationWindow):
     def reread(self):
         """Mutter has given the strut's space back by now: read the work areas again."""
         self.reread_timer = None
-        self.bounds = None
-        self.place(self, self.get_allocation())
+        if self.get_display().get_n_monitors():
+            self.update_layout()  # Another panel may leave less room than the bar was built for.
         return False
 
     def place(self, widget, rect):
