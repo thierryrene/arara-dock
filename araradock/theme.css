@@ -214,8 +214,16 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .floating .plate.media { padding: 2px 9px 2px 2px; }
 .arara .floating.side .plate { padding: 4px 2px; min-height: 0; min-width: 40px; }
 .arara .floating.side .plate.media { padding: 1px; border-radius: 9px; }  /* As the cover in it. */
-.arara .floating button.plate:hover { background-image: linear-gradient(alpha(currentColor,.13), alpha(currentColor,.13)); }
-.arara .floating button.plate:active { background-image: linear-gradient(alpha(currentColor,.22), alpha(currentColor,.22)); }
+/* The highlight of the other tiles would take the place of the plate, and one strong enough to be
+   seen would leave the text on it hard to read: here the edge is what lights up. */
+.arara .floating button.plate:hover {
+    background-color: @arara_plate; box-shadow: inset 0 0 0 1px alpha(currentColor,.6);
+    background-image: linear-gradient(alpha(currentColor,.05), alpha(currentColor,.05));
+}
+.arara .floating button.plate:active {
+    background-color: @arara_plate; box-shadow: inset 0 0 0 2px alpha(currentColor,.8);
+    background-image: none;
+}
 .arara .floating .minor, .arara .floating .muted, .arara .shelf.floating label.period { opacity: 1; }
 /* The plates are apart as they are: only a separator among the launchers has something to say. */
 .arara .floating separator { background: transparent; }
@@ -229,7 +237,7 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .floating button.launcher.urgent {
     box-shadow: inset 0 0 0 4px black, inset 0 0 0 3px #ffb454, inset 0 0 0 1px black;
 }
-.arara .floating button:drop(active) {
+.arara .floating button:drop(active), .arara .floating button.plate:drop(active) {
     box-shadow: inset 0 0 0 4px @arara_bar_ink, inset 0 0 0 3px @arara_bar, inset 0 0 0 1px @arara_bar_ink;
 }
 .arara .clear button.usage:hover { background-color: alpha(#0b203b,.45); }
