@@ -270,6 +270,11 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .side.floating label.ram { color: #c0e1ff; }
 .arara .side.light label.cpu { color: #0d7a62; }
 .arara .side.light label.ram { color: #1462a8; }
+/* And darker on a light plate, for a dark wallpaper greys it. */
+.arara .floating.light label.download, .arara .floating.light label.download:backdrop { color: #05463a; }
+.arara .floating.light label.upload, .arara .floating.light label.upload:backdrop { color: #0a3661; }
+.arara .side.floating.light label.cpu { color: #05463a; }
+.arara .side.floating.light label.ram { color: #0a3661; }
 
 .arara-header button.apply:disabled { background: #dce5ef; border-color: #d0dce9; box-shadow: none; }
 .arara-header button.apply:disabled label, .preferences button.quit:disabled label,

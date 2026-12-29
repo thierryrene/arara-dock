@@ -622,6 +622,16 @@ class Contrast(unittest.TestCase):
         ring = colour(re.search(r'\.floating button\.launcher\.urgent \{[^}]*3px (#\w{6})', css)[1])
         themes = [theme for theme in SHIPPED.values() if theme.floating]
         self.assertTrue(themes)
+        # A light one of the user, which has colours of its own for the arrows and the load.
+        light = themes[0]._replace(id='claro', mode='light', body=SHIPPED['neve'].body,
+                                   text=SHIPPED['neve'].text)
+        dark = [colour(re.search(r'\.floating\.light label\.%s \{ color: (#\w{6})' % name, css)[1])
+                for name in ('download:backdrop', 'upload:backdrop', 'cpu', 'ram')]
+        for backdrop in (WHITE, BLACK):
+            ground = mix(backdrop, light.body, plate(light, min(OPTIONS['opacity'])))
+            for rgb, least in zip([light.text] + dark[2:] + dark[:2], (4.5, 4.5, 4.5, 3, 3)):
+                with self.subTest(theme=light.id, backdrop=backdrop, rgb=rgb):
+                    self.assertGreaterEqual(contrast(rgb, ground), least)
         for theme in themes:
             for backdrop in (WHITE, BLACK):
                 for opacity in OPTIONS['opacity']:
