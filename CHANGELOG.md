@@ -14,7 +14,7 @@ dates are the days the work was recorded, not release dates.
   (`appgrid`), also after an upgrade; `appgrid_place` moves it among the other widgets. On GNOME Shell 3.36
   to 40 it asks the shell directly. From 41 on, where the shell refuses that to ordinary programs, it presses
   the shortcut you have for the grid, and opens the overview when that cannot be done. It is not shown on
-  other desktops, and it says why when it cannot work.
+  other desktops, and it shows a message when not even the overview opens.
 - The `.deb` recommends `libxtst6`, which `apt` installs with it unless set not to install recommended
   packages. Only the grid button uses it, to press the shortcut on GNOME Shell 41 or later: without it, the
   click there opens only the overview.
@@ -36,6 +36,8 @@ dates are the days the work was recorded, not release dates.
   drawn as the file says.
 - The list of players, the scroll bars and the search field of the panels, with the text selected in it, take
   their colors from the theme of the dock instead of the theme of the desktop.
+- Each window preview has a thin line around it, and light panels have a dark edge, so that white windows and
+  light panels stand out from what is around them.
 - The outline of the highlighted window is brighter with the colors of Sand and Lavender and with the blue,
   orange, pink and purple accents.
 - An album cover that declares more than 36 million pixels (6000x6000) is not shown, nor is one that takes more
@@ -45,6 +47,7 @@ dates are the days the work was recorded, not release dates.
   start that some preferences were not recognized, until you save a preference there. The others are kept.
 - The name of the portable zip has the version: `arara-dock-<version>-x11.zip`, instead of
   `arara-dock-x11.zip` for every version. The folder inside is still `arara-dock`.
+- `tools/check-release.sh` refuses a version while a `TODO-<version>` mark is left in a file that git tracks.
 - Continuous integration builds the zip twice and compares the copies, as it does with the `.deb`, and its
   actions run on Node.js 24.
 
@@ -52,9 +55,9 @@ dates are the days the work was recorded, not release dates.
 
 - Memory kept after using the window previews. The full size pictures were freed, but the C library held on to
   the space. The dock now gives it back once when the last panel closes, and once after its first frame. On a
-  nested X server, with three 1920x1080 windows and ten uses of the panel, the dock ended with about 35 MiB
-  (PSS) instead of 53 <!-- TODO-0.2.0 -->. Nothing of this runs while the dock is idle, and where the C library
-  has no `malloc_trim` nothing changes.
+  nested X server, with three 1920x1080 test windows and ten uses of the panel, the dock ended with about
+  35 MiB (PSS, median of three runs) instead of 53; it was not measured on a real desktop. Nothing of this runs
+  while the dock is idle, and where the C library has no `malloc_trim` nothing changes.
 - Memory kept after highlighting a window on the screen. The picture of the window now stays in the X server
   while the highlight lasts, instead of being read into the dock.
 - Memory kept by the player. Covers and lyrics from the network are read in pieces, instead of setting aside
