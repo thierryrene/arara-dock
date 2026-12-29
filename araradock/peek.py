@@ -58,7 +58,7 @@ class Veil(Gtk.Window):
 
     def drop(self):
         if self.shot:
-            self.shot.finish()  # The pixels go now, not when the last reference does.
+            self.shot.finish()  # The X server frees it now, not when the last reference goes.
         self.shot = None
 
     def paint(self, _, cr):
