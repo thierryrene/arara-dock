@@ -11,9 +11,9 @@ from araradock.core import battery, cpu_temperature, disk_usage, load_average, u
 from araradock.core import network_counters, network_rate, parse_stat, rank_processes, scan_processes
 from araradock.core import DEFAULTS, resolve, reveal_hit, strut_values
 from araradock.core import OPTIONS, body_alpha
-from araradock.themes import (ACCENTS, BADGE, BLACK, SHIPPED, TRACK, TRACK_ALPHA, WHITE, Library,
-                             colour, contrast, highlights, indicator, ink, middle, mix, plate,
-                             progress)
+from araradock.themes import (ACCENTS, BADGE, BLACK, SELECTED, SHIPPED, TRACK, TRACK_ALPHA, WHITE,
+                             Library, colour, contrast, faintest, highlights, indicator, ink, middle,
+                             mix, plate, progress, spotlight)
 from araradock.core import search
 from araradock.core import absence, card_columns, fit
 from araradock.core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
@@ -658,13 +658,24 @@ class Contrast(unittest.TestCase):
                 look = library.compose(dict(theme=key, accent=choice))
                 with self.subTest(theme=key, accent=choice):
                     self.assertGreaterEqual(contrast(indicator(look), middle(look.theme)), 3)
-                    for shade in highlights(look):
-                        self.assertGreaterEqual(contrast(shade, middle(look.panel)), 3)
+                    # A panel is solid, and its rows may be where its text shows least.
+                    selection, mark = highlights(look)
+                    row = mix(faintest(look.panel), selection, SELECTED)
+                    self.assertGreaterEqual(contrast(selection, faintest(look.panel)), 3)
+                    self.assertGreaterEqual(contrast(mark, row), 3)
+                    self.assertGreaterEqual(contrast(look.panel.text, row), 4.5)
+                    # The screen around the highlighted window is dimmed, whatever the theme.
+                    self.assertGreaterEqual(contrast(spotlight(look), mix(BLACK, WHITE, .2)), 3)
                     # The workspace number is written on the mark itself.
                     self.assertGreaterEqual(contrast(ink(indicator(look)), indicator(look)), 4.5)
                     for art in ((0, 0, 0), WHITE):  # The icon under the track of a progress bar.
                         track = mix(art, TRACK, TRACK_ALPHA)
                         self.assertGreaterEqual(contrast(progress(look), track), 3)
+
+    def test_a_selected_row_is_as_strong_as_the_contrast_counts_on(self):
+        css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
+        fills = re.findall(r':selected \{[^}]*background: alpha\(@arara_accent,([.\d]+)\)', css)
+        self.assertEqual([float(fill) for fill in fills], [SELECTED] * 2)  # Rows and cards.
 
     def test_badge_and_urgency_on_every_theme(self):
         for red in BADGE:

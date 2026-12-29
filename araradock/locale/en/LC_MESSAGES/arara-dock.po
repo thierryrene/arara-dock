@@ -534,8 +534,8 @@ msgid "Opacidade do fundo"
 msgstr "Background opacity"
 
 #: araradock/settings.py
-msgid "Num tema sem barra, como o Transparente, vale para a placa atrás de cada bloco"
-msgstr "In a theme without a bar, such as Transparent, it applies to the plate behind each tile"
+msgid "Num tema sem barra, como o Transparente, vale para a placa atrás de cada bloco. Os painéis são sempre opacos"
+msgstr "In a theme without a bar, such as Transparent, it applies to the plate behind each tile. The panels are always solid"
 
 #: araradock/settings.py
 msgid "Ampliação ao passar o mouse"
@@ -918,8 +918,8 @@ msgid "{key}: use uma cor #rrggbb"
 msgstr "{key}: use a #rrggbb color"
 
 #: araradock/themes.py
-msgid "panel: use o identificador de um tema escuro"
-msgstr "panel: use the identifier of a dark theme"
+msgid "panel: use o identificador de um tema"
+msgstr "panel: use the identifier of a theme"
 
 #: araradock/themes.py
 msgid "{key}: use um número de {low} a {high}"

@@ -141,22 +141,42 @@ class Folder(unittest.TestCase):
         self.assertEqual(Library(None).reload(), [])
 
     def test_compose(self):
-        self.put('claro.json', mode='light', panel='user:escuro', accent='#ff0000')
-        self.put('escuro.json')
+        self.put('claro.json', mode='light', accent='#ff0000')
         self.library.reload()
         look = self.library.compose(dict(theme='user:claro'))
         self.assertEqual((look.theme.id, look.panel.id, look.accent),
-                         ('user:claro', 'user:escuro', (255, 0, 0)))
+                         ('user:claro', 'user:claro', (255, 0, 0)))
         self.assertEqual(self.library.compose(dict(theme='user:claro', accent='green')).accent,
                          ACCENT_RGB['green'])
-        # A panel must be dark, and a theme that is not there is the default one.
-        self.put('claro.json', mode='light', panel='neve')
-        self.library.reload()
-        self.assertEqual(self.library.compose(dict(theme='user:claro')).panel.id, 'noite')
+        # A theme that is not there is the default one.
         self.assertEqual(self.library.compose(dict(theme='user:sumiu')).theme.id, 'noite')
         follow = dict(theme='vidro', follow_system=True, theme_light='areia', theme_dark='mata')
         self.assertEqual(self.library.compose(follow, dark=True).theme.id, 'mata')
         self.assertEqual(self.library.compose(follow, dark=False).theme.id, 'areia')
+
+    def test_the_shipped_themes_dress_their_own_panels(self):
+        for key, theme in SHIPPED.items():
+            self.assertIs(self.library.compose(dict(theme=key)).panel, theme)
+
+    def test_the_panel_key_and_old_files(self):
+        """It names a theme of the same mode. Light files used to have to name a dark one, or got
+        Noite without asking: they load as before, now with panels as light as their bar."""
+        self.put('escuro.json')
+        for mode, panel, expected in (
+                ('dark', None, 'user:a'), ('dark', 'mata', 'mata'),
+                ('dark', 'user:escuro', 'user:escuro'), ('dark', 'neve', 'user:a'),
+                ('dark', 'sumiu', 'user:a'), ('light', None, 'user:a'), ('light', 'noite', 'user:a'),
+                ('light', 'user:escuro', 'user:a'), ('light', 'areia', 'areia'),
+                ('light', 'sumiu', 'user:a')):
+            for floating in (False, True):
+                with self.subTest(mode=mode, panel=panel, floating=floating):
+                    self.put('a.json', mode=mode, floating=floating,
+                             body='#f0f0f0' if mode == 'light' else '#101010',
+                             rim='#e0e0e0' if mode == 'light' else '#000000',
+                             **(dict(panel=panel) if panel else {}))
+                    self.assertEqual(self.library.reload(), [])
+                    look = self.library.compose(dict(theme='user:a'))
+                    self.assertEqual((look.theme.id, look.panel.id), ('user:a', expected))
 
     def test_default_marks_are_the_old_ones(self):
         self.assertEqual(indicator(self.library.compose(dict(theme='noite'))), (255, 255, 255))

@@ -6,8 +6,8 @@ one signal of the desktop settings. Nothing is ever polled.
 import sys
 from gi.repository import Gdk, Gio, GLib, Gtk
 from .i18n import tr
-from .themes import (Library, BASE, hexadecimal, highlights, indicator, ink, plate,
-                     system_is_dark)
+from .themes import (Library, BASE, faintest, hexadecimal, highlights, indicator, ink, mix, plate,
+                     spotlight, system_is_dark)
 
 INTERFACE = 'org.gnome.desktop.interface'
 KEYS = ('color-scheme', 'gtk-theme')
@@ -20,19 +20,31 @@ def stylesheet(rules):
     return provider
 
 
-def dress(shelf, look):
-    """Give the bar its CSS classes and, when a theme has its own, its text colour."""
-    theme = look.theme
-    context = shelf.get_style_context()
+def tone(widget, theme):
+    """Give a bar or a panel the class of its mode and, when a theme has its own, its text colour."""
+    context = widget.get_style_context()
     context.add_class(theme.mode)
-    if theme.floating:
-        context.add_class('floating')
-    elif theme.transparency:
-        context.add_class('clear')
     if theme.text != BASE[theme.mode].text:  # The stylesheet already has the usual two.
         context.add_provider(stylesheet('* { color: %s; }' % hexadecimal(theme.text)),
                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
-    return shelf
+    return widget
+
+
+def dress(shelf, look):
+    """The bar also has classes of its own."""
+    if look.theme.floating:
+        shelf.get_style_context().add_class('floating')
+    elif look.theme.transparency:
+        shelf.get_style_context().add_class('clear')
+    return tone(shelf, look.theme)
+
+
+def tone_hint(entry, theme):
+    """GTK reads the colour of a placeholder from a name that belongs to the desktop theme."""
+    entry.get_style_context().add_provider(stylesheet(
+        '@define-color placeholder_text_color %s;' % hexadecimal(
+            map(round, mix(faintest(theme), theme.text, .85)))),
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
 
 
 class Appearance:
@@ -109,9 +121,10 @@ class Appearance:
         return look
 
     def paint(self, look, opacity):
-        # The panels are always dark, so the bar needs its own shade of the same accent.
+        # The bar is not as solid as the panels, so it has its own shade of the same accent.
         bar = indicator(look)
-        colours = zip(('accent', 'mark', 'bar', 'bar_ink'), highlights(look) + (bar, ink(bar)))
+        colours = zip(('accent', 'mark', 'bar', 'bar_ink', 'panel', 'spotlight'),
+                      highlights(look) + (bar, ink(bar), look.panel.body, spotlight(look)))
         rules = ' '.join('@define-color arara_%s %s;' % (name, hexadecimal(rgb))
                          for name, rgb in colours)
         if look.theme.floating:

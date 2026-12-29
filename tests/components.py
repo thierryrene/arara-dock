@@ -40,7 +40,7 @@ from araradock.peek import Veil
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
 from araradock.appearance import Appearance
-from araradock.themes import SHIPPED, contrast, highlights, indicator, progress
+from araradock.themes import SHIPPED, contrast, highlights, indicator, progress, spotlight
 from araradock.bounce import PERIOD
 from .render import capture, glass_preview
 from .floating import Floating
@@ -3127,12 +3127,14 @@ class Components(Floating, Languages, SideEdges, unittest.TestCase):
         self.dock.update_layout()
         settle()
         self.assertEqual(accent(), (138, 226, 159))
-        self.dock.saved = dict(self.prefs, theme='lavanda')  # A light bar over dark panels.
+        self.dock.saved = dict(self.prefs, theme='lavanda')  # A light bar and light panels.
         self.dock.update_layout()
         settle()
         look = self.dock.prefs['look']
         self.assertEqual((accent('arara_bar'), accent()), (indicator(look), highlights(look)[0]))
-        self.assertNotEqual(accent('arara_bar'), accent())
+        self.assertEqual(accent('arara_panel'), look.theme.body)
+        self.assertEqual(accent('arara_spotlight'), spotlight(look))
+        self.assertNotEqual(accent('arara_spotlight'), accent())  # That one is over a dimmed screen.
         box, dot = column(), line('●', 'accent')  # What marks the active window in the panels.
         box.add(dot)
         panel = popup(self.dock.shelf, box)

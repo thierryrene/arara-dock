@@ -30,7 +30,7 @@ CHOICES = 65, 98  # The least and the greatest opacity of the preferences.
 
 Theme = namedtuple('Theme', 'id name mode body rim reflection text accent panel transparency shine '
                             'floating', defaults=(False,))
-# What a theme is drawn with: itself, the dark theme of its panels and the accent, if any.
+# What a theme is drawn with: itself, the theme of its panels and the accent, if any.
 Look = namedtuple('Look', 'theme panel accent')
 
 # Last resort, and the source of whatever a file leaves out.
@@ -46,7 +46,9 @@ ACCENTS = dict(theme=later('Do tema'), blue=later('Azul'), teal=later('Turquesa'
 ACCENT_RGB = dict(blue=(108, 182, 255), teal=(74, 222, 200), green=(126, 214, 110),
                   orange=(255, 164, 82), pink=(255, 128, 180), purple=(182, 150, 255))
 SELECTION = (167, 207, 255)  # Selected rows and focus rings when nothing asks for an accent.
+SELECTED = .22  # Strength of that colour behind a selected row, as in the stylesheet.
 MARK = (100, 235, 214)  # The dot beside the active window and the filled part of a progress bar.
+LIGHT_SELECTION, LIGHT_MARK = (20, 98, 168), (13, 122, 98)  # Both of them on a light panel.
 BLACK, WHITE = (0, 0, 0), (255, 255, 255)
 # What the launchers draw on top of any icon brings its own background, the same on every theme.
 TRACK, TRACK_ALPHA = (8, 18, 36), .86
@@ -110,6 +112,12 @@ def legible(rgb, theme):
     return shift(rgb, middle(theme), BLACK if theme.mode == 'light' else WHITE)
 
 
+def faintest(theme):
+    """The part of a panel where its text shows least: the light end of a dark body, or the dark
+    end of a light one."""
+    return min(theme.body, theme.rim, key=lambda rgb: contrast(theme.text, rgb))
+
+
 def ink(rgb):
     """Black or white, whichever reads better on a mark filled with rgb."""
     return max((BLACK, WHITE), key=lambda tone: contrast(tone, rgb))
@@ -142,7 +150,7 @@ def parse(data, theme_id, default_name):
             values[key] = getattr(base, key)
     values['panel'] = data.get('panel')
     if not (values['panel'] is None or isinstance(values['panel'], str)):
-        problems.append(tr('panel: use o identificador de um tema escuro'))
+        problems.append(tr('panel: use o identificador de um tema'))
         values['panel'] = None
     for key, (low, high) in RANGES.items():
         value = data.get(key, getattr(base, key))
@@ -237,10 +245,10 @@ class Library:
         if prefs.get('follow_system'):
             key = prefs['theme_dark' if dark else 'theme_light']
         theme = self.find(key) or BASE['dark']
-        # Panel text is light, so a panel is only ever drawn with a dark theme.
+        # A panel is as light or dark as its bar. Light themes used to have to name a dark one.
         panel = self.find(theme.panel)
-        if not panel or panel.mode != 'dark':
-            panel = theme if theme.mode == 'dark' else SHIPPED['noite']
+        if not panel or panel.mode != theme.mode:
+            panel = theme
         choice = prefs.get('accent', 'theme')
         return Look(theme, panel, ACCENT_RGB.get(choice, theme.accent))
 
@@ -275,11 +283,20 @@ def progress(look):
 
 
 def highlights(look):
-    """(selection, mark) colours used inside the panels."""
-    if look.accent:
-        shade = legible(look.accent, look.panel)
-        return shade, shade
-    return SELECTION, MARK
+    """(selection, mark) colours used inside the panels. The mark may be on a selected row."""
+    if look.panel.mode == 'light':
+        chosen, mark, towards = LIGHT_SELECTION, LIGHT_MARK, BLACK
+    else:
+        chosen, mark, towards = SELECTION, MARK, WHITE
+    ground = faintest(look.panel)
+    selection = shift(look.accent or chosen, ground, towards, 4)
+    row = mix(ground, selection, SELECTED)
+    return selection, shift(look.accent or mark, row, towards, 3.9)
+
+
+def spotlight(look):
+    """Outline of the highlighted window: bright on every theme, for the screen is dimmed."""
+    return shift(look.accent, middle(BASE['dark']), WHITE, 5) if look.accent else SELECTION
 
 
 def system_is_dark(scheme, gtk_theme):

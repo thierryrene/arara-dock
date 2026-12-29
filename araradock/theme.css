@@ -2,7 +2,10 @@
 /* Selection and active marks; appearance.py redefines them with the chosen accent. */
 @define-color arara_accent #a7cfff;
 @define-color arara_mark #64ebd6;
-/* The same on the bar, which can be light while the panels are always dark. */
+/* The outline of the highlighted window, bright on every theme, and what is under a panel's menu. */
+@define-color arara_spotlight #a7cfff;
+@define-color arara_panel #252f44;
+/* The same accent on the bar, in a shade of its own. */
 @define-color arara_bar #ffffff;
 @define-color arara_bar_ink #000000;
 /* Behind each tile of a bar without a body; appearance.py sets it with the chosen opacity. */
@@ -11,7 +14,7 @@ window.arara { background: transparent; }
 .arara, .preferences { font-family: "Lato", "Ubuntu", sans-serif; font-size: 14px; }
 .shelf, .panel { color: #f7fbff; background: transparent; }
 .shelf { padding: 5px 12px; }
-.shelf.light { color: #112641; }
+.shelf.light, .panel.light { color: #112641; }
 .shelf separator { background: alpha(currentColor,.26); margin: 10px 3px; min-width: 1px; }
 /* On a side edge the bar is a column, and everything on it as wide as an icon at most. */
 .shelf.side { padding: 12px 5px; }
@@ -57,11 +60,23 @@ window.arara { background: transparent; }
 .arara .main, .preferences .main { font-weight: 700; }
 .arara .number { font-size: 13px; font-weight: 700; font-feature-settings: "tnum"; }
 .arara .heading { font-size: 20px; font-weight: 800; letter-spacing: -.45px; }
-.arara .caption { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .75; }
+.arara .caption { font-size: 11px; font-weight: 800; letter-spacing: 1px; opacity: .85; }
 .arara .panel { padding: 20px; }
-.arara .panel progressbar trough { min-height: 5px; border: none; background: alpha(white,.17); border-radius: 5px; }
-.arara .panel progressbar progress { min-height: 5px; border: none; background: #f4f8ff; border-radius: 5px; }
+/* What follows is in the text colour, light on a dark panel and dark on a light one. The desktop
+   theme has colours for all of it, so the text colour has to be asked for. */
+.arara .panel progressbar, .arara .panel scrollbar, .arara .panel scrollbar slider { color: inherit; }
+.arara .panel progressbar trough { min-height: 5px; border: none; background: alpha(currentColor,.17); border-radius: 5px; }
+.arara .panel progressbar progress { min-height: 5px; border: none; background: currentColor; border-radius: 5px; }
 .arara .panel progressbar.core progress { background: #58e5cc; }
+.arara .panel.light progressbar.core progress { background: #0a6a55; }
+/* The curves, painted by widgets.py in the colours of the network arrows. */
+.arara .panel .curve { color: #54edc7; }
+.arara .panel .curve.ram, .arara .panel .curve.upload { color: #70bdff; }
+.arara .panel.light .curve { color: #0d7a62; }
+.arara .panel.light .curve.ram, .arara .panel.light .curve.upload { color: #1462a8; }
+.arara .panel scrollbar, .arara .panel scrollbar trough { background: transparent; border-color: transparent; }
+.arara .panel scrollbar slider { background-color: alpha(currentColor,.5); border-color: transparent; }
+.arara .panel scrollbar slider:hover, .arara .panel scrollbar slider:active { background-color: alpha(currentColor,.75); }
 .arara .panel progressbar.core trough { min-width: 60px; }
 .arara .panel .figures { font-size: 12px; font-weight: 700; font-feature-settings: "tnum"; }
 .arara .media {
@@ -82,32 +97,40 @@ window.arara { background: transparent; }
 .arara button.play:active { background-image: linear-gradient(to bottom, #c2d8f2, #e4f2ff); }
 .arara .panel button.play { padding: 14px; }
 /* Lyrics: the sung line stands out, its neighbours recede. */
-.arara .panel .lyrics .lyric { font-size: 12px; opacity: .62; }
+.arara .panel .lyrics .lyric { font-size: 12px; opacity: .8; }
 .arara .panel .lyrics .lyric-now { font-weight: 800; }
 .arara .panel .lyrics .lyric-plain { font-size: 13px; }
 .arara .panel .lyrics scrolledwindow, .arara .panel .lyrics viewport { background: transparent; }
-/* The player source selector; its dropdown is a separate window and stays stock. */
+/* The player source selector. */
 .arara .panel combobox button.combo {
-    background: alpha(#09172b,.23); border: 1px solid alpha(white,.14); border-radius: 7px;
-    box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: #f7fbff;
+    background: alpha(currentColor,.06); border: 1px solid alpha(currentColor,.22); border-radius: 7px;
+    box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: inherit;
     padding: 3px 10px; min-height: 26px;
 }
-.arara .panel combobox button.combo:hover { background: alpha(white,.12); }
-.arara .panel combobox button.combo cellview, .arara .panel combobox button.combo arrow,
-.arara .panel combobox button.combo cellview:backdrop,
-.arara .panel combobox button.combo arrow:backdrop { color: #f7fbff; }
-.arara .panel .results { background: transparent; color: #f8f8fc; }
-.arara .panel .results row { border-radius: 6px; color: #f5f6fb; padding: 0; }
+.arara .panel combobox button.combo:hover { background: alpha(currentColor,.12); }
+.arara .panel combobox, .arara .panel combobox button.combo cellview,
+.arara .panel combobox button.combo arrow { color: inherit; }
+/* Its list is a window of its own, but GTK keeps the panel as the parent of its style. */
+.arara .panel window.popup { color: inherit; }
+.arara .panel menu {
+    background: @arara_panel; color: inherit; border: 1px solid alpha(currentColor,.25);
+    border-radius: 0; box-shadow: none;
+}
+.arara .panel menuitem, .arara .panel menuitem cellview { color: inherit; text-shadow: none; }
+.arara .panel menuitem:hover { background: alpha(@arara_accent,.22); box-shadow: none; }
+.arara .panel .results { background: transparent; color: inherit; }
+.arara .panel .results row { border-radius: 6px; color: inherit; padding: 0; }
 /* Enter opens the selected row, so it must stay stronger than the hovered one. */
-.arara .panel .results row:hover { background: alpha(white,.08); }
-.arara .panel .results row:selected { background: alpha(@arara_accent,.30); box-shadow: inset 0 1px alpha(white,.16); }
-.arara .panel .results row:selected:hover { background: alpha(@arara_accent,.36); }
+.arara .panel .results row:hover { background: alpha(currentColor,.08); }
+.arara .panel .results row:selected { background: alpha(@arara_accent,.22); box-shadow: inset 0 0 0 1px alpha(@arara_accent,.4); }
+.arara .panel .results row:selected:hover { box-shadow: inset 0 0 0 1px alpha(@arara_accent,.8); }
+.arara .panel .results row:selected .minor { opacity: 1; }
 .arara .panel .choice { padding: 9px 11px; min-height: 22px; }
 /* Window previews: the same selection as the rows, with a ring a thumbnail cannot hide. */
-.arara .panel .cards { background: transparent; color: #f8f8fc; }
-.arara .panel .cards flowboxchild { border-radius: 8px; padding: 0; border: 2px solid transparent; }
-.arara .panel .cards flowboxchild:hover { background: alpha(white,.08); }
-.arara .panel .cards flowboxchild:selected { background: alpha(@arara_accent,.30); border-color: @arara_accent; }
+.arara .panel .cards { background: transparent; color: inherit; }
+.arara .panel .cards flowboxchild { color: inherit; border-radius: 8px; padding: 0; border: 2px solid transparent; }
+.arara .panel .cards flowboxchild:hover { background: alpha(currentColor,.08); }
+.arara .panel .cards flowboxchild:selected { background: alpha(@arara_accent,.22); border-color: @arara_accent; }
 .arara .panel .card { padding: 6px; }
 .arara .panel .cards button.shut {
     padding: 4px; margin: 3px; border-radius: 50%; color: white;
@@ -121,18 +144,18 @@ window.arara { background: transparent; }
     background-color: #c2403b;
 }
 /* The highlighted window on the screen: the colour of its outline, and what dims the rest. */
-window.arara.peek { color: @arara_accent; background-color: alpha(black,.45); }
+window.arara.peek { color: @arara_spotlight; background-color: alpha(black,.45); }
 /* As specific as the inherited colour of the panel labels, or the dot would stay white. */
 .arara .panel label.accent, .arara .panel label.accent:backdrop { color: @arara_mark; }
 .arara .panel .search {
-    border: 1px solid alpha(white,.14); background: alpha(#09172b,.23); color: white;
-    box-shadow: inset 0 1px 3px alpha(#071424,.28); border-radius: 7px; padding: 3px 12px;
+    border: 1px solid alpha(currentColor,.22); background: alpha(currentColor,.06); color: inherit;
+    caret-color: currentColor; box-shadow: none; border-radius: 7px; padding: 3px 12px;
 }
-.arara .panel .search image { color: alpha(white,.72); }
+.arara .panel .search image { opacity: .72; }
 .arara .panel .search:focus { border-color: @arara_accent; }
 .arara .shelf label, .arara .panel label, .arara image { color: inherit; }
-.arara .shelf label:backdrop, .arara .shelf image:backdrop { color: inherit; }
-.arara .panel label:backdrop, .arara .panel image:backdrop { color: #f5f9ff; }
+.arara .shelf label:backdrop, .arara .shelf image:backdrop,
+.arara .panel label:backdrop, .arara .panel image:backdrop { color: inherit; }
 
 /* Preferences: quiet light chrome and a segmented page selector. */
 window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
