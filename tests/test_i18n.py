@@ -167,14 +167,17 @@ KEYWORDS = {'label', 'title', 'text', 'tooltip_text', 'tooltip_markup', 'placeho
             'secondary_text', 'tip', 'error', 'heading', 'note', 'message'}
 WORD = re.compile(r'[^\W\d_]{2,}')
 PHRASE = re.compile(r'[^\W\d_]{2,}[,:;.]? (?:[^\W\d_] )*[^\W\d_]{2,}')
-LABEL = re.compile('[A-Z][a-z]{2,}')
+LABEL = re.compile('[A-Z][a-z]{2,}(?=$|[ :,.%({])')
+FRAGMENT = re.compile(r'\s.*[^\W\d_]{2}|.*[^\W\d_]{2}.*\s$')  # To be joined to something else.
 ACCENTED = re.compile('[À-ÿ]')
 # Names, symbols and units that are the same in every language.
 SAME = {'Arara', 'Dock', 'CPU', 'RAM', 'GiB', 'MiB', 'KiB', 'px', 'ms', 'mb', 'English'}
 # Text that nobody sees, or that no language changes. Keep it short: a sentence belongs in tr().
 UNSEEN = {'Português (Brasil)',  # A language is offered by its own name.
-          'Package id 0', 'Not charging', 'Native Messaging transport.'}  # Read, not written.
-# A capitalised word alone is probably a label, unless a library, a protocol or the kernel says it.
+          'Package id 0', 'Not charging', 'Native Messaging transport.', 'cpu ',  # Read, not written.
+          '\nComment[',  # A key of the .desktop format.
+          'download', 'upload'}  # Style classes, in the table that also has the titles.
+# A capitalised word first is probably a label, unless a library, a protocol or the kernel says it.
 TERMS = {'Accept', 'Battery', 'Charging', 'Chrome', 'Chromium', 'Device', 'Discharging', 'Firefox',
          'Full', 'Gdk', 'Gtk', 'Metadata', 'Next', 'Paused', 'Playing', 'Position', 'Previous', 'Rate',
          'Request', 'Seeked', 'Stopped', 'Tctl', 'Tdie', 'Trash', 'Ubuntu', 'Update', 'Volume', 'Wnck',
@@ -182,16 +185,45 @@ TERMS = {'Accept', 'Battery', 'Charging', 'Chrome', 'Chromium', 'Device', 'Disch
 
 
 def bypasses(source, name='x.py'):
-    """Lines with text that seems meant for the user and does not go through tr(), trn() or later()."""
+    """Lines with text that seems meant for the user and does not go through tr(), trn() or later().
+
+    A lower case word without accents reads like an identifier: it is only noticed on its way to
+    the screen, straight or through variables and tables of the same module.
+    """
     found = []
     tree = ast.parse(source)
     skipped = {id(node.args[i]) for node in ast.walk(tree) if isinstance(node, ast.Call)
                and catalog.called(node) == 'namedtuple' for i in range(len(node.args))}
     skipped |= {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)
                 and isinstance(node.value, ast.Constant)}  # Docstrings.
+    scope = {}  # Every node to the outermost function it is in, which its closures share.
+    for function in ast.walk(tree):
+        if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for node in ast.walk(function):
+                scope.setdefault(id(node), id(function))
+    # What holds text that is shown: (function, variable), (None, variable of the module) and
+    # (None, '.attribute'), of whichever object.
+    carriers = set()
+
+    def place_of(node):
+        if isinstance(node, ast.Attribute):
+            return None, '.' + node.attr
+        return (scope.get(id(node)), node.id) if isinstance(node, ast.Name) else None
+
+    def assigned(target, value):
+        """(value, is it shown) for each part of an assignment, as in a, b = 'x', 'y'."""
+        if isinstance(target, ast.Tuple) and isinstance(value, ast.Tuple) \
+                and len(target.elts) == len(value.elts):
+            for pair in zip(target.elts, value.elts):
+                yield from assigned(*pair)
+        else:
+            yield value, place_of(target) in carriers
 
     def constants(node, shown):
-        """(text, is it shown for sure) of the literals under a node, minus the translated ones."""
+        """(node, is it shown for sure) of the literals under a node, minus the translated ones.
+
+        Variables and attributes that are shown are noted in carriers on the way.
+        """
         if id(node) in skipped or isinstance(node, ast.Call) \
                 and catalog.called(node) in catalog.WRAPPERS:
             return
@@ -199,12 +231,26 @@ def bypasses(source, name='x.py'):
             if isinstance(node.value, str):
                 yield node, shown
             return
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            if shown:
+                carriers.update([place_of(node), (None, place_of(node)[1])])
+            if isinstance(node, ast.Attribute):
+                yield from constants(node.value, False)
+            return
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and node.value:
+            for target in getattr(node, 'targets', None) or [node.target]:
+                for value, seen in assigned(target, node.value):
+                    yield from constants(value, seen)
+            return
         if isinstance(node, ast.Call):
             function = node.func
             called = getattr(function, 'id', None) or getattr(function, 'attr', None)
             place = SHOWN.get(called, ())
+            if called in ('append', 'extend') \
+                    and place_of(getattr(function, 'value', None)) in carriers:
+                place = FIRST  # To a list whose items are shown.
             inside = shown and called in ('format', 'join')  # Of a text that is shown.
-            yield from constants(function, inside)
+            yield from constants(function.value if inside else function, inside)
             for index, argument in enumerate(node.args):
                 yield from constants(argument, inside or index in place)
             for keyword in node.keywords:
@@ -216,7 +262,11 @@ def bypasses(source, name='x.py'):
                 if key is not None:
                     yield from constants(key, False)
             return
-        if isinstance(node, (ast.Compare, ast.Subscript, ast.Lambda)):
+        if isinstance(node, ast.Subscript):  # Of a table, what it holds is shown and not the key.
+            yield from constants(node.value, shown)
+            yield from constants(node.slice, False)
+            return
+        if isinstance(node, (ast.Compare, ast.Lambda)):
             shown = False
         if isinstance(node, ast.IfExp):  # The condition is not shown, whatever hangs from it.
             yield from constants(node.test, False)
@@ -226,15 +276,23 @@ def bypasses(source, name='x.py'):
         for child in ast.iter_child_nodes(node):
             yield from constants(child, shown)
 
-    for node, shown in constants(tree, False):
+    known = -1
+    while len(carriers) > known:  # A variable may be shown through another one, or further down.
+        known = len(carriers)
+        literals = {}
+        for node, shown in constants(tree, False):  # Seen twice in a = b = 'x'.
+            literals[id(node)] = node, shown or literals.get(id(node), (node, False))[1]
+    for node, shown in literals.values():
         text = node.value
         words = set(WORD.findall(text)) - SAME
         if text in UNSEEN | TERMS or not words:
             continue
-        # A path, an identifier or a style rule is not a phrase, but may not have accents either.
-        technical = re.search(r'[=<>@]|\w[/_]\w|://', text) and not ACCENTED.search(text)
-        if (ACCENTED.search(text) or LABEL.fullmatch(text)
-                or not technical and (shown or PHRASE.search(text))):
+        # A path, an identifier or a style rule is not a phrase, but words beside a path are, and
+        # neither may have accents.
+        plain = ' '.join(part for part in text.split() if not re.search(r'\w[/_]\w|://', part))
+        technical = re.search('[=<>@]', text) or not set(WORD.findall(plain)) - SAME
+        if (ACCENTED.search(text) or not technical and (
+                shown or LABEL.match(text) or PHRASE.search(text) or FRAGMENT.match(text))):
             found.append('%s:%d: %r' % (name, node.lineno, text))
     return found
 
@@ -255,8 +313,30 @@ class Untranslated(unittest.TestCase):
                     "row('hide', tr('Ocultar'), {'none': 'Nunca'})", "ValueError('Ruim')",
                     "w.set_title('A' if on else 'Desligado')", "print('Erro:', exc)",
                     "dialog.add_buttons('Fixar', 1)", "x.set_text(' · '.join(['Um', y]))",
-                    "stack.add_titled(box, 'apps', 'Aplicativos')", "x.set_text('{} itens'.format(2))"):
+                    "stack.add_titled(box, 'apps', 'Aplicativos')", "x.set_text('{} itens'.format(2))",
+                    # Joined to something else, or with more than letters.
+                    "x = 'Contador: ' + n", "x = 'Progresso: %d%%' % n", "x = 'Mais %d janelas' % n",
+                    "x = 'Janela %d' % n", "x = f'Bateria: {n}%'", "x = 'Pasta ' + name",
+                    "x = 'Lixeira: 1 item'", "x = f'Lixeira: {n} itens'", "x = str(n) + ' itens'",
+                    "x = f'{n:.0f} livres'", "x = name + ' · seu'", "x = f'{n} min'",
+                    "T = (later('Total'), 'Carga 1/5/15 min')", "T = ('Disco (/)',)",
+                    "T = ('Pico (60 s)',)", "print('Verifique ~/.config/arara-dock/settings.json:')",
+                    # Through a variable, a table or an attribute.
+                    "def f(path):\n name = 'Pasta ' + path\n tile.get_accessible().set_name(name)",
+                    "def f(n):\n text = 'Janela %d' % n\n tile.set_tooltip_text(text)",
+                    "def f():\n text = 'desligada'\n x.set_text(text)",
+                    "def f():\n text = tr('Rede')\n text += 'desligada'\n x.set_text(text)",
+                    "def f():\n state = 'nenhuma'\n text = f'({state})'\n x.set_text(text)",
+                    "def f():\n kind, n = 'janela', 2\n x.set_text('%d %s' % (n, kind))",
+                    "def f():\n text = '{} guia'\n x.set_text(text.format(2))",
+                    "def f():\n parts = []\n parts.append('completa')\n x.set_text(' '.join(parts))",
+                    "def f():\n text = other = 'desligada'\n x.set_text(text)",
+                    "def f():\n text = 'desligada'\n def g():\n  x.set_text(text)",
+                    "STATE = {'Full': 'completa'}\ndef f(s):\n x.set_text(STATE[s])",
+                    "def f(self):\n self.kind = 'guia' if tabs else 'janela'\n"
+                    "def g(self):\n self.count.set_text(self.kind)"):
             self.assertTrue(bypasses(bad), bad)
+        self.assertEqual(len(bypasses("x = 'guia' if tabs else 'janela'\ny.set_text(x)")), 2)
 
     def test_the_search_leaves_the_rest_alone(self):
         for good in ("line(tr('Rede'), 'heading')", "TITLES = (later('Relógio'),)", "'''Não é visível'''",
@@ -265,7 +345,12 @@ class Untranslated(unittest.TestCase):
                      "if status == 'Playing': pass", "bus.call('org.freedesktop.DBus', 'ListNames')",
                      "row('hide', tr('Ocultar'), {'none': tr('Nunca')})",
                      "x.set_text(names['first'])", "Entry = namedtuple('Entry', 'id name shown')",
-                     "Gtk.Window(title='Arara Dock')"):
+                     "Gtk.Window(title='Arara Dock')",
+                     "def f():\n name = 'folder'\n icon(name)\n x.set_text(tr('Pasta'))",
+                     # The same name in another function is another variable.
+                     "def f():\n name = 'folder'\n icon(name)\ndef g(name):\n x.set_text(name)",
+                     "x = '~/.config/arara-dock/settings.json'", "x = 'Gtk/FontName'",
+                     "def f():\n key = 'first'\n x.set_text(names[key])"):
             self.assertEqual(bypasses(good), [], good)
 
 
