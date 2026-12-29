@@ -106,7 +106,8 @@ class Floating:
                 tiles = {key: tile for key, tile in dock.widgets.items()
                          if isinstance(tile, Gtk.Button)}
                 self.assertEqual(set(tiles),
-                                 {'metrics', 'network', 'desktop', 'clipboard', 'trash'})
+                                 {'appgrid', 'metrics', 'network', 'desktop', 'clipboard',
+                                  'trash'})
                 for row, (state, flags) in enumerate((('hover', HOVER), ('pressed', PRESSED))):
                     last = [self.seen(backdrop)(dock) for backdrop in (black, white)]
                     for tile in tiles.values():

@@ -339,6 +339,15 @@ def trash_can(cr, full):
     cr.stroke()
 
 
+def app_grid(cr):
+    """Nine dots, on whole pixels at 24 and at 30 px."""
+    for y in (8/3, 8, 40/3):
+        for x in (8/3, 8, 40/3):
+            cr.new_sub_path()
+            cr.arc(x, y, 1.9, 0, math.tau)
+    cr.fill()
+
+
 def symbol(widget, cr):
     """Small glass tile for the control centre."""
     draw_controls(cr, widget.get_allocated_width())

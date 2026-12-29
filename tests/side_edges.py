@@ -112,7 +112,7 @@ class SideEdges:
                 dock = self.column(edge, theme=theme, size=size, zoom=zoom, netunit=unit,
                                    pins=self.icons[:3] + ['separator_1'] + self.icons[3:])
                 capture(dock, 'side-%s-%s-%d' % (edge, theme, size))
-                launchers, strip, line, config = dock.shelf.get_children()
+                _, launchers, strip, line, config = dock.shelf.get_children()
                 width = slot(size, zoom) + PADDING  # Every widget fits where an icon does.
                 self.assertEqual(dock.bounds[2], width)
                 self.assertLessEqual(dock.bounds[3], dock_width(dock.workarea().height))
@@ -230,7 +230,7 @@ class SideEdges:
             with self.subTest(edge=edge, height=height), self.short_screen(height):
                 self.column(edge, pins=self.icons + ['separator_1'])
                 capture(dock, 'side-crowded-' + edge)
-                launchers, strip, _, config = dock.shelf.get_children()
+                _, launchers, strip, _, config = dock.shelf.get_children()
                 self.assertEqual(dock.bounds[2], slot(42) + PADDING)
                 self.assertLessEqual(dock.bounds[3], dock_width(height))
                 self.assertGreaterEqual(dock.bounds[1], dock.workarea().y)

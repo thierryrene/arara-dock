@@ -20,6 +20,7 @@ import cairo
 if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'memory':
     raise RuntimeError('Use ARARA_COMPONENTS=yes ./tests/check-ui.sh')
 
+from araradock import memory
 from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
 from gi.repository import Gio, GObject, Wnck  # Versions were pinned by araradock.
 from araradock.batterytile import Battery
@@ -43,6 +44,7 @@ from araradock.appearance import Appearance
 from araradock.themes import SHIPPED, contrast, highlights, indicator, progress, spotlight
 from araradock.bounce import PERIOD
 from .render import capture, glass_preview
+from .apps_grid import AppsGrid
 from .floating import Floating
 from .languages import Languages
 from .side_edges import SideEdges
@@ -55,7 +57,7 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase):
+class Components(AppsGrid, Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -2461,7 +2463,8 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
 
         def bar():
             names = {widget: key for key, widget in dock.widgets.items()}
-            _, strip, *rest = dock.shelf.get_children()
+            _, strip, *rest = [child for child in dock.shelf.get_children()
+                               if names.get(child) != 'appgrid']  # Before the launchers.
             return [names.get(child, '|') for child in dock.tray.get_children() + rest[:-1]
                     if child.get_visible() and (strip.get_visible() or child in rest)]
 
@@ -2503,7 +2506,7 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
             panel.apply()
         order = save.call_args[0][1]['widget_order']
         self.assertLess(order.index('trash'), order.index('network'))
-        self.assertEqual(list(dock.widgets), ['stacks', 'media', 'metrics', 'trash', 'network'])
+        self.assertEqual(list(dock.widgets), ['appgrid', 'stacks', 'media', 'metrics', 'trash', 'network'])
 
     def test_trash_states_and_drop(self):
         folder = tempfile.TemporaryDirectory(dir=os.environ['HOME'])
@@ -2728,7 +2731,7 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
         self.assertEqual(len(dock.widgets['stacks'].get_children()), MAX_FOLDERS)
         print('every widget at 52px: shelf at least', dock.shelf.get_preferred_width()[0], 'of',
               dock_width(dock.workarea().width))
-        budget = dock_width(dock.workarea().width)
+        budget = dock_width(dock.workarea().width) + 2 * dock.margin  # The shadow is outside.
         self.assertLessEqual(dock.shelf.get_preferred_width()[0], budget)
         self.assertLessEqual(dock.shelf.get_preferred_width()[1], budget)
 
@@ -2762,7 +2765,8 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
                         capture(dock, 'crowded-%d-%d' % (width, size))
                         self.assertLessEqual(dock.bounds[2], dock_width(width))
                         self.assertGreaterEqual(dock.bounds[0], 0)
-                        launchers, strip, _, config = dock.shelf.get_children()
+                        grid, launchers, strip, _, config = dock.shelf.get_children()
+                        self.assertIs(grid, dock.widgets['appgrid'])  # Never out of sight.
                         self.assertLessEqual(right(config), dock.shelf.get_allocated_width())
                         self.assertGreaterEqual(launchers.get_allocated_width(), dock.apps.room(3))
                         # What does not fit is reached with the wheel, the trash at the end.
@@ -2777,7 +2781,7 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
             dock.saved = dict(self.prefs)
             dock.build()
             settle()
-            strip = dock.shelf.get_children()[1]
+            strip = dock.shelf.get_children()[2]
             self.assertFalse(strip.turn(strip, SimpleNamespace(
                 direction=Gdk.ScrollDirection.DOWN)))  # Everything is in sight already.
             self.assertEqual(strip.get_allocated_width(), dock.tray.get_preferred_width()[1])
@@ -3164,7 +3168,7 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
                 settle(50)
                 pixels = self.bar_pixels()
                 for name, ratio in (('clock', 4.5), ('battery', 3), ('trash', 3), ('desktop', 3),
-                                    ('clipboard', 3)):
+                                    ('clipboard', 3), ('appgrid', 3)):
                     found = Counter(pixels(dock.widgets[name]))
                     ground = found.most_common(1)[0][0]
                     seen = max(contrast(rgb, ground) for rgb in found)
@@ -3701,6 +3705,47 @@ class Components(Floating, Languages, SideEdges, ThemedPanels, unittest.TestCase
             view.key(view, SimpleNamespace(keyval=Gdk.KEY_Escape))
             settle(1200)
             self.assertEqual(camera.call_count, 4)
+
+    def test_memory_is_released_once_after_the_panels(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        settle(300)  # What setUp left to do.
+        with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail), \
+                patch('araradock.memory.trim') as trim:
+            view = Overview(apps, button, True)
+            settle(1300)
+            trim.assert_not_called()  # Nor while it is open and reads the windows again.
+            view.destroy()
+            trim.assert_not_called()  # Closing does not wait for it.
+            settle(200)
+            trim.assert_called_once_with(0)
+            for _ in range(3):
+                Overview(apps, button, True).destroy()
+            settle(200)
+            self.assertEqual(trim.call_count, 2)
+            closing, following = (Overview(apps, button, True) for _ in range(2))
+            closing.destroy()
+            settle(200)
+            self.assertEqual(trim.call_count, 2)  # The pointer went on to another icon.
+            following.destroy()
+            settle(200)
+            self.assertEqual(trim.call_count, 3)
+            settle(1500)
+            self.assertEqual(trim.call_count, 3)  # Idle.
+            self.assertIsNone(memory.pending)
+
+    def test_memory_is_released_after_the_first_frame(self):
+        settle(300)
+        with patch('araradock.memory.trim') as trim:
+            dock = Dock(None)
+            self.addCleanup(dock.destroy)
+            trim.assert_not_called()
+            settle(500)
+            trim.assert_called_once_with(0)
+            dock.queue_draw()
+            settle(300)
+            trim.assert_called_once_with(0)
 
     def watched_windows(self, count, **states):
         """Windows that can be watched for changes, as the ones of Wnck are."""

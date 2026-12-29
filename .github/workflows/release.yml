@@ -12,7 +12,7 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # The history of main, to look for the tagged commit in it.
 
@@ -33,12 +33,12 @@ jobs:
     permissions:
       contents: write  # Creates the release. The only job of the project that can write.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # The same files the install jobs of this run tested, not a new build.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: arara-dock-packages
           path: dist
@@ -47,6 +47,18 @@ jobs:
         run: |
           (cd dist && sha256sum --check --strict SHA256SUMS)
           notes=$(tools/check-release.sh "$GITHUB_REF_NAME")
+          # --verify-tag only asks whether the tag exists. If it moved since the checkout, these
+          # packages belong to another commit. actions/checkout already refuses one that moved before. The full ref is needed: with tags/<name> alone,
+          # GitHub does not find an annotated tag.
+          tagged=$(gh api "repos/$GH_REPO/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha) || {
+            echo "::error::could not read the commit of $GITHUB_REF_NAME on GitHub (was the tag deleted?); nothing was published"
+            exit 1
+          }
+          built=$(git rev-parse HEAD)
+          if [ "$tagged" != "$built" ]; then
+            echo "::error::$GITHUB_REF_NAME now points at $tagged, but this run built $built; nothing was published"
+            exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Arara Dock $GITHUB_REF_NAME" --notes-file "$notes" \
             dist/*.deb dist/*.zip dist/SHA256SUMS

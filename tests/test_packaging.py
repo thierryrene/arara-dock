@@ -14,6 +14,12 @@ from araradock import __version__, integrate
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def copy_files(tree, *names):
+    for name in names:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(str(ROOT / name), str(tree / name))
+
+
 class Version(unittest.TestCase):
     def test_written_as_three_numbers(self):
         self.assertRegex(__version__, r'^\d+\.\d+\.\d+$')
@@ -103,7 +109,12 @@ class Archives(unittest.TestCase):
     @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
                          'no sources or no dpkg-deb')
     def test_deb_ships_the_themes_and_languages(self):
-        build = subprocess.run([str(ROOT / 'tools/build-deb.sh'), str(self.tmp)], check=True,
+        tree = self.tmp / 'tree'  # A copy without git: what is expected is also read from the folder.
+        for name in ('araradock', 'browser'):
+            shutil.copytree(str(ROOT / name), str(tree / name))
+        copy_files(tree, 'tools/build-deb.sh', 'docs/assets/logo.svg', 'arara-dock', 'integrar',
+                   'arara-dock.desktop', 'LICENSE')
+        build = subprocess.run([str(tree / 'tools/build-deb.sh'), str(self.tmp)], check=True,
                                stdout=subprocess.PIPE, universal_newlines=True)
         listing = subprocess.run(['dpkg-deb', '--contents', build.stdout.strip()], check=True,
                                  stdout=subprocess.PIPE, universal_newlines=True).stdout
@@ -128,9 +139,10 @@ class Archives(unittest.TestCase):
         shutil.copy(str(ROOT / 'tools/package.py'), str(self.tmp / 'tools'))
         shutil.copytree(str(ROOT / 'araradock'), str(self.tmp / 'araradock'))
         shutil.copytree(str(ROOT / 'browser'), str(self.tmp / 'browser'))
-        subprocess.run([sys.executable, str(self.tmp / 'tools/package.py')], check=True,
-                       stdout=subprocess.DEVNULL)
-        with ZipFile(self.tmp / 'dist/arara-dock-x11.zip') as archive:
+        # An empty argument is the default folder, not the current one.
+        subprocess.run([sys.executable, str(self.tmp / 'tools/package.py'), ''], check=True,
+                       cwd=str(self.tmp), stdout=subprocess.DEVNULL)
+        with ZipFile(self.tmp / ('dist/arara-dock-%s-x11.zip' % __version__)) as archive:
             found = {Path(name).name for name in archive.namelist()
                      if name.startswith('arara-dock/araradock/palettes/')}
             languages = {Path(name).parts[-3] for name in archive.namelist() if name.endswith('.mo')}
@@ -138,6 +150,134 @@ class Archives(unittest.TestCase):
                         if name.endswith('/messages.json')}
         self.assertEqual((found, languages, messages),
                          (self.palettes, self.catalogs, self.messages))
+
+
+@unittest.skipUnless((ROOT / 'tools/package.py').exists() and shutil.which('git'), 'installed tree or no git')
+class UsedCheckout(unittest.TestCase):
+    """Built where somebody works: what git does not track stays out of both archives."""
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name).resolve()
+        self.tree = self.tmp / 'tree'
+        # Named one by one: the folder the tests run in may have strays of its own.
+        copy_files(self.tree, 'araradock/__init__.py', 'araradock/dock.py', 'browser/host',
+                   'docs/assets/logo.svg', 'tools/build-deb.sh', 'tools/package.py', 'arara-dock',
+                   'integrar', 'arara-dock.desktop', 'LICENSE')
+        # Not the environment of the caller: in a git hook, GIT_DIR names the real repository.
+        self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.tmp)}
+        # The index is enough for git ls-files, so no commit and no identity.
+        self.run_in_tree('git', 'init', '-q')
+        self.run_in_tree('git', 'add', '.')
+
+    def run_in_tree(self, *command):
+        return subprocess.run(command, cwd=str(self.tree), env=self.env, check=True,
+                              stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+
+    def dirty(self):
+        (self.tree / '.gitignore').write_text('*.log\n')
+        for name in ('araradock/note.txt', 'araradock/debug.log', 'araradock/dock.py.orig', 'araradock/.hidden',
+                     'browser/screen.png', 'browser/a "quoted" é.txt', 'docs/note.md', 'tools/package.py~',
+                     'araradock/__pycache__/dock.cpython-38.pyc'):
+            path = self.tree / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b'stray')
+
+    def zip(self, name):
+        said = self.run_in_tree(sys.executable, 'tools/package.py', str(self.tmp / name))
+        archive = 'arara-dock-%s-x11.zip' % __version__
+        self.assertEqual(said.split()[0], archive)
+        self.assertEqual([path.name for path in (self.tmp / name).iterdir()], [archive])
+        return self.tmp / name / archive
+
+    def deb(self, name):
+        return Path(self.run_in_tree('tools/build-deb.sh', str(self.tmp / name)))
+
+    def unpacked(self, name):
+        root = self.tmp / (name + '-root')
+        subprocess.run(['dpkg-deb', '-x', str(self.deb(name)), str(root)], check=True)
+        return root / 'usr/lib/arara-dock'
+
+    def test_portable_archive(self):
+        clean = self.zip('clean').read_bytes()
+        self.dirty()
+        self.assertEqual(self.zip('used').read_bytes(), clean)
+        self.assertFalse((self.tree / 'dist').exists())
+
+    @unittest.skipUnless(shutil.which('dpkg-deb'), 'no dpkg-deb')
+    def test_deb(self):
+        clean = self.deb('clean').read_bytes()
+        self.dirty()
+        self.assertEqual(self.deb('used').read_bytes(), clean)
+
+    def test_ignores_another_repository_named_in_the_environment(self):
+        clean = self.zip('clean').read_bytes()
+        package = self.deb('clean').read_bytes() if shutil.which('dpkg-deb') else None
+        self.dirty()
+        other = self.tmp / 'other'
+        (other / 'araradock').mkdir(parents=True)
+        (other / 'araradock/dock.py').write_text('')
+        for command in (['init', '-q'], ['add', '.']):
+            subprocess.run(['git', *command], cwd=str(other), env=self.env, check=True)
+        self.env['GIT_DIR'] = str(other / '.git')
+        self.assertEqual(self.zip('used').read_bytes(), clean)
+        if package:
+            self.assertEqual(self.deb('used').read_bytes(), package)
+
+    def test_stops_when_git_cannot_read_the_checkout(self):
+        self.dirty()
+        (self.tree / '.git/index').write_bytes(b'damaged')
+        for command in ([sys.executable, 'tools/package.py'], ['tools/build-deb.sh']):
+            done = subprocess.run([*command, str(self.tmp / 'out')], cwd=str(self.tree), env=self.env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            with self.subTest(command=command):
+                self.assertEqual((done.returncode, done.stdout), (1, ''))
+                self.assertIn('git does not list the files of this checkout', done.stderr)
+        self.assertEqual(list((self.tmp / 'out').iterdir()), [])
+
+    def test_a_checkout_without_the_git_command_uses_the_folder(self):
+        commands = self.tmp / 'bin'
+        commands.mkdir()
+        for path in Path('/usr/bin').iterdir():
+            if path.name != 'git':
+                (commands / path.name).symlink_to(path)
+        self.env['PATH'] = str(commands)
+        (self.tree / 'araradock/new.json').write_text('{}\n')
+        with ZipFile(self.zip('folder')) as archive:
+            self.assertIn('arara-dock/araradock/new.json', archive.namelist())
+        if shutil.which('dpkg-deb'):
+            self.assertTrue((self.unpacked('folder') / 'araradock/new.json').exists())
+
+    def test_tracked_files_enter_as_they_are_on_disk(self):
+        (self.tree / 'docs/extra é.md').write_text('added\n')
+        self.run_in_tree('git', 'add', 'docs')
+        (self.tree / 'LICENSE').write_text('changed\n')
+        if shutil.which('dpkg-deb'):
+            (self.tree / 'araradock/extra é.json').write_text('{}\n')
+            self.run_in_tree('git', 'add', 'araradock')
+            (self.tree / 'araradock/dock.py').write_text('changed\n')
+            lib = self.unpacked('package')
+            self.assertTrue((lib / 'araradock/extra é.json').exists())
+            self.assertEqual((lib / 'araradock/dock.py').read_text(), 'changed\n')
+        (self.tree / 'integrar').unlink()
+        with ZipFile(self.zip('changed')) as archive:
+            self.assertEqual(archive.read('arara-dock/LICENSE'), b'changed\n')
+            self.assertIn('arara-dock/docs/extra é.md', archive.namelist())
+            self.assertNotIn('arara-dock/integrar', archive.namelist())
+
+    def test_without_a_checkout_the_folder_is_the_list(self):
+        shutil.rmtree(str(self.tree / '.git'))
+        (self.tree / 'docs/new.md').write_text('new\n')
+        (self.tree / 'araradock/new.json').write_text('{}\n')
+        if shutil.which('dpkg-deb'):
+            self.assertTrue((self.unpacked('package') / 'araradock/new.json').exists())
+        with ZipFile(self.zip('folder')) as archive:
+            self.assertIn('arara-dock/docs/new.md', archive.namelist())
+            self.assertIn('arara-dock/araradock/__init__.py', archive.namelist())
+        self.run_in_tree(sys.executable, 'tools/package.py', 'docs')
+        name = 'docs/arara-dock-%s-x11.zip' % __version__
+        with ZipFile(self.tree / name) as archive:
+            self.assertNotIn('arara-dock/' + name, archive.namelist())
 
 
 @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
@@ -326,6 +466,14 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_names_the_notes_of_the_tag(self):
         self.assertEqual(self.check('v' + __version__), (0, self.notes))
+
+    def test_without_a_tag_shows_the_usage(self):
+        for args in ((), ('',), ('v' + __version__, '')):
+            done = subprocess.run([str(self.tmp / 'tools/check-release.sh'), *args], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, universal_newlines=True)
+            with self.subTest(args=args):
+                self.assertEqual((done.returncode, done.stdout, done.stderr),
+                                 (1, '', 'check-release: usage: tools/check-release.sh v<version>\n'))
 
     def test_refuses_another_version(self):
         for tag in (__version__, 'v%s.1' % __version__, 'v'):
