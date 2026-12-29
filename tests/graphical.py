@@ -1,5 +1,6 @@
 """Integration smoke test. ONLY under tests/check-ui.sh: never a real session."""
 import ctypes
+import math
 import os
 import signal
 import sys
@@ -198,15 +199,24 @@ def check():
     pop = dock.metrics.usage.get_toplevel()
     print('monitor:', pop.get_window().get_origin(), pop.get_position())
     assert pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
-    if os.environ.get('ARARA_PREVIEW'):  # The picture goes into the docs: no real process names.
+    if os.environ.get('ARARA_PREVIEW'):  # The picture goes into the docs: nothing of this machine.
         from araradock.core import Process
         monitor = dock.metrics.monitor
         monitor.sample = lambda *args, **kwargs: None  # Hold the picture's data still.
+        monitor.cpu.extend([14 + 9*math.sin(n/5) + 5*math.sin(n/2.1) + 26*(30 <= n <= 33)
+                            for n in range(59)] + [23])
+        monitor.ram.extend([38 + n/20 for n in range(59)] + [41])
+        monitor.used, monitor.total = round(.41 * (16 << 20)), 16 << 20  # KiB, as in /proc.
+        monitor.swap, monitor.pressure = (1 << 19, 4 << 20), 0.
+        monitor.cores = dict(enumerate((31, 18, 24, 12, 40, 22, 9, 28)))
+        monitor.load, monitor.uptime, monitor.temperature = (1.2, .9, .6), 11520., 52.
+        monitor.storage = 112 << 30, 240 << 30, 128 << 30
+        monitor.network, monitor.battery = (1.8 * (1 << 20), 240 << 10), (80, None)
         monitor.processes = [
             Process('navegador', 12, 9.4, 1900 << 20), Process('editor', 5, 4.1, 820 << 20),
             Process('player', 3, 2.2, 410 << 20), Process('terminal', 2, .9, 96 << 20),
             Process('sincronizador', 1, .4, 58 << 20)]
-        dock.metrics.refresh_system()
+        dock.metrics.refresh()
         yield 250  # The new texts need a layout pass before the picture.
         capture(pop, 'monitor')
         del monitor.sample
