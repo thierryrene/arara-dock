@@ -625,7 +625,7 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 287 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 290 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
 | Components, 175 tests, about 200 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |

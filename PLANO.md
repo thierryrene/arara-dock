@@ -157,11 +157,11 @@ Mudanças posteriores à 0.1.0, das issues [#95](https://github.com/thierryrene/
 
 | Recurso | Comportamento | Verificado | Falta |
 | --- | --- | --- | --- |
-| Pacotes (`tools/build-deb.sh`, `tools/package.py`) | Em um clone do git, só entram os arquivos que o git acompanha, com o conteúdo que têm no disco. Sem o git, como no zip extraído, a lista vem da própria pasta. O zip passa a se chamar `arara-dock-<versão>-x11.zip`; a pasta dentro dele continua `arara-dock`. | `tests/test_packaging.py`: os dois pacotes saem idênticos com e sem arquivos soltos na pasta. | — |
+| Pacotes (`tools/build-deb.sh`, `tools/package.py`) | Em um clone do git, só entram os arquivos que o git acompanha, com o conteúdo que têm no disco. Sem o git, como no zip extraído, a lista vem da própria pasta. Se o git não consegue ler o clone, a montagem para. O zip passa a se chamar `arara-dock-<versão>-x11.zip`; a pasta dentro dele continua `arara-dock`. | `tests/test_packaging.py`: os dois pacotes saem idênticos com e sem arquivos soltos na pasta. | — |
 | Integração contínua (`ci.yml`) | O zip é montado duas vezes e comparado, como o `.deb`. As ações rodam em Node.js 24. | O pull request exercita a montagem, o envio e o download dos pacotes. | — |
 | Publicação (`release.yml`, `tools/check-release.sh`) | Antes de publicar, confere se a tag ainda aponta para o commit da execução e para se ela mudou. Um argumento vazio no `tools/check-release.sh` mostra o modo de uso. | `tests/test_packaging.py` testa o `tools/check-release.sh`. | A conferência da tag só roda em uma publicação: observá-la na próxima versão. |
 
-A suíte de unidade passou a 287 testes. As outras não mudaram.
+A suíte de unidade passou a 290 testes. As outras não mudaram.
 
 ## Revisão de uso e design · X11
 

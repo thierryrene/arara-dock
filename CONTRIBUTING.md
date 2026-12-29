@@ -30,7 +30,7 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
 twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
-containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 287 tests on 29 December 2026. One of them needs
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 290 tests on 29 December 2026. One of them needs
 `fakeroot` and is skipped without it.
 
 ### Component and graphical suites (nested X server only)
@@ -78,7 +78,7 @@ Both take another output folder as an optional argument. The version number is w
 
 In a git checkout, both pack only files that git tracks, with the content they have on disk, so run `git add`
 on a new file before you build. Without git, as in the extracted zip, they go through the folder instead and
-can take in stray files.
+can take in stray files. If git is installed but cannot read the checkout, they stop.
 
 The `.deb` has no bytecode inside, because it serves several Python versions. Its `postinst` compiles the
 modules on the machine that installs it and its `prerm` deletes every `__pycache__`. A hook in
@@ -92,8 +92,9 @@ run it only in a disposable container:
 
 ### Release
 
-1. Write `docs/RELEASE-v<version>.md`, which is published as it is, and turn the Unreleased section
-   of the changelog into a dated one: `## [<version>] - <YYYY-MM-DD>`, with its link at the end of the file.
+1. Change the version in `araradock/__init__.py`, write `docs/RELEASE-v<version>.md`, which is published as it
+   is, and turn the Unreleased section of the changelog into a dated one: `## [<version>] - <YYYY-MM-DD>`. At the
+   end of the file, add the link of the version and make the `[Unreleased]` link compare from it.
    Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md) say about published versions: both go into
    the zip.
 2. Merge into `main` and wait for the CI of that push, including the three `install` jobs.
