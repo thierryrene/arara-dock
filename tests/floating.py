@@ -5,13 +5,19 @@ import cairo
 
 from araradock.core import dock_width
 from araradock.dock import Gdk, Gtk
-from araradock.glass import miniature, paint_icon
+from araradock.bar import Strip
+from araradock.core import CORNERS
+from araradock.glass import PLATE_CORNERS, miniature, paint_icon
 from araradock.registry import KEYS
-from araradock.themes import BLACK, PLATE, WHITE, contrast, progress
+from araradock.themes import BLACK, PLATE, WHITE, contrast, parse, progress
 from .render import capture
 
 THEME = 'transparente'
+# What a user makes of it by turning the plates light.
+LIGHT = dict(mode='light', body='#f8fcff', rim='#f8fcff', reflection='#ffffff', panel='noite',
+             transparency=.35, floating=True)
 RING = (255, 180, 84)
+HOVER, PRESSED = Gtk.StateFlags.PRELIGHT, Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE
 EDGES = ('top', 'bottom', 'left', 'right')
 
 
@@ -47,8 +53,9 @@ class Floating:
     """Mixed into Components, which provides the dock and the helpers."""
     def floating(self, edge='bottom', **changes):
         """The bar with every widget on, a player and all the marks a launcher may have."""
-        dock = self.column(edge, theme=THEME, animations=False,  # The urgent mark is steady.
-                           pins=self.icons[:2] + ['separator_1'] + self.icons[2:], **changes)
+        dock = self.column(edge, animations=False,  # The urgent mark is steady.
+                           pins=self.icons[:2] + ['separator_1'] + self.icons[2:],
+                           **dict(dict(theme=THEME), **changes))
         with patch.object(dock.apps.bouncer, 'enabled', False):
             first, second, third = dock.apps.launchers()[:3]
             first.xids, second.xids = (1,), (2,)
@@ -92,38 +99,126 @@ class Floating:
                 dock = self.floating(edge, opacity=opacity)
                 if not dock.margin:
                     self.skipTest('no compositor: this theme has an ordinary body then')
-                parts = [part for key, widget in dock.widgets.items() if key != 'stacks'
-                         for part in inside(widget, (Gtk.Label, Gtk.Image, Gtk.DrawingArea))
-                         if part not in (dock.music.cover,)
-                         and not getattr(part, 'get_text', lambda: 'icon')() == '']
-                self.assertGreater(len(parts), 12)
-                ink = {}
-                for backdrop in (black, white, stripes):
-                    drawn = self.seen(backdrop)
-                    for part in parts:
-                        part.set_opacity(0)
-                    bare = self.seen(backdrop)
-                    for part in parts:
-                        part.set_opacity(1)
-                    for part in parts:
-                        classes = part.get_style_context().list_classes()
-                        text = isinstance(part, Gtk.Label) and not {'download', 'upload'} & set(classes)
-                        what = part.get_text() if text else 'symbol ' + ' '.join(classes)
-                        with self.subTest(edge=edge, opacity=opacity, over=backdrop.__name__,
-                                          part=what):
-                            over, behind = drawn(part), bare(part)
-                            if part not in ink:
-                                ink[part] = self.ink(over, behind)
-                            # The worst place, not the average one.
-                            ratio = min(contrast(over[at], behind[at]) for at in ink[part])
-                            self.assertGreaterEqual(ratio, 4.5 if text else 3)
-                            name = 'text' if text else 'symbols'
-                            key = opacity, backdrop.__name__, name
-                            figures[key] = min(figures.get(key, 99), ratio)
+                self.assertGreater(len(self.parts(dock.widgets)), 12)
+                self.readable(dock.widgets, figures, edge=edge, opacity=opacity)
                 capture(dock, 'floating-' + edge)
-        for (opacity, over, name), ratio in sorted(figures.items()):
-            print('without a bar, opacity %d over %s: %s at least %.1f:1' % (
-                opacity, over, name, ratio))
+                # Pointed at or pressed, a tile keeps its plate under the highlight.
+                tiles = {key: tile for key, tile in dock.widgets.items()
+                         if isinstance(tile, Gtk.Button)}
+                self.assertEqual(set(tiles),
+                                 {'metrics', 'network', 'desktop', 'clipboard', 'trash'})
+                for row, (state, flags) in enumerate((('hover', HOVER), ('pressed', PRESSED))):
+                    last = [self.seen(backdrop)(dock) for backdrop in (black, white)]
+                    for tile in tiles.values():
+                        tile.set_state_flags(flags, True)
+                    for before, backdrop in zip(last, (black, white)):  # Its edge gets thicker.
+                        lit = self.seen(backdrop)
+                        for key, tile in tiles.items():
+                            with self.subTest(edge=edge, over=backdrop.__name__, state=state,
+                                              tile=key):
+                                left, top = tile.translate_coordinates(dock, 0, 0)
+                                spot = left + tile.get_allocated_width() // 2, top + row
+                                self.assertGreaterEqual(contrast(before[spot], lit(tile)[spot]), 1.5)
+                    self.readable(tiles, figures, edge=edge, opacity=opacity, state=state)
+                    capture(dock, 'floating-%s-%s' % (edge, state))
+        for (opacity, state, over, name), ratio in sorted(figures.items()):
+            print('without a bar, opacity %d, %s, over %s: %s at least %.1f:1' % (
+                opacity, state, over, name, ratio))
+
+    def parts(self, widgets):
+        """The words and symbols on the plates."""
+        return [part for key, widget in widgets.items() if key != 'stacks'
+                for part in inside(widget, (Gtk.Label, Gtk.Image, Gtk.DrawingArea))
+                if part is not self.dock.music.cover
+                and not getattr(part, 'get_text', lambda: 'icon')() == '']
+
+    def readable(self, widgets, figures, state='rest', **case):
+        """Every part shows on what is really behind it, whatever the wallpaper."""
+        ink, parts = {}, self.parts(widgets)
+        for backdrop in (black, white, stripes):
+            drawn = self.seen(backdrop)
+            for part in parts:
+                part.set_opacity(0)
+            bare = self.seen(backdrop)
+            for part in parts:
+                part.set_opacity(1)
+            for part in parts:
+                classes = part.get_style_context().list_classes()
+                text = isinstance(part, Gtk.Label) and not {'download', 'upload'} & set(classes)
+                what = part.get_text() if text else 'symbol ' + ' '.join(classes)
+                with self.subTest(over=backdrop.__name__, part=what, state=state, **case):
+                    over, behind = drawn(part), bare(part)
+                    if part not in ink:
+                        ink[part] = self.ink(over, behind)
+                    # The worst place, not the average one.
+                    ratio = min(contrast(over[at], behind[at]) for at in ink[part])
+                    name = 'text' if text else 'symbols'
+                    key = case['opacity'], state, backdrop.__name__, name
+                    figures[key] = min(figures.get(key, 99), ratio)
+                    self.assertGreaterEqual(ratio, 4.5 if text else 3)
+
+    def test_a_light_copy_of_the_theme_reads_too(self):
+        theme, problems = parse(LIGHT, 'user:claro', 'claro')
+        self.assertEqual(problems, [])
+        figures = {}
+        with patch.dict(self.dock.themes.library.user, {theme.id: theme}):
+            for edge in ('bottom', 'left'):
+                dock = self.floating(edge, theme=theme.id, opacity=65)
+                if not dock.margin:
+                    self.skipTest('no compositor: this theme has an ordinary body then')
+                # The words and the arrows; the arcs of the dial only repeat the figures beside it.
+                with patch.object(self, 'parts', lambda widgets: [
+                        part for widget in widgets.values() for part in inside(widget, Gtk.Label)
+                        if part.get_text()]):
+                    self.readable(dock.widgets, figures, edge=edge, opacity=65)
+                    capture(dock, 'floating-light-' + edge)
+                    tiles = {key: dock.widgets[key] for key in ('metrics', 'network')}
+                    for state, flags in (('hover', HOVER), ('pressed', PRESSED)):
+                        for tile in tiles.values():
+                            tile.set_state_flags(flags, True)
+                        self.readable(tiles, figures, edge=edge, opacity=65, state=state)
+
+    def test_a_launcher_list_that_does_not_fit_draws_no_line(self):
+        for edge in ('bottom', 'left'):
+            dock = self.floating(edge, size=52, zoom=150)
+            if not dock.margin:
+                self.skipTest('no compositor: this theme has an ordinary body then')
+            strips = [strip for strip in inside(dock.shelf, Strip)
+                      if strip.position().get_upper() > strip.position().get_page_size()]
+            with self.subTest(edge=edge):
+                self.assertTrue(strips)
+                for strip in strips:
+                    place = strip.position()
+                    strip.get_child().set_opacity(0)
+                    for spot in (0, 20, place.get_upper()):  # More past the end, both, the start.
+                        place.set_value(spot)
+                        alpha = self.covered()
+                        left, top = strip.translate_coordinates(dock, 0, 0)
+                        self.assertFalse(any(
+                            alpha(x, y) for x in range(left, left + strip.get_allocated_width())
+                            for y in range(top, top + strip.get_allocated_height())))
+                    strip.get_child().set_opacity(1)
+
+    def test_nothing_joins_the_counter_to_the_running_mark(self):
+        empty = cairo.ImageSurface(cairo.FORMAT_ARGB32, 42, 42)
+        area = SimpleNamespace(get_allocated_width=lambda: 63, get_allocated_height=lambda: 71,
+                               get_scale_factor=lambda: 1)
+        counter = SimpleNamespace(count='12', progress=None)
+        context = SimpleNamespace(has_class=lambda name: False)  # Running, not focused.
+
+        def painted(edge, *tiles):
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 63, 71)
+            for mark, xids in tiles:
+                btn = SimpleNamespace(icon_size=42, rest=42, limit=55, texture=empty, xids=xids,
+                                      rest_texture=empty, mark=mark, rise=None,
+                                      get_style_context=lambda: context)
+                paint_icon(area, cairo.Context(canvas), btn, WHITE, edge, floating=True)
+            canvas.flush()
+            return bytes(canvas.get_data())
+        for edge in EDGES:
+            with self.subTest(edge=edge):  # Together, the two are what each of them is alone.
+                self.assertEqual(painted(edge, (counter, (1,))),
+                                 painted(edge, (counter, ()), (None, (1,))))
 
     def test_the_marks_of_a_launcher_need_no_bar(self):
         for edge in ('bottom', 'left'):
@@ -283,6 +378,14 @@ class Floating:
             body = picture(theme='noite')
             changed = sum(thin[n:n+3] != body[n:n+3] for n in range(0, len(thin), 4))
             self.assertGreater(changed, 500)  # The bar of the other one is there, and wide.
+            self.assertEqual(len({picture(theme=THEME, corners=radius) for radius in CORNERS}),
+                             len(CORNERS))
+
+    def test_the_preview_has_the_corners_of_the_plates(self):
+        for corners in CORNERS:
+            self.switch(True, theme=THEME, corners=corners)
+            self.assertEqual(self.dock.widgets['clock'].get_style_context().get_property(
+                'border-radius', Gtk.StateFlags.NORMAL), PLATE_CORNERS[corners])
 
     def test_opacity_and_theme_reach_the_plates(self):
         dock = self.dock
