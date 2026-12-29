@@ -252,6 +252,13 @@ class UsedCheckout(unittest.TestCase):
         (self.tree / 'docs/extra é.md').write_text('added\n')
         self.run_in_tree('git', 'add', 'docs')
         (self.tree / 'LICENSE').write_text('changed\n')
+        if shutil.which('dpkg-deb'):
+            (self.tree / 'araradock/extra é.json').write_text('{}\n')
+            self.run_in_tree('git', 'add', 'araradock')
+            (self.tree / 'araradock/dock.py').write_text('changed\n')
+            lib = self.unpacked('package')
+            self.assertTrue((lib / 'araradock/extra é.json').exists())
+            self.assertEqual((lib / 'araradock/dock.py').read_text(), 'changed\n')
         (self.tree / 'integrar').unlink()
         with ZipFile(self.zip('changed')) as archive:
             self.assertEqual(archive.read('arara-dock/LICENSE'), b'changed\n')
@@ -261,6 +268,9 @@ class UsedCheckout(unittest.TestCase):
     def test_without_a_checkout_the_folder_is_the_list(self):
         shutil.rmtree(str(self.tree / '.git'))
         (self.tree / 'docs/new.md').write_text('new\n')
+        (self.tree / 'araradock/new.json').write_text('{}\n')
+        if shutil.which('dpkg-deb'):
+            self.assertTrue((self.unpacked('package') / 'araradock/new.json').exists())
         with ZipFile(self.zip('folder')) as archive:
             self.assertIn('arara-dock/docs/new.md', archive.namelist())
             self.assertIn('arara-dock/araradock/__init__.py', archive.namelist())
