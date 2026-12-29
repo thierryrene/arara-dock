@@ -43,6 +43,7 @@ from araradock.appearance import Appearance
 from araradock.themes import SHIPPED, contrast, highlights, indicator, progress
 from araradock.bounce import PERIOD
 from .render import capture, glass_preview
+from .languages import Languages
 from .side_edges import SideEdges
 
 
@@ -52,7 +53,7 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(SideEdges, unittest.TestCase):
+class Components(Languages, SideEdges, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
