@@ -14,6 +14,12 @@ from araradock import __version__, integrate
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def copy_files(tree, *names):
+    for name in names:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(str(ROOT / name), str(tree / name))
+
+
 class Version(unittest.TestCase):
     def test_written_as_three_numbers(self):
         self.assertRegex(__version__, r'^\d+\.\d+\.\d+$')
@@ -103,7 +109,12 @@ class Archives(unittest.TestCase):
     @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
                          'no sources or no dpkg-deb')
     def test_deb_ships_the_themes_and_languages(self):
-        build = subprocess.run([str(ROOT / 'tools/build-deb.sh'), str(self.tmp)], check=True,
+        tree = self.tmp / 'tree'  # A copy without git: what is expected is also read from the folder.
+        for name in ('araradock', 'browser'):
+            shutil.copytree(str(ROOT / name), str(tree / name))
+        copy_files(tree, 'tools/build-deb.sh', 'docs/assets/logo.svg', 'arara-dock', 'integrar',
+                   'arara-dock.desktop', 'LICENSE')
+        build = subprocess.run([str(tree / 'tools/build-deb.sh'), str(self.tmp)], check=True,
                                stdout=subprocess.PIPE, universal_newlines=True)
         listing = subprocess.run(['dpkg-deb', '--contents', build.stdout.strip()], check=True,
                                  stdout=subprocess.PIPE, universal_newlines=True).stdout
@@ -149,11 +160,10 @@ class UsedCheckout(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.tmp = Path(folder.name).resolve()
         self.tree = self.tmp / 'tree'
-        self.tree.mkdir()
-        for name in ('araradock', 'browser', 'docs', 'tools'):
-            shutil.copytree(str(ROOT / name), str(self.tree / name), ignore=shutil.ignore_patterns('__pycache__'))
-        for name in ('arara-dock', 'integrar', 'arara-dock.desktop', 'LICENSE'):
-            shutil.copy(str(ROOT / name), str(self.tree))
+        # Named one by one: the folder the tests run in may have strays of its own.
+        copy_files(self.tree, 'araradock/__init__.py', 'araradock/dock.py', 'browser/host',
+                   'docs/assets/logo.svg', 'tools/build-deb.sh', 'tools/package.py', 'arara-dock',
+                   'integrar', 'arara-dock.desktop', 'LICENSE')
         # Not the environment of the caller: in a git hook, GIT_DIR names the real repository.
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.tmp)}
         # The index is enough for git ls-files, so no commit and no identity.
