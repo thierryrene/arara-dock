@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "check-release: $*" >&2; exit 1; }
 
-[ $# -eq 1 ] || fail 'usage: tools/check-release.sh v<version>'
+[ $# -eq 1 ] && [ -n "$1" ] || fail 'usage: tools/check-release.sh v<version>'
 tag=$1
 version=$(sed -n "s/^__version__ = '\(.*\)'$/\1/p" araradock/__init__.py)
 [ "$tag" = "v$version" ] || fail "the tag is $tag, but araradock/__init__.py says $version"

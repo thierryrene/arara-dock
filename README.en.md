@@ -625,19 +625,19 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 282 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 290 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
 | Components, 175 tests, about 200 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
-[GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package twice, checks that the copies are identical, [installs, upgrades and removes](#the-deb-package) the result in clean containers and keeps the packages as an artifact. The component and graphical suites run only by hand.
+[GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package and the zip twice each, checks that the copies are identical, [installs, upgrades and removes](#the-deb-package) the `.deb` in clean containers and keeps the packages as an artifact. The component and graphical suites run only by hand.
 
 The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 360 seconds; on a slow machine, use `ARARA_TIMEOUT=600`.
 
 Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. One run of the component suite also stopped halfway, for no known reason. If something like this happens to you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
 
-`tools/build-deb.sh` builds the [`.deb` package](#the-deb-package), and `/usr/bin/python3 tools/package.py` a portable archive at `dist/arara-dock-x11.zip`. Neither includes personal settings.
+`tools/build-deb.sh` builds the [`.deb` package](#the-deb-package), and `/usr/bin/python3 tools/package.py` a portable archive at `dist/arara-dock-<version>-x11.zip`. In a git clone, only files tracked by git go into them. Neither includes personal settings.
 
 ## Roadmap
 

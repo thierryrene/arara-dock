@@ -625,19 +625,19 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 282 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 290 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
 | Componentes, 175 testes, cerca de 200 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
-O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` duas vezes, confere que as cópias são idênticas, [instala, atualiza e remove](#pacote-deb) o resultado em contêineres limpos e guarda os pacotes como artefato. As suítes de componentes e gráfica só rodam à mão.
+O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` e o zip duas vezes cada, confere que as cópias são idênticas, [instala, atualiza e remove](#pacote-deb) o `.deb` em contêineres limpos e guarda os pacotes como artefato. As suítes de componentes e gráfica só rodam à mão.
 
 As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 360 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=600`.
 
 Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Uma execução da suíte de componentes também parou no meio, sem causa conhecida. Se algo assim acontecer aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
-`tools/build-deb.sh` gera o [pacote `.deb`](#pacote-deb), e `/usr/bin/python3 tools/package.py`, um pacote portátil em `dist/arara-dock-x11.zip`. Nenhum dos dois inclui preferências pessoais.
+`tools/build-deb.sh` gera o [pacote `.deb`](#pacote-deb), e `/usr/bin/python3 tools/package.py`, um pacote portátil em `dist/arara-dock-<versão>-x11.zip`. Em um clone do git, só entram nos dois os arquivos que o git acompanha. Nenhum dos dois inclui preferências pessoais.
 
 ## Próximos passos
 

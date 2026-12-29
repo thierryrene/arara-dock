@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 The development milestones at the end were reconstructed from the project notes; their
 dates are the days the work was recorded, not release dates.
 
+## [Unreleased]
+
+### Added
+
+- `tools/package.py` takes an output folder, as `tools/build-deb.sh` does.
+
+### Changed
+
+- The name of the portable zip has the version: `arara-dock-<version>-x11.zip`, instead of
+  `arara-dock-x11.zip` for every version. The folder inside is still `arara-dock`.
+- Continuous integration builds the zip twice and compares the copies, as it does with the `.deb`, and its
+  actions run on Node.js 24.
+
+### Fixed
+
+- A `.deb` or zip built in a git checkout could take in stray files of the folder, such as notes and
+  editor backups. Only files tracked by git go in now. The files of 0.1.0 were built from a clean copy and are
+  not affected.
+- An old release run, started again after its tag was moved, could publish the old packages under that tag. It
+  now stops.
+- `tools/check-release.sh` with an empty argument shows how to use it.
+
 ## [0.1.0] - 2026-12-29
 
 The first published version.
@@ -218,4 +240,5 @@ The first published version.
 - The window chooser closing as soon as focus changed.
 - A native crash caused by keeping references to closed windows.
 
+[Unreleased]: https://github.com/thierryrene/arara-dock/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/thierryrene/arara-dock/releases/tag/v0.1.0
