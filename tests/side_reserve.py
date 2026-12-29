@@ -24,10 +24,10 @@ def live(display):
     return rect((display.get_primary_monitor() or display.get_monitor(0)).get_workarea())
 
 
-def move_to(dock, saved, edge):
+def move_to(dock, saved, edge, **changes):
     """Put the dock on that edge and wait for its space; returns the area before and after."""
     display, whole = dock.get_display(), rect(dock.workarea())
-    dock.saved = dict(saved, edge=edge, profiles={}, hide='none')
+    dock.saved = dict(saved, edge=edge, profiles={}, hide='none', **changes)
     dock.update_layout()
 
     def reserved():
@@ -62,7 +62,9 @@ def check(dock, fake):
     try:
         yield from until(window, 'janela da simulação')
         for edge in ('left', 'right'):
-            whole = yield from move_to(dock, saved, edge)
+            # A bar without a body keeps windows off like any other.
+            theme = 'transparente' if edge == 'right' else saved['theme']
+            whole = yield from move_to(dock, saved, edge, theme=theme)
             yield from until(tile, 'lançador da janela')
             window().maximize()
             dock.apps.activate(window().get_xid())

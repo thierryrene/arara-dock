@@ -106,6 +106,7 @@ class SideEdges:
         for edge, theme, size, zoom, unit in (
                 ('left', 'noite', 42, 130, 'bytes'), ('right', 'neve', 42, 130, 'bits'),
                 ('left', 'areia', 32, 100, 'bits'), ('right', 'noite', 32, 100, 'bytes'),
+                ('left', 'transparente', 32, 100, 'bits'), ('left', 'transparente', 42, 130, 'bytes'),
                 ('left', 'vidro', 52, 150, 'bytes'), ('right', 'neve', 32, 115, 'bytes')):
             with self.subTest(edge=edge, theme=theme, size=size, zoom=zoom, unit=unit):
                 dock = self.column(edge, theme=theme, size=size, zoom=zoom, netunit=unit,
