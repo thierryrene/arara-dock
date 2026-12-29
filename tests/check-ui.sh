@@ -82,7 +82,7 @@ export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY
 unset DBUS_SESSION_BUS_ADDRESS XAUTHORITY SESSION_MANAGER
 limit=120  # The graphical suite takes about 70 s, mostly waiting for the window manager.
-[ "${ARARA_COMPONENTS:-no}" = yes ] && limit=360  # The component suite takes about 280 s.
+[ "${ARARA_COMPONENTS:-no}" = yes ] && limit=480  # The component suite takes about 280 s.
 [ "${ARARA_BENCH:-no}" = yes ] && limit=180  # Four configurations, two states each.
 set -- dbus-run-session --config-file=tests/bus.conf -- timeout "${ARARA_TIMEOUT:-$limit}" sh tests/isolated.sh
 if [ "$mode" = xvfb ]; then

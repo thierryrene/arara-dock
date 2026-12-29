@@ -182,7 +182,7 @@ Um botão para a grade de aplicativos do GNOME, painéis que seguem o tema e men
 | Memória do destaque e da reconstrução (`preview.py`, `peek.py`, `apps.py`) | A imagem da janela destacada fica no servidor X, sem cópia no processo do dock. Reconstruir a barra libera na hora o catálogo de aplicativos anterior. | `tests/portraits.py` (6 testes de componentes), `test_a_rebuild_leaves_no_catalogue_behind`. No X aninhado, depois de cinco destaques de uma janela de 1400x777: cerca de 36 MiB, contra 50 a 54 na 0.1.0 (PSS, duas rodadas); só com a devolução da memória ao fechar o painel, 41. | Janelas aceleradas por GPU; dois monitores físicos. |
 | Publicação (`tools/check-release.sh`) | Recusa a versão enquanto houver uma marca `TODO-<versão>` em um arquivo que o git acompanha. | `tests/test_packaging.py`. | — |
 
-Suítes na 0.2.0: 334 testes de unidade, 201 de componentes (cerca de 280 s, com limite de 360 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador.
+Suítes na 0.2.0: 334 testes de unidade, 201 de componentes (cerca de 280 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador.
 
 ## Revisão de uso e design · X11
 

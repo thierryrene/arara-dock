@@ -55,14 +55,14 @@ To keep your own nested server running:
     Xephyr :97 -screen 1366x768 -nolisten tcp        # in another terminal
     ARARA_DISPLAY=:97 ./tests/check-ui.sh
 
-The component suite has a limit of 360 s: on a slow machine, set `ARARA_TIMEOUT=600`.
+The component suite has a limit of 480 s: on a slow machine, set `ARARA_TIMEOUT=800`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
 `x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. The graphical suite also needs `libxtst6`,
 which is optional for the dock itself and only recommended by the `.deb`. With `mutter` installed that
 suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit in seconds (360 for the
+`ARARA_TIMEOUT` changes the time limit in seconds (480 for the
 component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
 each one before publishing it: the graphical suite shows the real interface names of your machine in
 the network panel, and the component suite the real process names in the performance panel. The

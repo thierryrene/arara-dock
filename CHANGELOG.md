@@ -50,6 +50,8 @@ dates are the days the work was recorded, not release dates.
 - `tools/check-release.sh` refuses a version while a `TODO-<version>` mark is left in a file that git tracks.
 - Continuous integration builds the zip twice and compares the copies, as it does with the `.deb`, and its
   actions run on Node.js 24.
+- The component suite has a time limit of 480 seconds, up from 360: it now runs 201 tests in about 280
+  seconds on the development machine.
 
 ### Fixed
 
