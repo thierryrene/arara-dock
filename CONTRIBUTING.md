@@ -28,9 +28,9 @@ Run it from a terminal to see diagnostics. Settings live in
 
 These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs on every pull request and every push to `main`, plus a byte-compile
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
-code also has to keep working on Python 3.8. A second job builds the `.deb` twice and
-compares the copies, and a third installs, starts, upgrades and removes it in clean containers of Ubuntu
-20.04, 22.04 and 24.04. The unit suite had 282 tests on 29 December 2026. One of them needs
+code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
+twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 287 tests on 29 December 2026. One of them needs
 `fakeroot` and is skipped without it.
 
 ### Component and graphical suites (nested X server only)
@@ -70,10 +70,15 @@ the performance panel from the graphical one (`monitor.png`).
 
 ### Package
 
-    /usr/bin/python3 tools/package.py   # portable archive in dist/
-    tools/build-deb.sh                  # .deb in dist/, with dpkg-deb and no root
+    /usr/bin/python3 tools/package.py   # dist/arara-dock-<version>-x11.zip, the portable archive
+    tools/build-deb.sh                  # dist/arara-dock_<version>_all.deb, with dpkg-deb and no root
 
-The version number is written only in `araradock/__init__.py`.
+Both take another output folder as an optional argument. The version number is written only in
+`araradock/__init__.py`.
+
+In a git checkout, both pack only files that git tracks, with the content they have on disk, so run `git add`
+on a new file before you build. Without git, as in the extracted zip, they go through the folder instead and
+can take in stray files.
 
 The `.deb` has no bytecode inside, because it serves several Python versions. Its `postinst` compiles the
 modules on the machine that installs it and its `prerm` deletes every `__pycache__`. A hook in
@@ -87,16 +92,18 @@ run it only in a disposable container:
 
 ### Release
 
-1. Write `docs/RELEASE-v<version>.md`, which is published as it is, and give the changelog a dated
-   section: `## [<version>] - <YYYY-MM-DD>`. Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md)
-   say about published versions: both go into the zip.
+1. Write `docs/RELEASE-v<version>.md`, which is published as it is, and turn the Unreleased section
+   of the changelog into a dated one: `## [<version>] - <YYYY-MM-DD>`, with its link at the end of the file.
+   Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md) say about published versions: both go into
+   the zip.
 2. Merge into `main` and wait for the CI of that push, including the three `install` jobs.
 3. Pull `main` and run `tools/check-release.sh v<version>`. Then create a lightweight tag on that commit and
    push it: `git tag v<version>` and `git push origin v<version>`.
 
 The tag starts the [release workflow](https://github.com/thierryrene/arara-dock/blob/main/.github/workflows/release.yml).
-It repeats the tests, builds the `.deb` and the zip, installs the `.deb` in the containers and publishes those
-same files with a `SHA256SUMS`. The zip is not installed or run.
+It repeats the tests, builds the `.deb` and the zip, installs the `.deb` in the containers, checks that the
+tag still points at the commit of the run and publishes those same files with a `SHA256SUMS`. The zip is not
+installed or run.
 
 If a step fails, nothing is published, but the tag stays on GitHub. What to do depends on the cause:
 
@@ -104,7 +111,8 @@ If a step fails, nothing is published, but the tag stays on GitHub. What to do d
   *Re-run failed jobs*. A rerun always uses the commit of the original push.
 - **Something in the project:** a rerun cannot pick up a fix. Cancel the run if it is still going, delete the tag
   with `git push origin --delete v<version>` and `git tag -d v<version>`, merge the fix into `main`, wait for CI
-  and go back to step 3. Do not rerun the old run afterwards.
+  and go back to step 3. Do not rerun the old run afterwards: it stops without publishing, because the tag
+  points at another commit.
 
 If the last job was interrupted, look for a draft on the releases page, which only maintainers see, and delete
 it before trying again. Once a version is published, do not move its tag or use its number again: publish a
