@@ -162,5 +162,27 @@ thread.join()
         self.assertLess(grown, 12 * 1024)  # kB, at the highest point and not only at the end.
 
 
+class Imports(unittest.TestCase):
+    def test_local_cover_loads_no_http_client(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'cover.png'
+            path.write_bytes(png(640, 640))
+            width, loaded = child('''
+import json, sys
+from types import SimpleNamespace as Fake  # Not a Mock: unittest.mock loads ssl by itself.
+from gi.repository import GLib
+from araradock.widgets import Music
+loop = GLib.MainLoop()
+music = Fake(queue_draw=lambda: None, pop=None, loading=None, loader=None, remote=True,
+             cover=Fake(queue_draw=loop.quit))
+Music.load_cover(music, sys.argv[1])
+GLib.timeout_add_seconds(20, loop.quit)
+loop.run()
+print(json.dumps([music.pixbuf and music.pixbuf.get_width(),
+                  [name for name in ('http.client', 'ssl') if name in sys.modules]]))
+''', path.as_uri())
+        self.assertEqual((width, loaded), (400, []))
+
+
 if __name__ == '__main__':
     unittest.main()

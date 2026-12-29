@@ -1,5 +1,4 @@
 """Fetch only known Spotify image hosts on explicit opt-in, without redirects."""
-import http.client
 import re
 
 from .bounded import bounded
@@ -12,6 +11,7 @@ def download(url):
     match = COVER.fullmatch(url)
     if not match:
         return None
+    import http.client  # Only for a remote cover: a local one needs neither this nor ssl.
     connection = http.client.HTTPSConnection(match[1], timeout=4)
     try:
         connection.request('GET', match[2], headers={'Accept': 'image/jpeg,image/png'})
