@@ -331,6 +331,15 @@ class MaintainerScripts(unittest.TestCase):
         self.assertEqual(self.compiled(), set())
         self.assertEqual(list(self.root.rglob('__pycache__')), [])
 
+    def test_recommends_what_the_dock_can_do_without(self):
+        """Without libXtst, the grid button opens only the overview on GNOME Shell 41 or later."""
+        def field(name):
+            said = subprocess.run(['dpkg-deb', '--field', self.deb, name], check=True,
+                                  stdout=subprocess.PIPE, universal_newlines=True).stdout
+            return said.strip().split(', ')
+        self.assertEqual(field('Recommends'), ['ca-certificates', 'libxtst6'])
+        self.assertNotIn('libxtst6', field('Depends'))
+
     def test_compiles_every_module_and_removes_all_of_it(self):
         self.unpack()
         before = sorted(self.root.rglob('*'))

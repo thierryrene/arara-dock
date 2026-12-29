@@ -147,6 +147,9 @@ chmod 644 "$doc/copyright" "$doc/changelog.gz" "$stage/usr/share/man/man1/$name.
 size=$(cd "$stage" && find usr -printf '%y %s\n' |
     awk '{ total += $1 == "f" ? int(($2 + 1023) / 1024) : 1 } END { print total }')
 (cd "$stage" && find usr -type f | sort | xargs -d '\n' md5sum > DEBIAN/md5sums)
+# Recommended because the dock works without them. ca-certificates is for covers and lyrics over HTTPS.
+# libxtst6 is for the applications grid button: GNOME Shell 41 or later refuses the direct request, so the
+# dock presses the shortcut through that library. Without it, the click opens only the overview.
 cat > "$stage/DEBIAN/control" <<EOF
 Package: $name
 Version: $version
@@ -154,7 +157,7 @@ Architecture: all
 Maintainer: $maintainer
 Installed-Size: $size
 Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, gir1.2-gdkpixbuf-2.0, gir1.2-wnck-3.0, libx11-6, librsvg2-common
-Recommends: ca-certificates
+Recommends: ca-certificates, libxtst6
 Section: x11
 Priority: optional
 Homepage: $homepage
