@@ -38,9 +38,9 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 
 | Tema | Hoje |
 | --- | --- |
-| Versões | A primeira é a 0.1.0, de 29 de dezembro de 2026. Ela está na [página de releases](https://github.com/thierryrene/arara-dock/releases), com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que ainda falta está no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
+| Versões | A primeira é a 0.1.0, de 29 de dezembro de 2026. Ela está na [página de releases](https://github.com/thierryrene/arara-dock/releases), com o [pacote `.deb`](#pacote-deb), o zip e as somas SHA-256. O que ainda falta está no [plano](PLANO.md); parte disso tem uma issue no marco [First public release](https://github.com/thierryrene/arara-dock/milestone/5). |
 | Servidor gráfico | Só X11. Não há backend Wayland, e o dock encerra com um aviso se a sessão não for X11. |
-| Testado em | Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12, e instala o pacote e abre o dock por dez segundos em contêineres do Ubuntu 20.04, 22.04 e 24.04. O dock ainda não foi testado em uma sessão GNOME de outra versão ou distribuição. |
+| Testado em | Uma sessão real do Ubuntu 20.04 com GNOME, GTK 3.24 e Python 3.8, a partir da pasta do projeto, desde 27 de dezembro de 2026. O uso diário e prolongado ainda está sendo validado. A integração contínua também roda os testes que dispensam tela no Ubuntu 24.04 com Python 3.12, e instala o pacote e abre o dock por dez segundos em contêineres do Ubuntu 20.04, 22.04 e 24.04. O dock ainda não foi testado em uma sessão GNOME de outra versão ou distribuição. |
 | Idioma da interface | Português do Brasil e [inglês](#idioma), conforme a sessão ou a sua escolha. O inglês é novo e ainda não foi usado em uma sessão real. |
 | Extensão do navegador | Não publicada em lojas. É carregada manualmente e foi testada com um navegador simulado, não com navegadores reais. |
 | Escala fracionária | Não testada. |
@@ -48,7 +48,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 | Widget de rede e letra da música | Novos. Conferidos em um servidor X aninhado. A letra ainda não foi testada com um player real, nem os totais ao longo de um mês inteiro. |
 | Menu, contadores, arrastar e soltar, lixeira, pastas, área de transferência, temas em arquivo e ocultação com janela maximizada | Novos. Conferidos em um servidor X aninhado, com janelas de teste. Ainda não foram testados com aplicativos reais que publicam contadores, com a lixeira do GNOME (GVfs), com arrastes a partir de um gerenciador de arquivos, com um gerenciador de senhas nem com dois monitores físicos. |
 | Ícones que saltam, destaque da janela, bordas laterais, interface em inglês e tema Transparente | Novos. Conferidos só em um servidor X aninhado, com janelas de teste e fundos desenhados. Faltam aplicativos reais, uma sessão real com o dock na lateral, dois monitores físicos, telas de alta densidade e papéis de parede reais. |
-| Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Eles são acompanhados nas [issues](https://github.com/thierryrene/arara-dock/issues). |
+| Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Recursos
 
@@ -259,12 +259,12 @@ São dez temas: os escuros **Noite** (o padrão), **Oceano**, **Vidro**, **Ameix
 
 ![Arara Dock no tema Vidro sobre uma paisagem ilustrada](docs/vidro.png)
 
-**Transparente** não tem barra: os ícones ficam direto sobre a área de trabalho, sem fundo, borda nem sombra. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas ficam sem placa, como os ícones.
+**Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e o botão de preferências ficam sem placa, como os ícones.
 
-![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso, e o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura](docs/transparente.png)
+![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura; e o botão de preferências, à direita, também fica sem placa](docs/transparente.png)
 
-- **As marcas ganham um contorno:** a de aplicativo aberto, a de ativo e a de atenção aparecem sobre fundos claros e escuros.
-- **A opacidade e os cantos valem para as placas.** Com **Opacidade do fundo** em 65%, elas ficam com 70% de opacidade real; em 98%, com cerca de 90%.
+- **As marcas ganham uma linha escura em volta:** assim, o ponto do aplicativo aberto, o traço do ativo e o contorno âmbar de atenção aparecem sobre fundos claros e escuros.
+- **Opacidade do fundo** e **Cantos da barra** valem para as placas. Com a opacidade em 65%, elas ficam com 70% de opacidade real; em 98%, com cerca de 90%. Com o dock na lateral, os cantos da placa do player não mudam.
 - **O espaço reservado na tela** é o mesmo dos outros temas.
 - **Sem um compositor**, a barra aparece com um fundo comum.
 
@@ -304,7 +304,7 @@ Um tema é um arquivo `.json` em `~/.config/arara-dock/themes/`. Ele aparece na 
 | `panel` | ID do tema escuro usado nos painéis | O próprio tema, se for escuro; senão, `noite` |
 | `transparency` | 0 a 0,35: parte da opacidade escolhida que o tema retira; com `floating`, reduz a opacidade máxima das placas | 0 |
 | `shine` | 0 a 0,4: força do brilho | 0,12 |
-| `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco | `false` |
+| `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco, menos as pastas fixadas | `false` |
 
 Um valor inválido volta ao padrão e não impede o dock de abrir. Os problemas são escritos só no terminal, então rode `./arara-dock` por lá enquanto edita.
 
@@ -413,11 +413,11 @@ O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na i
 
 **O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt` em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
 
-O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima.
+O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima. A integração contínua o monta e calcula a soma SHA-256, mas não o abre nem o executa.
 
-- **Se você já usava o dock a partir da pasta**, rode antes `./integrar uninstall` nela. Os atalhos antigos têm prioridade sobre os do pacote e continuariam abrindo a pasta.
+- **Se você já usava o dock a partir da pasta**, rode antes `./integrar uninstall` nela. Os atalhos antigos têm prioridade sobre os do pacote e continuariam abrindo o dock a partir da pasta.
 - **Depois de atualizar o pacote**, encerre o dock e abra-o de novo: o que está aberto continua na versão anterior. Se usa a extensão do navegador, registre o navegador de novo para renovar a cópia da ponte.
-- **Antes de remover o pacote**, rode `/usr/lib/arara-dock/integrar uninstall`. O `apt` não apaga o que foi criado na sua conta.
+- **Antes de remover o pacote**, encerre o dock e rode `/usr/lib/arara-dock/integrar uninstall`. O `apt` não apaga o que foi criado na sua conta. O comando remove o atalho do menu, a inicialização automática e os hosts do navegador, mas [mantém](#integração-com-a-sua-conta) as preferências, os seus temas e o histórico de rede.
 
 ### Integração com a sua conta
 
@@ -428,7 +428,7 @@ Se gostar do dock, integre-o à sua conta. Os comandos valem na pasta do projeto
 | `./integrar menu` | Adiciona o Arara Dock ao menu de aplicativos |
 | `./integrar login` | Inicia o dock ao entrar no sistema |
 | `./integrar no-login` | Deixa de iniciar ao entrar |
-| `./integrar uninstall` | Remove o atalho, a inicialização e os hosts do navegador |
+| `./integrar uninstall` | Remove o atalho do menu, a inicialização automática e os hosts do navegador |
 
 A partir da pasta do projeto, os atalhos apontam para ela; se movê-la, rode o comando de novo. Com o pacote, eles apontam para o comando instalado. Antes de desinstalar, remova a extensão do navegador e use **Encerrar Arara Dock** nas preferências. A desinstalação mantém a pasta do projeto, as suas preferências e os seus temas em `~/.config/arara-dock` e o histórico de rede em `~/.local/share/arara-dock`; apague-os à mão se não quiser guardá-los.
 
@@ -641,7 +641,7 @@ Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo fal
 
 ## Próximos passos
 
-Os itens abertos estão na [página de issues](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
+A lista completa dos itens abertos está no [plano de produto](PLANO.md). Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues), em dois marcos: [First public release](https://github.com/thierryrene/arara-dock/milestone/5) (primeira versão pública) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6). Em ordem de prioridade:
 
 1. **Concluir a verificação em sessões reais:** prévias de janelas aceleradas por GPU e o custo com muitas janelas grandes, vários monitores, escala fracionária, papéis de parede claros, o tema Transparente sobre papéis de parede reais, letra com players reais, um mês inteiro de totais de rede e uso prolongado. Entre os recursos novos, faltam contadores de aplicativos reais, a lixeira pelo GVfs, arrastes a partir do gerenciador de arquivos, um gerenciador de senhas com o histórico ligado, os ícones que saltam e o destaque com aplicativos reais, o dock nas laterais, a interface em inglês e a instalação do `.deb` em um computador em uso.
 2. **Testar a extensão em navegadores reais**, inclusive em pacotes Snap, e depois publicá-la.
@@ -651,7 +651,7 @@ Wayland exigiria um backend próprio e não é uma promessa. O [plano de produto
 
 ## Contribuir
 
-Relatos de outras distribuições, monitores e players são especialmente úteis, assim como [traduções para outros idiomas](CONTRIBUTING.md#translations). As [issues abertas](https://github.com/thierryrene/arara-dock/issues) mostram o que está pendente. Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md). Para vulnerabilidades, veja o [SECURITY.md](SECURITY.md). Os dois estão em inglês.
+Relatos de outras distribuições, monitores e players são especialmente úteis, assim como [traduções para outros idiomas](CONTRIBUTING.md#translations). As [issues abertas](https://github.com/thierryrene/arara-dock/issues) mostram parte do que está pendente, e o [plano](PLANO.md) traz a lista completa. Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md). Para vulnerabilidades, veja o [SECURITY.md](SECURITY.md). Os dois estão em inglês.
 
 ## Licença
 

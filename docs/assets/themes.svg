@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 230" role="img" aria-labelledby="t d" font-family="Lato, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="t">Arara Dock themes</title>
-  <desc id="d">Color swatches of the ten themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda, Transparente. The last one has no bar: icons stand straight on a ground that is half light and half dark, and the name is on a dark plate. Not screenshots.</desc>
+  <desc id="d">Color swatches of the ten themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda, Transparente. The last one has no bar: icons stand directly on a background that is half light and half dark, and the name is on a dark plate. Not screenshots.</desc>
   <defs>
     <linearGradient id="noite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#252f44"/><stop offset="1" stop-color="#111728"/></linearGradient>
     <linearGradient id="oceano" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#114d63"/><stop offset="1" stop-color="#05273d"/></linearGradient>
