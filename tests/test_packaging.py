@@ -276,6 +276,32 @@ class MaintainerScripts(unittest.TestCase):
         self.assertEqual([path for path in self.root.rglob('*') if 'arara' in path.name.lower()], [])
 
 
+class StartCheck(unittest.TestCase):
+    """The start of the installed dock in CI, here with stand-ins for the dock and the X server."""
+    def start(self, dock, window):
+        with TemporaryDirectory() as folder:
+            for name, body in (('arara-dock', dock), ('xwininfo', window)):
+                path = Path(folder) / name
+                path.write_text('#!/bin/sh\n%s\n' % body)
+                path.chmod(0o755)
+            done = subprocess.run(['sh', str(ROOT / 'tests/start.sh')], timeout=30,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
+                                  env={'PATH': folder + ':' + os.environ['PATH'], 'ARARA_SECONDS': '.3'})
+        return done.returncode, done.stdout.splitlines()[-1]
+
+    def test_wants_the_bar_on_the_screen(self):
+        shown = '[ "$*" = "-name Arara Dock" ] && echo "  Map State: IsViewable"'
+        self.assertEqual(self.start('exec sleep 60', shown), (0, 'the bar is on the screen'))
+
+    def test_refuses_a_dock_without_a_bar(self):
+        missing = 'echo "xwininfo: error: No window with name Arara Dock exists!" >&2; exit 1'
+        for dock, window, code in (('exec sleep 60', missing, 137), ('exit 3', missing, 3),
+                                   ('exec sleep 60', 'echo "  Map State: IsUnMapped"', 137)):
+            with self.subTest(dock=dock, window=window):
+                self.assertEqual(self.start(dock, window), (
+                    1, 'no bar on the screen (the dock ended with code %d)' % code))
+
+
 @unittest.skipUnless((ROOT / 'tools/check-release.sh').exists(), 'installed tree')
 class ReleaseCheck(unittest.TestCase):
     """What the release workflow asks of a tag before it builds anything."""

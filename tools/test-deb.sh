@@ -92,19 +92,17 @@ EOF
 
 if [ "${ARARA_START:-yes}" = yes ]; then
     step 'Start as an ordinary user, without a window manager'
-    install xvfb xauth dbus
+    install xvfb xauth dbus x11-utils
     useradd --create-home arara-test
     log=$work/start.log
     [ -d /tmp/.X11-unix ] || mkdir -m 1777 /tmp/.X11-unix
     code=0
-    # 124 is timeout ending a dock that was still running.
     timeout 60 runuser -u arara-test -- env -i PATH="$PATH" HOME=/home/arara-test LC_ALL=C.UTF-8 \
         NO_AT_BRIDGE=1 dbus-run-session --config-file="$here/../tests/bus.conf" -- \
-        xvfb-run -a -s '-screen 0 1366x768x24 -nolisten tcp' sh -c \
-        'code=0; timeout 10 arara-dock || code=$?; echo "exit code $code"; exit "$code"' \
+        xvfb-run -a -s '-screen 0 1366x768x24 -nolisten tcp' sh "$here/../tests/start.sh" \
         > "$log" 2>&1 || code=$?
     cat "$log"
-    grep -qx 'exit code 124' "$log" || fail "the dock did not stay open (code $code)"
+    grep -qx 'the bar is on the screen' "$log" || fail "the dock did not open its bar (code $code)"
     if grep -q '^Traceback' "$log"; then fail 'the dock reported an error'; fi
     userdel --remove arara-test 2>/dev/null || true
 fi
@@ -112,13 +110,13 @@ fi
 step 'Install again'
 install --reinstall "$work/arara-dock.deb"
 compiled
+says "$version"
+
 step 'Another default Python'
 # Configuring python3 calls the hooks of the other packages, as when an upgrade of Ubuntu changes it.
 : > "$lib/araradock/__pycache__/dock.cpython-30.pyc"
 dpkg-reconfigure python3
 compiled
-
-says "$version"
 
 step 'Upgrade'
 # Same size and same timestamp in the changed module: the old bytecode would pass for current.
