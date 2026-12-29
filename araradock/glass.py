@@ -203,6 +203,7 @@ def count_badge(cr, limit, x, y, size, text):
                top + (height-ink.height)/2 - ink.y_bearing)
     cr.set_source_rgb(1, 1, 1)
     cr.show_text(text)
+    cr.new_path()  # The text leaves the pen at its end: the next arc would start with a line to it.
     cr.restore()
 
 
