@@ -10,8 +10,12 @@ releases are not changed.
 
 Please report privately through
 [GitHub security advisories](https://github.com/thierryrene/arara-dock/security/advisories/new).
-Do not open a public issue. Do not include real browsing data or other personal information;
-a minimal reproduction with made-up values is enough.
+Do not describe the problem in a public issue. If that form is not available, open an
+[issue](https://github.com/thierryrene/arara-dock/issues) that says only that you found a security problem,
+with no details, and ask for a private channel.
+
+Do not include real browsing data or other personal information; a minimal reproduction with made-up
+values is enough.
 
 ## Privacy sensitive parts
 
@@ -69,7 +73,7 @@ offer it, or the thumbnails, to other programs.
 - With **All (includes Docker)** (**Todas (inclui Docker)**, `netscope`), virtual interfaces are
   counted too, and their names appear in the panel and in the file.
 - To stop recording: preferences, **Widgets**, **Network: speed and usage** (**Rede: velocidade e
-  consumo**, `network`). The file stays until you delete it, and so does uninstalling.
+  consumo**, `network`). The file stays until you delete it: uninstalling does not remove it either.
 
 ### Counters and progress from applications
 
