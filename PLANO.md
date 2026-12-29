@@ -21,6 +21,7 @@ O projeto é público desde 2026-12-28, com [licença MIT](LICENSE), em [github.
 - [x] Tema Transparente, sem o corpo, a borda e a sombra da barra e com uma placa atrás de cada bloco, menos as pastas fixadas; [verificação](#tema-transparente-e-primeira-versão-de-2026-12-29).
 - [x] Número de versão 0.1.0, `arara-dock --version` e pacote `.deb` reproduzível, montado também na integração contínua.
 - [x] Teste do `.deb` na integração contínua: instalar com o `apt`, abrir, atualizar e remover em contêineres limpos. Uma versão só é publicada, a partir de uma tag `v*`, se ele passar.
+- [x] Pacotes montados só com os arquivos que o git acompanha, versão no nome do zip e publicação que para se a tag mudou de lugar; [verificação](#ferramentas-de-publicação-de-2026-12-29).
 - [ ] Instalar o `.deb` em um computador com uma sessão GNOME em uso, e atualizar a versão do Ubuntu com o pacote instalado.
 - [x] Ícones que saltam ao abrir e ao pedir atenção, e destaque na tela da janela do cartão em uso, com fechar pelo teclado; [verificação](#saltos-destaque-bordas-e-idioma-de-2026-12-28).
 - [x] Dock nas quatro bordas da tela, em coluna nas laterais; [verificação](#saltos-destaque-bordas-e-idioma-de-2026-12-28).
@@ -32,7 +33,7 @@ O projeto é público desde 2026-12-28, com [licença MIT](LICENSE), em [github.
 - [ ] Provedores adicionais: no VS Code a API tabGroups é um candidato; validar mapeamento de grupos e ativação por extensão. Terminais e arquivos dependem de APIs específicas. Sem integração, apenas janelas.
 - [x] Prévias de janelas no painel e coluna de processos e sistema no monitor de desempenho; [o que foi verificado e o que falta](#recursos-de-2026-12-28).
 - [x] Widget de rede com histórico local, letra da música opcional e espaço entre as janelas e a barra; [o que foi verificado e o que falta](#recursos-de-2026-12-28).
-- [x] Integração contínua no [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml): testes de unidade, protocolo da extensão, compilação para bytecode e montagem do `.deb`, no Ubuntu 24.04 com Python 3.12, e instalação do pacote em contêineres do Ubuntu 20.04, 22.04 e 24.04. As suítes de componentes e gráfica continuam só no X aninhado, à mão.
+- [x] Integração contínua no [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml): testes de unidade, protocolo da extensão, compilação para bytecode e montagem do `.deb` e do zip, no Ubuntu 24.04 com Python 3.12, e instalação do pacote em contêineres do Ubuntu 20.04, 22.04 e 24.04. As suítes de componentes e gráfica continuam só no X aninhado, à mão.
 - [x] Medição curta de CPU, memória e detecção de janela contra o Plank; [dados e limitações](docs/ESTUDO.md).
 
 ## P0 · experiência diária confiável
@@ -99,7 +100,7 @@ Verificados só em testes sem tela e no X aninhado. O que depende da sessão rea
 | Letra (`lyrics.py`, `widgets.py:Music`, preferência `lyrics`, desligada por padrão) | Com o painel do player aberto, envia título, artista, álbum e duração a `lrclib.net`, uma vez por faixa. Letra sincronizada acompanha a posição; letra simples rola; instrumental e não encontrada têm aviso. Respostas só em memória. | `tests/test_lyrics.py` (9 testes, com servidor simulado), `test_lyrics_follow_the_player`. | Player real e respostas reais do LRCLIB durante o uso. |
 | Espaçamento (`dock.py`, `widgets.py:Panel`) | Janelas maximizadas param a 6 px da barra; painéis abrem a 10 px dela, nas duas bordas. | Ensaio gráfico com Mutter: posição da barra, área útil e distância do painel do player, com o dock em cima. | Conferir nas duas bordas, com janelas reais. |
 
-Suítes ao fim desses recursos: 76 testes de unidade, 44 de componentes (cerca de 40 s, com limite de 90 s), a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Tema Transparente e primeira versão](#tema-transparente-e-primeira-versão-de-2026-12-29). Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma foi corrigida, passando a esperar os timers com precisão de um segundo; as outras duas estão em observação.
+Suítes ao fim desses recursos: 76 testes de unidade, 44 de componentes (cerca de 40 s, com limite de 90 s), a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Tema Transparente e primeira versão](#tema-transparente-e-primeira-versão-de-2026-12-29), menos o dos testes de unidade, que está em [Ferramentas de publicação](#ferramentas-de-publicação-de-2026-12-29). Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma foi corrigida, passando a esperar os timers com precisão de um segundo; as outras duas estão em observação.
 
 ## Recursos da barra de 2026-12-28
 
@@ -122,7 +123,7 @@ Inspirados no comportamento do Plank Reloaded e escritos do zero, sem copiar có
 | Rede em bits e outras interfaces (`core.py`, preferências `netunit` e `netscope`) | Bits em base 1000; contar todas as interfaces menos loopback. Trocar o conjunto começa uma nova referência, sem apagar os totais. | `tests/test_network_units.py` (12 testes), `test_network_tile_in_bits`, `test_network_panel_in_bits`, `test_network_preferences_switch_while_running`. | Comparar com outra ferramenta. |
 | Versão e pacote (`tools/build-deb.sh`) | `.deb` reproduzível, sem root. Os atalhos apontam para o comando instalado. | `tests/test_packaging.py` (20 testes); duas montagens idênticas; `tools/test-deb.sh` na integração contínua, com o `apt` em contêineres limpos. | Um computador em uso; atualizar a versão do Ubuntu com o pacote instalado. |
 
-Suítes ao fim desses recursos: 208 testes de unidade, 105 de componentes, a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Tema Transparente e primeira versão](#tema-transparente-e-primeira-versão-de-2026-12-29).
+Suítes ao fim desses recursos: 208 testes de unidade, 105 de componentes, a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Tema Transparente e primeira versão](#tema-transparente-e-primeira-versão-de-2026-12-29), menos o dos testes de unidade, que está em [Ferramentas de publicação](#ferramentas-de-publicação-de-2026-12-29).
 
 ## Saltos, destaque, bordas e idioma de 2026-12-28
 
@@ -148,7 +149,19 @@ O tema foi verificado só em testes sem tela e no X aninhado, e o pacote, em con
 | Pacote (`tools/build-deb.sh`) | Compila os módulos ao instalar e de novo quando o Python padrão muda, e apaga o bytecode ao atualizar e ao remover. Declara `python3-cairo`, `gir1.2-gdkpixbuf-2.0` e `librsvg2-common`. | `tests/test_packaging.py`; `tools/test-deb.sh` na integração contínua, no Ubuntu 20.04, 22.04 e 24.04. | Um computador em uso; atualizar a versão do Ubuntu com o pacote instalado. |
 | Publicação (`release.yml`, `tools/check-release.sh`) | Uma tag `v*` confere a versão, as notas e o changelog, repete os testes e publica o `.deb` testado e o zip, com `SHA256SUMS`. O zip é montado, mas não é aberto nem executado na integração contínua. Se uma etapa falhar, nada é publicado. | `tests/test_packaging.py` testa o `tools/check-release.sh` com arquivos de exemplo. | — |
 
-Suítes nesta data, com os números atuais (os das seções anteriores são os da época de cada uma): 282 testes de unidade, 175 de componentes (cerca de 200 s, com limite de 360 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. Em quatro execuções da suíte de componentes, três passaram e uma parou em `test_stack_and_clipboard_panels_follow_the_theme` até o limite de tempo. O teste passou nas 40 repetições isoladas feitas em seguida, e a causa não foi encontrada.
+Suítes na 0.1.0 (os números das seções anteriores são os da época de cada uma): 282 testes de unidade, 175 de componentes (cerca de 200 s, com limite de 360 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. Em quatro execuções da suíte de componentes, três passaram e uma parou em `test_stack_and_clipboard_panels_follow_the_theme` até o limite de tempo. O teste passou nas 40 repetições isoladas feitas em seguida, e a causa não foi encontrada.
+
+## Ferramentas de publicação de 2026-12-29
+
+Mudanças posteriores à 0.1.0, das issues [#95](https://github.com/thierryrene/arara-dock/issues/95) e [#96](https://github.com/thierryrene/arara-dock/issues/96). O dock não mudou.
+
+| Recurso | Comportamento | Verificado | Falta |
+| --- | --- | --- | --- |
+| Pacotes (`tools/build-deb.sh`, `tools/package.py`) | Em um clone do git, só entram os arquivos que o git acompanha, com o conteúdo que têm no disco. Sem o git, como no zip extraído, a lista vem da própria pasta. O zip passa a se chamar `arara-dock-<versão>-x11.zip`; a pasta dentro dele continua `arara-dock`. | `tests/test_packaging.py`: os dois pacotes saem idênticos com e sem arquivos soltos na pasta. | — |
+| Integração contínua (`ci.yml`) | O zip é montado duas vezes e comparado, como o `.deb`. As ações rodam em Node.js 24. | O pull request exercita a montagem, o envio e o download dos pacotes. | — |
+| Publicação (`release.yml`, `tools/check-release.sh`) | Antes de publicar, confere se a tag ainda aponta para o commit da execução e para se ela mudou. Um argumento vazio no `tools/check-release.sh` mostra o modo de uso. | `tests/test_packaging.py` testa o `tools/check-release.sh`. | A conferência da tag só roda em uma publicação: observá-la na próxima versão. |
+
+A suíte de unidade passou a 287 testes. As outras não mudaram.
 
 ## Revisão de uso e design · X11
 
