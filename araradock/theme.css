@@ -6,7 +6,7 @@
 @define-color arara_bar #ffffff;
 @define-color arara_bar_ink #000000;
 /* Behind each tile of a bar without a body; appearance.py sets it with the chosen opacity. */
-@define-color arara_plate alpha(#05080e,.81);
+@define-color arara_plate alpha(#05080e,.848);
 window.arara { background: transparent; }
 .arara, .preferences { font-family: "Lato", "Ubuntu", sans-serif; font-size: 14px; }
 .shelf, .panel { color: #f7fbff; background: transparent; }

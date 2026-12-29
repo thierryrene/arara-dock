@@ -5,8 +5,9 @@ import unittest
 from pathlib import Path
 
 from araradock.core import DEFAULTS, OPTIONS, THEMES, load, recover, resolve, validate
-from araradock.themes import (ACCENT_RGB, BASE, BUILTIN, MAX_BYTES, PLATE, SHIPPED, SHIPPED_IDS,
-                             Library, indicator, parse, plate, read_theme, system_is_dark)
+from araradock.themes import (ACCENT_RGB, BASE, BUILTIN, CHOICES, MAX_BYTES, PLATE, RANGES,
+                             SHIPPED, SHIPPED_IDS, Library, indicator, parse, plate, read_theme,
+                             system_is_dark)
 
 GOOD = dict(version=1, body='#102030', rim='#000000', reflection='#ffffff')
 
@@ -66,8 +67,16 @@ class Parsing(unittest.TestCase):
     def test_every_opacity_makes_another_plate(self):
         alphas = [plate(SHIPPED['transparente'], opacity) for opacity in OPTIONS['opacity']]
         self.assertEqual(alphas, sorted(set(alphas)))
+        self.assertEqual(CHOICES, (min(OPTIONS['opacity']), max(OPTIONS['opacity'])))
         self.assertEqual(alphas[0], PLATE)  # The choice never makes the text hard to read.
         self.assertLess(alphas[-1], 1)
+        # In a copy as transparent as the format allows as well, each choice can be told from the
+        # next one: that many levels of 255 for a black plate over a white wallpaper.
+        for transparency in RANGES['transparency']:
+            theme = SHIPPED['transparente']._replace(transparency=transparency)
+            alphas = [plate(theme, opacity) for opacity in OPTIONS['opacity']]
+            for thin, thick in zip(alphas, alphas[1:]):
+                self.assertGreaterEqual(255 * (thick - thin), 12, (transparency, alphas))
 
     def test_refused_files(self):
         with tempfile.TemporaryDirectory() as folder:

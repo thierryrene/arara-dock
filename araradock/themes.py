@@ -6,7 +6,8 @@ value falls back to the one of the plain dark or light theme.
 
 With floating the bar has no body, only what is on it: the icons stand on the desktop, and each
 tile on a plate of its own in the colour of body. The opacity the user chose is then the one of
-the plates, less transparency but never under PLATE, so the text does not depend on the wallpaper.
+the plates: PLATE for the least choice, so the text does not depend on the wallpaper, and up to
+nearly solid for the greatest one, transparency being what the theme takes away from that.
 """
 import json
 import re
@@ -25,6 +26,7 @@ MAX_BYTES, MAX_USER, MAX_NAME = 64 * 1024, 64, 32
 RANGES = dict(transparency=(0, .35), shine=(0, .4))
 
 PLATE = .7  # least opacity of a plate: enough for text of the usual colours over any wallpaper
+CHOICES = 65, 98  # The least and the greatest opacity of the preferences.
 
 Theme = namedtuple('Theme', 'id name mode body rim reflection text accent panel transparency shine '
                             'floating', defaults=(False,))
@@ -82,7 +84,8 @@ def middle(theme):
 
 def plate(theme, opacity):
     """Opacity of what is behind each tile of a floating theme."""
-    return max(PLATE, opacity / 100 * (1 - theme.transparency))
+    low, high = CHOICES
+    return PLATE + (1-PLATE) * (1-theme.transparency) * (opacity-low) / (high-low)
 
 
 def ground(theme):
