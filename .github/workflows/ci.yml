@@ -4,7 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs these same jobs and publishes the packages they built and tested.
+  workflow_call:
 
+# Nothing here writes to the repository; only release.yml has a job that may.
 permissions:
   contents: read
 
@@ -20,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 nodejs
+            python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 nodejs fakeroot
 
       # The distribution interpreter is the one that can import gi.
       - name: Unit tests
@@ -47,8 +50,42 @@ jobs:
           dpkg-deb --info dist/*.deb
           dpkg-deb --contents dist/*.deb
 
+      - name: Build the portable archive and the checksums
+        run: |
+          /usr/bin/python3 tools/package.py
+          cd dist
+          sha256sum -- *.deb *.zip > SHA256SUMS
+          cat SHA256SUMS
+
       - uses: actions/upload-artifact@v4
         with:
-          name: arara-dock-deb
-          path: dist/*.deb
+          name: arara-dock-packages
+          path: dist/
           if-no-files-found: error
+
+  install:
+    # In containers because the runner itself has hundreds of packages, which would hide a missing
+    # dependency. The version in the name is the one of the container.
+    name: install (Ubuntu ${{ matrix.ubuntu }})
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['20.04', '22.04', '24.04']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arara-dock-packages
+          path: dist
+
+      # The inner quotes leave the wildcard to the shell of the container.
+      - name: Install, start, upgrade and remove
+        run: |
+          docker run --rm --volume "$PWD:/src:ro" "ubuntu:$UBUNTU" \
+            sh -c 'exec sh /src/tools/test-deb.sh /src/dist/*.deb'
+        env:
+          UBUNTU: ${{ matrix.ubuntu }}
