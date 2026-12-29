@@ -46,6 +46,8 @@ with ZipFile(out, 'w') as z:
             continue
         if known and rel.as_posix() not in known:
             continue
+        if p.resolve() == out.resolve():  # Without git, an output folder in the tree is packed too.
+            continue
         if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc':
             info = ZipInfo('arara-dock/' + rel.as_posix())
             info.external_attr = (0o100755 if p.stat().st_mode & 0o111 else 0o100644) << 16

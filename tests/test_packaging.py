@@ -264,6 +264,10 @@ class UsedCheckout(unittest.TestCase):
         with ZipFile(self.zip('folder')) as archive:
             self.assertIn('arara-dock/docs/new.md', archive.namelist())
             self.assertIn('arara-dock/araradock/__init__.py', archive.namelist())
+        self.run_in_tree(sys.executable, 'tools/package.py', 'docs')
+        name = 'docs/arara-dock-%s-x11.zip' % __version__
+        with ZipFile(self.tree / name) as archive:
+            self.assertNotIn('arara-dock/' + name, archive.namelist())
 
 
 @unittest.skipUnless((ROOT / 'tools/build-deb.sh').exists() and shutil.which('dpkg-deb'),
