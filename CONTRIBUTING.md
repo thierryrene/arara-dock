@@ -7,7 +7,7 @@ There is no Wayland backend yet.
 
 Everything comes from the distribution; there is nothing to install with pip. On Ubuntu:
 
-    sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0 nodejs
+    sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0 librsvg2-common nodejs
 
 Python 3.8 or newer. Node is only needed for the browser extension test.
 
@@ -30,12 +30,12 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` twice and
 compares the copies, and a third installs, starts, upgrades and removes it in clean containers of Ubuntu
-20.04, 22.04 and 24.04. The unit suite had 279 tests on 29 December 2026. One of them needs
+20.04, 22.04 and 24.04. The unit suite had 282 tests on 29 December 2026. One of them needs
 `fakeroot` and is skipped without it.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 162 tests, about 180 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 175 tests, about 200 s
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
@@ -53,13 +53,13 @@ To keep your own nested server running:
     Xephyr :97 -screen 1366x768 -nolisten tcp        # in another terminal
     ARARA_DISPLAY=:97 ./tests/check-ui.sh
 
-The component suite comes close to its limit of 200 s: on a slow machine, set `ARARA_TIMEOUT=400`.
+The component suite has a limit of 360 s: on a slow machine, set `ARARA_TIMEOUT=600`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
 `x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. With `mutter` installed the
 graphical suite also covers window management.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit in seconds (200 for the
+`ARARA_TIMEOUT` changes the time limit in seconds (360 for the
 component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
 each one before publishing it: the graphical suite shows the real interface names of your machine in
 the network panel, and the component suite the real process names in the performance panel. The

@@ -12,12 +12,13 @@ A inspiração no vidro aparece na luz das bordas, na transparência e na profun
 
 ## Entrega atual · X11
 
-O projeto é público desde 2026-12-28, com [licença MIT](LICENSE), em [github.com/thierryrene/arara-dock](https://github.com/thierryrene/arara-dock). O histórico de mudanças está nos pull requests e nas issues do repositório. A primeira versão é a 0.1.0; as publicadas ficam na [página de releases](https://github.com/thierryrene/arara-dock/releases). As pendências são acompanhadas nas [issues](https://github.com/thierryrene/arara-dock/issues), nos marcos [First public release](https://github.com/thierryrene/arara-dock/milestone/5) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6).
+O projeto é público desde 2026-12-28, com [licença MIT](LICENSE), em [github.com/thierryrene/arara-dock](https://github.com/thierryrene/arara-dock). O histórico de mudanças está nos pull requests e nas issues do repositório. A primeira versão, a 0.1.0, é de 2026-12-29 e está na [página de releases](https://github.com/thierryrene/arara-dock/releases). As pendências são acompanhadas nas [issues](https://github.com/thierryrene/arara-dock/issues), nos marcos [First public release](https://github.com/thierryrene/arara-dock/milestone/5) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6).
 
 - [x] Janela de preferências com quatro abas, temas, transparência, perfis por monitor, hover, arraste e privacidade.
 - [x] Menu do botão direito, rolagem e clique do meio nos ícones, avisos de atenção, contadores e progresso; arrastar para fixar e para abrir, separadores e trava; [o que foi verificado e o que falta](#recursos-da-barra-de-2026-12-28).
 - [x] Registro interno de blocos da barra, com ordem e liga e desliga; lixeira, relógio, bateria, espaços de trabalho, área de trabalho, pastas fixadas e histórico opcional da área de transferência; [verificação](#recursos-da-barra-de-2026-12-28).
-- [x] Temas em arquivo, nove incluídos, claro ou escuro conforme o sistema e cor de destaque; ocultação com janela maximizada e filtro de janelas por monitor; [verificação](#recursos-da-barra-de-2026-12-28).
+- [x] Temas em arquivo, dez incluídos, claro ou escuro conforme o sistema e cor de destaque; ocultação com janela maximizada e filtro de janelas por monitor; [verificação](#recursos-da-barra-de-2026-12-28).
+- [x] Tema Transparente, sem barra e com uma placa atrás de cada bloco; [verificação](#tema-transparente-e-primeira-versão-de-2026-12-29).
 - [x] Número de versão 0.1.0, `arara-dock --version` e pacote `.deb` reproduzível, montado também na integração contínua.
 - [x] Teste do `.deb` na integração contínua: instalar com o `apt`, abrir, atualizar e remover em contêineres limpos. Uma versão só é publicada, a partir de uma tag `v*`, se ele passar.
 - [ ] Instalar o `.deb` em um computador com uma sessão GNOME em uso, e atualizar a versão do Ubuntu com o pacote instalado.
@@ -61,6 +62,7 @@ Os itens abaixo só podem ser aceitos numa sessão real. Em 2026-12-27 houve uma
 - [ ] **Saltos e destaque com aplicativos reais:** o ícone para de saltar quando a janela de um aplicativo real aparece, inclusive dos lentos; pedido de atenção de um aplicativo real; destaque de janelas aceleradas por GPU, em alta resolução e em dois monitores; fechar uma janela que pergunta antes. *Observado em 2026-12-28:* só no X aninhado com Mutter e janelas de teste. Sem compositor e em telas de alta densidade, nada foi ensaiado.
 - [ ] **Bordas laterais:** usar o dock à esquerda e à direita no dia a dia, com a barra superior do GNOME e com o Ubuntu Dock ligado; em dois monitores físicos, inclusive na borda que os dois dividem. *Observado em 2026-12-28:* reserva, painéis, menu, revelação e tela cheia só no X aninhado com Mutter, em um monitor; outros arranjos, só com monitores simulados.
 - [ ] **Interface em inglês:** usar o dock em uma sessão em inglês e revisar os textos com quem tem o inglês como língua materna. *Observado em 2026-12-28:* só em testes, que conferem se falta tradução e se algum texto é cortado.
+- [ ] **Tema Transparente em uso:** ícones, marcas e placas sobre papéis de parede reais, claros e escuros, nas quatro bordas e com janelas por trás. *Observado em 2026-12-29:* só no X aninhado, sobre fundos branco, preto e listrado e sobre desenhos.
 - [ ] **Uso diário:** dois players reais ao mesmo tempo, revelar pela borda superior abaixo da barra do GNOME, ocultação inteligente com janela maximizada no outro monitor. *Observado em 2026-12-28:* um player real apareceu no dock; dois players, só no ensaio com players simulados.
 - [ ] Ampliar a amostra, medir wakeups reais (o benchmark conta trocas de contexto, não wakeups) e repetir a comparação com o Plank depois de uso prolongado. *Observado em 2026-12-27:* 20 s na sessão real, os dois ao mesmo tempo; números e ressalvas em [docs/ESTUDO.md](docs/ESTUDO.md). Não é medida de repouso nem de uso prolongado. *Observado em 2026-12-28:* a comparação de 5 min não terminou porque o Plank foi encerrado no meio; as leituras só do Arara, com player real e uso normal do dock, mostraram um vazamento a cada mudança de preferência, já corrigido (revisão de 2026-12-28 e [docs/ESTUDO.md](docs/ESTUDO.md)). Faltam wakeups reais, uso de horas e a comparação com o Plank.
 
@@ -134,7 +136,19 @@ Verificados só em testes sem tela e no X aninhado; o que depende da sessão rea
 | Bordas laterais (`edges.py`, `tips.py`, `bar.py`, `edge`: `left` e `right`) | Uma coluna da largura de um ícone, que rola quando não cabe. Painéis, menus e dicas ao lado dela. Não reserva espaço na borda que dois monitores dividem. | `tests/test_edges.py` (17 testes), `tests/side_edges.py` (17 testes de componentes); gráfico com Mutter: reserva, painel, menu, revelação, tela cheia e devolução do espaço ao encerrar. | Uso diário; dois monitores físicos. |
 | Idioma (`i18n.py`, `locale/`, `tools/catalog.py`, preferência `language`) | Segue a sessão, ou a escolha; sessões que não são em português ficam em inglês. Um catálogo danificado não impede o dock de abrir. | `tests/test_i18n.py` (18 testes), `tests/languages.py` (5 testes de componentes): todo texto visível traduzido e nenhum cortado. | Uma sessão em inglês; revisão por falante nativo. |
 
-Suítes nesta data: 268 testes de unidade, 162 de componentes (cerca de 180 s, com limite de 200 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador.
+Suítes ao fim desses recursos: 268 testes de unidade, 162 de componentes (cerca de 180 s, com limite de 200 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. Os números atuais estão na [seção seguinte](#tema-transparente-e-primeira-versão-de-2026-12-29).
+
+## Tema Transparente e primeira versão de 2026-12-29
+
+O tema foi verificado só em testes sem tela e no X aninhado, e o pacote, em contêineres; o que depende da sessão real está em aberto na entrega atual e em P0.
+
+| Recurso | Comportamento | Verificado | Falta na sessão real |
+| --- | --- | --- | --- |
+| Tema Transparente (`palettes/transparente.json`, chave `floating` em `themes.py`, `glass.py` e `theme.css`) | Sem fundo, borda nem sombra. Cada bloco, menos as pastas, tem uma placa escura, de 70% a cerca de 90% de opacidade conforme a preferência. As marcas dos ícones ganham contorno. O espaço reservado não muda. Sem compositor, a barra tem um fundo comum. | `tests/test_themes.py`, `tests/floating.py` (13 testes de componentes): texto em pelo menos 4,5:1 e símbolos em 3:1 sobre branco, preto e listras, em cima da placa mais fina; mesma reserva de espaço que o Noite nas quatro bordas. | Papéis de parede reais, claros e escuros. |
+| Pacote (`tools/build-deb.sh`) | Compila os módulos ao instalar, de novo quando o Python padrão muda, e apaga tudo ao remover. Declara `librsvg2-common` e `python3-cairo`. | `tests/test_packaging.py`; `tools/test-deb.sh` na integração contínua, no Ubuntu 20.04, 22.04 e 24.04. | Um computador em uso; atualizar a versão do Ubuntu com o pacote instalado. |
+| Publicação (`release.yml`, `tools/check-release.sh`) | Uma tag `v*` repete os testes e publica o `.deb` e o zip testados, com `SHA256SUMS`. Se uma etapa falhar, nada é publicado. | `tests/test_packaging.py` confere a versão, as notas e o changelog. | — |
+
+Suítes nesta data: 282 testes de unidade, 175 de componentes (cerca de 200 s, com limite de 360 s), a suíte gráfica no X aninhado (com limite de 120 s) e o teste de protocolo do navegador.
 
 ## Revisão de uso e design · X11
 

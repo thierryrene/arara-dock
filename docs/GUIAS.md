@@ -4,6 +4,8 @@
 
 Feche o painel para encerrar consultas. Desative “Exibir títulos” para não consultar os provedores. Sem integração, títulos de janela X11 podem revelar páginas abertas, inclusive privadas, pois o sistema não distingue esse modo. O mesmo vale para as miniaturas: uma janela privada aparece como qualquer outra, e desligar os títulos não esconde as miniaturas; para isso, desligue a prévia. Quando a opção de guias está ligada e falta o provedor, os cartões de navegadores reconhecidos usam apenas “Janela 1”, “Janela 2” etc. no lugar do título, mas a miniatura continua visível.
 
+Os comandos abaixo valem na pasta do projeto. Com o pacote `.deb`, essa pasta é `/usr/lib/arara-dock`: use `/usr/lib/arara-dock/integrar` e as extensões de `/usr/lib/arara-dock/browser/`.
+
 ## Chrome ou Chromium, instalação local para teste
 
 1. Abra um terminal na pasta do projeto, onde está o arquivo `integrar`.
