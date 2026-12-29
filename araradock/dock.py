@@ -14,6 +14,7 @@ from .entries import LauncherEntries
 from .clipboard import service as clipboard_service
 from .settings import Settings, monitor_id
 from .tips import Tips
+from .memory import release_soon
 from .placement import Watch, dodged, on_monitor
 from .edges import placed, upright
 from .i18n import tr, use
@@ -120,6 +121,7 @@ class Dock(Gtk.ApplicationWindow):
         self.signature = self.screen_signature()
         self.set_app_paintable(True)
         self.connect('draw', self.draw_shadow)
+        self.first_frame = self.connect('draw', self.started)
         self.themes = Appearance(self.path.parent / 'themes', self.appearance_changed)
         self.build()
         self.wnck = self.apps.screen
@@ -292,6 +294,12 @@ class Dock(Gtk.ApplicationWindow):
         return (self.get_screen().is_composited(), tuple(
             (rect_tuple(m.get_geometry()), m.get_scale_factor(), m.is_primary())
             for m in self.monitors()))
+
+    def started(self, *_):
+        """The first frame is being drawn: what loading the icons and the theme left can go."""
+        self.disconnect(self.first_frame)
+        release_soon()
+        return False
 
     def draw_shadow(self, window, cr):
         if self.margin and not bodiless(self.prefs['look'].theme, True):

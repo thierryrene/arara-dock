@@ -15,6 +15,7 @@ from .glass import surface, rounded
 from .i18n import later, short_date, tr, trn
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
+from .memory import release_soon
 from .themes import look_of
 
 
@@ -101,6 +102,8 @@ class Panel(Gtk.Window):
         for handler in (self.handler, self.hush):
             if handler and self.anchor.handler_is_connected(handler):
                 self.anchor.disconnect(handler)
+        # From one icon to the next, a panel opens as another closes: only the last one counts.
+        release_soon(busy=panel_open)
 
     def key(self, widget, event):
         if event.keyval == Gdk.KEY_Escape:
@@ -127,6 +130,11 @@ class Panel(Gtk.Window):
         # The bounds are the visible bar, not its shadow margin.
         self.move(*beside(owner.prefs['edge'], owner.bounds, tile, (rect.width, rect.height),
                           PANEL_GAP, (area.x, area.y, area.width, area.height)))
+
+
+def panel_open():
+    return any(isinstance(window, Panel) and window.get_visible()
+               for window in Gtk.Window.list_toplevels())
 
 
 def popup(anchor, box, narrow=None):

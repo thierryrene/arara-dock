@@ -20,6 +20,7 @@ import cairo
 if os.getenv('ARARA_ISOLATED') != 'yes' or os.getenv('GSETTINGS_BACKEND') != 'memory':
     raise RuntimeError('Use ARARA_COMPONENTS=yes ./tests/check-ui.sh')
 
+from araradock import memory
 from araradock.dock import Dock, Gtk, Gdk, GLib, Shelf, GAP, rect_tuple
 from gi.repository import Gio, GObject, Wnck  # Versions were pinned by araradock.
 from araradock.batterytile import Battery
@@ -3698,6 +3699,47 @@ class Components(Floating, Languages, SideEdges, unittest.TestCase):
             view.key(view, SimpleNamespace(keyval=Gdk.KEY_Escape))
             settle(1200)
             self.assertEqual(camera.call_count, 4)
+
+    def test_memory_is_released_once_after_the_panels(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        settle(300)  # What setUp left to do.
+        with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
+                patch('araradock.preview.Camera.capture', side_effect=self.thumbnail), \
+                patch('araradock.memory.trim') as trim:
+            view = Overview(apps, button, True)
+            settle(1300)
+            trim.assert_not_called()  # Nor while it is open and reads the windows again.
+            view.destroy()
+            trim.assert_not_called()  # Closing does not wait for it.
+            settle(200)
+            trim.assert_called_once_with(0)
+            for _ in range(3):
+                Overview(apps, button, True).destroy()
+            settle(200)
+            self.assertEqual(trim.call_count, 2)
+            closing, following = (Overview(apps, button, True) for _ in range(2))
+            closing.destroy()
+            settle(200)
+            self.assertEqual(trim.call_count, 2)  # The pointer went on to another icon.
+            following.destroy()
+            settle(200)
+            self.assertEqual(trim.call_count, 3)
+            settle(1500)
+            self.assertEqual(trim.call_count, 3)  # Idle.
+            self.assertIsNone(memory.pending)
+
+    def test_memory_is_released_after_the_first_frame(self):
+        settle(300)
+        with patch('araradock.memory.trim') as trim:
+            dock = Dock(None)
+            self.addCleanup(dock.destroy)
+            trim.assert_not_called()
+            settle(500)
+            trim.assert_called_once_with(0)
+            dock.queue_draw()
+            settle(300)
+            trim.assert_called_once_with(0)
 
     def watched_windows(self, count, **states):
         """Windows that can be watched for changes, as the ones of Wnck are."""
