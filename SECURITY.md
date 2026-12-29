@@ -120,11 +120,12 @@ offer it, or the thumbnails, to other programs.
   `Eval` is never used.
 - From GNOME Shell 41 on, `ShowApplications` is refused to ordinary programs. The dock does not pretend to
   be an allowed one and never asks you to turn on the unsafe mode of the shell.
-- When it is refused, the dock **presses one key combination** in your own X session, through the XTEST
-  extension: the one set in GNOME for showing all applications (`toggle-application-view`), read at that
-  moment. It is sent at most once per click, never while Shift, Ctrl, Alt or Super is held and never on
-  Wayland, and every key is released at once. The dock checks which modifier keys are down, and does not
-  read what you type in other programs.
+- When it is refused, or when the shell answers that it does not have that call, and the overview is not
+  already open, the dock **presses one key combination** in your own X session, through the XTEST extension:
+  the one set in GNOME for showing all applications (`toggle-application-view`), read at that moment. It is
+  sent at most once per click, never while Shift, Ctrl, Alt or Super is held and never on Wayland, and every
+  key is released at once. The dock checks which modifier keys are down, and does not read what you type in
+  other programs.
 - Only a combination with Super, Ctrl or Alt, or a function or media key, is sent: never a letter, Enter or
   Delete on its own, and never a lock key. The key is looked up in the keyboard layout in use, as the window
   manager of GNOME does, so that it is one the window manager takes.
@@ -187,7 +188,9 @@ already running as the same user.
   1024x1024 pixels in total is decoded in a separate process, for at most 10 seconds, and only the reduced
   copy, at most 400x400, comes back to the dock. The same process decodes local covers that are neither PNG
   nor JPEG, whatever their size, because such files can hold a larger image than they declare. It receives
-  the image through a pipe or an open file and writes nothing to disk.
+  the image through a pipe or an open file, and the dock itself writes nothing to disk. For a local cover in
+  some formats, such as XPM, the GdkPixbuf library uses a temporary file that only your user can read. It is
+  deleted when the decoding ends, but can stay behind if the process is stopped at the time limit.
 - The image host receives your IP address and the identifier of the image.
 
 ### Lyrics
