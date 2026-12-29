@@ -30,12 +30,13 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
 twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
-containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 310 <!-- TODO-0.2.0 --> tests on 29 December 2026. One of them needs
-`fakeroot` and is skipped without it.
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 334 tests on 29 December 2026. One of them needs
+`fakeroot` and two, of the covers in the player, need `python3-cairo`; each is skipped without it. CI does not
+have `python3-cairo`, so run those two on your machine.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 191 <!-- TODO-0.2.0 --> tests, about 200 s <!-- TODO-0.2.0 -->
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 201 tests, about 280 s
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Three timing sensitive checks have failed once each across many runs. One has since been fixed:
@@ -67,8 +68,8 @@ each one before publishing it: the graphical suite shows the real interface name
 the network panel, and the component suite the real process names in the performance panel. The
 panels it draws in both languages (`monitor-en.png`, `network-en.png` and the like) have the real
 names as well. For the documents, take the network panel from the component suite (`network.png`) and
-the performance panel from the graphical one (`monitor.png`). Only the list of processes is invented there:
-the memory, disk, uptime, temperature and battery are those of your machine.
+the performance panel from the graphical one (`monitor.png`), which fills it with invented readings and
+processes: the READMEs say that every number in the pictures is made up.
 
 ### Package
 
@@ -100,8 +101,9 @@ run it only in a disposable container:
    Check what [SECURITY.md](SECURITY.md) and [PLANO.md](PLANO.md) say about published versions: both go into
    the zip.
 2. Merge into `main` and wait for the CI of that push, including the three `install` jobs.
-3. Pull `main` and run `tools/check-release.sh v<version>`. Then create a lightweight tag on that commit and
-   push it: `git tag v<version>` and `git push origin v<version>`.
+3. Pull `main` and run `tools/check-release.sh v<version>`. It also stops while a `TODO-<version>` mark, for
+   something that version still has to settle, is left in a tracked file. Then create a lightweight
+   tag on that commit and push it: `git tag v<version>` and `git push origin v<version>`.
 
 The tag starts the [release workflow](https://github.com/thierryrene/arara-dock/blob/main/.github/workflows/release.yml).
 It repeats the tests, builds the `.deb` and the zip, installs the `.deb` in the containers, checks that the
