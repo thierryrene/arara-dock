@@ -5,7 +5,8 @@ import cairo
 from araradock.core import OPTIONS
 from araradock.dock import Gdk, Gtk
 from araradock.glass import controls, icon_spot, own
-from araradock.icons import IconButton, applications, clipboard, desktop, trash
+from araradock.icons import (IconButton, applications, bell, clipboard, desktop, loudspeaker,
+                             sunlight, switch, trash)
 from araradock.lens import slot
 from araradock.themes import BLACK, WHITE, contrast
 from .portraits import pause
@@ -13,7 +14,10 @@ from .render import capture
 
 EDGES = ('top', 'bottom', 'left', 'right')
 DRAWN = dict(applications=applications, clipboard=clipboard, desktop=desktop, controls=controls,
-             empty=lambda cr: trash(cr, False), full=lambda cr: trash(cr, True))
+             empty=lambda cr: trash(cr, False), full=lambda cr: trash(cr, True),
+             loud=lambda cr: loudspeaker(cr, 1, False), muted=lambda cr: loudspeaker(cr, 1, True),
+             day=lambda cr: sunlight(cr, False), dusk=lambda cr: sunlight(cr, True),
+             bell=lambda cr: bell(cr, False), hushed=lambda cr: bell(cr, True), power=switch)
 
 
 def colours(paint, size, ground):
@@ -32,11 +36,11 @@ def colours(paint, size, ground):
 class OwnIcons:
     """Mixed into Components, which provides the dock and the helpers."""
     def own_buttons(self):
-        """The applications grid, the desktop, the clipboard, the trash and the preferences."""
+        """The preferences, and every tile that is a single icon."""
         dock = self.dock
         found = [widget for widget in (*dock.widgets.values(), dock.shelf.get_children()[-1])
                  if isinstance(widget, IconButton)]
-        self.assertEqual(len(found), 5)
+        self.assertEqual(len(found), 9)
         return found
 
     def test_own_icons_stand_as_the_launchers(self):

@@ -46,6 +46,14 @@ msgstr "Window {number}"
 msgid "Bateria: {percent}%"
 msgstr "Battery: {percent}%"
 
+#: araradock/brightness.py
+msgid "Do pôr ao nascer do sol"
+msgstr "From sunset to sunrise"
+
+#: araradock/brightness.py
+msgid "Das {start} às {end}"
+msgstr "From {start} to {end}"
+
 #: araradock/clipboard.py
 msgid "Área de transferência"
 msgstr "Clipboard"
@@ -309,8 +317,34 @@ msgid "Integração atualizada: {action}"
 msgstr "Integration updated: {action}"
 
 #: araradock/launcher.py
+msgid "Espaço {number}"
+msgstr "Workspace {number}"
+
+#: araradock/launcher.py
+msgid "Todos os espaços"
+msgstr "All workspaces"
+
+#: araradock/launcher.py
+msgid "Monitor {number}"
+msgstr "Monitor {number}"
+
+#: araradock/launcher.py
+msgid "Mover janela para"
+msgstr "Move window to"
+
+#: araradock/launcher.py
+msgid "Mover {count} janela para"
+msgid_plural "Mover {count} janelas para"
+msgstr[0] "Move {count} window to"
+msgstr[1] "Move {count} windows to"
+
+#: araradock/launcher.py
 msgid "Janela"
 msgstr "Window"
+
+#: araradock/launcher.py
+msgid "Arquivos recentes"
+msgstr "Recent files"
 
 #: araradock/launcher.py
 msgid "Nova janela"
@@ -416,6 +450,58 @@ msgstr "The tab is no longer available."
 msgid "Arara • Destaque"
 msgstr "Arara • Highlight"
 
+#: araradock/powertile.py
+msgid "Bloquear a tela"
+msgstr "Lock screen"
+
+#: araradock/powertile.py
+msgid "Suspender"
+msgstr "Suspend"
+
+#: araradock/powertile.py
+msgid "Encerrar a sessão"
+msgstr "Log out"
+
+#: araradock/powertile.py
+msgid "Reiniciar"
+msgstr "Restart"
+
+#: araradock/powertile.py
+msgid "Desligar"
+msgstr "Power off"
+
+#: araradock/powertile.py
+msgid "Não foi possível bloquear a tela."
+msgstr "The screen could not be locked."
+
+#: araradock/powertile.py
+msgid "Não foi possível suspender o computador."
+msgstr "The computer could not be suspended."
+
+#: araradock/powertile.py
+msgid "Não foi possível encerrar a sessão."
+msgstr "Could not log out."
+
+#: araradock/powertile.py
+msgid "Não foi possível reiniciar o computador."
+msgstr "The computer could not be restarted."
+
+#: araradock/powertile.py
+msgid "Não foi possível desligar o computador."
+msgstr "The computer could not be powered off."
+
+#: araradock/powertile.py
+msgid "Bloquear, suspender ou desligar"
+msgstr "Lock, suspend or power off"
+
+#: araradock/quiettile.py
+msgid "Não Perturbe: ligado"
+msgstr "Do Not Disturb: on"
+
+#: araradock/quiettile.py
+msgid "Não Perturbe: desligado"
+msgstr "Do Not Disturb: off"
+
 #: araradock/registry.py
 msgid "MPRIS indisponível nesta sessão."
 msgstr "MPRIS is unavailable in this session."
@@ -466,6 +552,30 @@ msgid "Fica oculta em computadores sem bateria"
 msgstr "Hidden on computers without a battery"
 
 #: araradock/registry.py
+msgid "Volume e microfone"
+msgstr "Volume and microphone"
+
+#: araradock/registry.py
+msgid "Role sobre o ícone para ajustar; o botão do meio silencia"
+msgstr "Scroll over the icon to adjust it; the middle button mutes"
+
+#: araradock/registry.py
+msgid "Brilho e Luz Noturna"
+msgstr "Brightness and Night Light"
+
+#: araradock/registry.py
+msgid "Role sobre o ícone para ajustar o brilho; em telas sem esse ajuste, só a Luz Noturna"
+msgstr "Scroll over the icon to adjust the brightness; on screens without it, only Night Light"
+
+#: araradock/registry.py
+msgid "Não Perturbe"
+msgstr "Do Not Disturb"
+
+#: araradock/registry.py
+msgid "Liga e desliga os avisos do GNOME que aparecem na tela"
+msgstr "Turns the notifications that GNOME shows on the screen on and off"
+
+#: araradock/registry.py
 msgid "Espaços de trabalho"
 msgstr "Workspaces"
 
@@ -489,6 +599,54 @@ msgstr "Trash"
 #: araradock/registry.py
 msgid "Arraste arquivos até ela para movê-los para a lixeira"
 msgstr "Drag files onto it to move them to the trash"
+
+#: araradock/registry.py
+msgid "Bloquear, suspender e desligar"
+msgstr "Lock, suspend and power off"
+
+#: araradock/registry.py
+msgid "O GNOME pede confirmação antes de encerrar a sessão, reiniciar ou desligar"
+msgstr "GNOME asks for confirmation before it logs out, restarts or powers off"
+
+#: araradock/screentile.py
+msgid "Tela"
+msgstr "Screen"
+
+#: araradock/screentile.py
+msgid "Brilho: {level}%"
+msgstr "Brightness: {level}%"
+
+#: araradock/screentile.py
+msgid "Luz Noturna em uso"
+msgstr "Night Light in use"
+
+#: araradock/screentile.py
+msgid "Brilho"
+msgstr "Brightness"
+
+#: araradock/screentile.py
+msgid "O brilho desta tela não pode ser ajustado daqui."
+msgstr "The brightness of this screen cannot be adjusted from here."
+
+#: araradock/screentile.py
+msgid "Desligar até amanhã"
+msgstr "Turn off until tomorrow"
+
+#: araradock/screentile.py
+msgid "Configurações de tela"
+msgstr "Display settings"
+
+#: araradock/screentile.py
+msgid "Luz Noturna"
+msgstr "Night Light"
+
+#: araradock/screentile.py
+msgid "Desligada até amanhã"
+msgstr "Off until tomorrow"
+
+#: araradock/screentile.py
+msgid "Não foi possível abrir as configurações de tela: {problem}"
+msgstr "Could not open the display settings: {problem}"
 
 #: araradock/settings.py
 msgid "Aplicar"
@@ -669,6 +827,14 @@ msgstr "Highlight the window when hovering its preview"
 #: araradock/settings.py
 msgid "Escurece o resto da tela enquanto o ponteiro está sobre uma prévia ou ela é escolhida com as setas"
 msgstr "Dims the rest of the screen while the pointer is on a preview or one is chosen with the arrow keys"
+
+#: araradock/settings.py
+msgid "Arquivos recentes no menu do ícone"
+msgstr "Recent files in the menu of an icon"
+
+#: araradock/settings.py
+msgid "Os últimos que o aplicativo abriu, lidos da lista do sistema só quando o menu abre"
+msgstr "The last ones the application opened, read from the list of the system only when the menu opens"
 
 #: araradock/settings.py
 msgid "Exibir títulos de janelas e guias"
@@ -866,6 +1032,70 @@ msgstr "Remove {name}"
 #: araradock/stacks.py
 msgid "Desafixar {name}"
 msgstr "Unpin {name}"
+
+#: araradock/sound.py
+msgid "O servidor de som recusou a mudança."
+msgstr "The sound server refused the change."
+
+#: araradock/soundtile.py
+msgid "Som indisponível"
+msgstr "Sound unavailable"
+
+#: araradock/soundtile.py
+msgid "Sem som"
+msgstr "Muted"
+
+#: araradock/soundtile.py
+msgid "Volume: {level}%"
+msgstr "Volume: {level}%"
+
+#: araradock/soundtile.py
+msgid "Microfone sem som"
+msgstr "Microphone muted"
+
+#: araradock/soundtile.py
+msgid "Volume"
+msgstr "Volume"
+
+#: araradock/soundtile.py
+msgid "Silenciar"
+msgstr "Mute"
+
+#: araradock/soundtile.py
+msgid "Reativar o som"
+msgstr "Unmute"
+
+#: araradock/soundtile.py
+msgid "Volume do microfone"
+msgstr "Microphone volume"
+
+#: araradock/soundtile.py
+msgid "Silenciar o microfone"
+msgstr "Mute the microphone"
+
+#: araradock/soundtile.py
+msgid "Reativar o microfone"
+msgstr "Unmute the microphone"
+
+#: araradock/soundtile.py
+msgid "{device} (em uso)"
+msgstr "{device} (in use)"
+
+#: araradock/soundtile.py
+msgid "Som"
+msgstr "Sound"
+
+#: araradock/soundtile.py
+msgid "Microfone"
+msgstr "Microphone"
+
+#: araradock/soundtile.py
+msgid "Configurações de som"
+msgstr "Sound settings"
+
+#: araradock/soundtile.py
+msgid "Não foi possível abrir as configurações de som: {problem}"
+msgstr "Could not open the sound settings: {problem}"
 
 #: araradock/stacks.py
 msgid "Voltar"

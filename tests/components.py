@@ -2425,7 +2425,8 @@ class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPan
 
     def switch(self, on, **changes):
         folders = ['/usr', '/usr/bin', '/usr/lib', '/usr/share', '/etc']  # As many as fit.
-        self.dock.saved = dict(self.prefs, folders=folders, **{key: on for key in KEYS}, **changes)
+        self.dock.saved = dict(self.prefs, folders=folders, **{key: on for key in KEYS})
+        self.dock.saved.update(changes)
         self.dock.build()
         settle()
 
@@ -2461,8 +2462,12 @@ class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPan
             self.assertIsNone(context.find_source_by_id(source))
         self.assertFalse(any(screen.handler_is_connected(h) for h in handlers))
         self.assertTrue(monitor.is_cancelled())
+        self.assertTrue(widgets['volume'].sound.closed)
+        self.assertEqual((widgets['screen'].screen.listeners, widgets['quiet'].handlers), ([], []))
         # Off from the start: not even constructed.
         with patch('araradock.trashtile.TrashTile') as trash, \
+                patch('araradock.sound.Sound') as sound, \
+                patch('araradock.brightness.Screen') as adjusted, \
                 patch('araradock.clocktile.Clock') as clock, \
                 patch('araradock.stacks.Stacks') as stacks, \
                 patch('araradock.clipboard.Watch') as watch:
@@ -2471,6 +2476,8 @@ class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPan
         watch.assert_not_called()
         trash.assert_not_called()
         clock.assert_not_called()
+        sound.assert_not_called()
+        adjusted.assert_not_called()
 
     def test_widget_order_and_separators(self):
         dock = self.dock
