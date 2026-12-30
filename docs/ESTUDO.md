@@ -198,7 +198,7 @@ Falta verificar na sessão real: letra com um player de verdade, um mês de hist
 | Histórico da área de transferência (desligado por padrão) | nada | troca do dono da área de transferência |
 | Ocultação com janela maximizada (`placement.py`) | sinais das janelas, sem timer | mudança de estado, de espaço ou de tamanho de uma janela maximizada. Enquanto ela cobre o dock, o ponteiro é lido a cada 180 ms, porque não há sinal para ele |
 
-Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como os do próprio dock (`icons.py`) e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais. Até a 0.2.0, ligar o histórico da área de transferência ou a área de trabalho ainda a carregava. Com os dois ligados, o dock ocupava 52,0 MiB (PSS) logo depois de aberto e passou a ocupar 47,5, em uma rodada de cada versão no X aninhado.
+Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como os do próprio dock (`icons.py`) e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais. Até a 0.2.0, ligar o histórico da área de transferência ou a área de trabalho ainda a carregava. Com os dois ligados, o dock ocupava 52,0 MiB (PSS) logo depois de aberto e passou a ocupar 47,5, em uma rodada de cada versão no X aninhado. Os botões do player e alguns painéis ainda usam ícones do tema e a carregam quando aparecem.
 
 ### Medição
 

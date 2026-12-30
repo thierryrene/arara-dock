@@ -15,7 +15,7 @@ O Arara Dock é um dock independente para GNOME em X11, com aplicativos, janelas
 - **Barra um pouco mais comprida.** Cada um deles ocupa agora o espaço de um aplicativo. Com os cinco ligados e o tamanho padrão, são cerca de 50 pixels a mais.
 - **Dicas inteiras com o dock embaixo.** A dica cobria o ícone sob o ponteiro e saía da tela. Agora, nas quatro bordas, ela abre fora da barra.
 - **Dicas que não cobrem o painel.** Com **Mostrar painel ao passar o mouse** desligado, a dica de um aplicativo com várias janelas podia ficar por cima do painel que as lista.
-- **Menos memória com o histórico da área de transferência e a área de trabalho ligados:** 47,5 MiB em vez de 52,0 (PSS), em uma rodada de cada versão em um servidor X aninhado, isto é, uma tela de teste dentro de uma janela. Os ícones antigos desses dois botões faziam o dock carregar uma biblioteca de SVG.
+- **Menos memória logo depois de abrir, com o histórico da área de transferência e a área de trabalho ligados:** 47,5 MiB em vez de 52,0 (PSS), em uma rodada de cada versão em um servidor X aninhado, isto é, uma tela de teste dentro de uma janela. Os ícones antigos desses dois botões faziam o dock carregar uma biblioteca de SVG. O player e alguns painéis ainda a carregam quando aparecem.
 
 A lista completa está no [histórico de mudanças](https://github.com/thierryrene/arara-dock/blob/main/CHANGELOG.md) (em inglês). Se você vem da 0.1.0, leia também as [notas da 0.2.0](https://github.com/thierryrene/arara-dock/releases/tag/v0.2.0): elas explicam o botão da grade, os painéis nas cores do tema e o que muda em um tema criado por você.
 
@@ -69,7 +69,7 @@ Arara Dock is a standalone dock for GNOME on X11, with apps, windows, music, sys
 - **A slightly longer bar.** Each of them now takes the room of an app. With all five on and the default size, that is about 50 pixels more.
 - **Whole tooltips with the dock at the bottom.** The tooltip covered the icon under the pointer and ran off the screen. Now, on the four edges, it opens clear of the bar.
 - **Tooltips that do not cover the panel.** With **Show panel on hover** off, the tooltip of an app with several windows could stay over the panel that lists them.
-- **Less memory with the clipboard history and show desktop on:** 47.5 MiB instead of 52.0 (PSS), in one run of each version on a nested X server, that is, a test screen inside a window. The old icons of these two buttons made the dock load an SVG library.
+- **Less memory right after the start, with the clipboard history and show desktop on:** 47.5 MiB instead of 52.0 (PSS), in one run of each version on a nested X server, that is, a test screen inside a window. The old icons of these two buttons made the dock load an SVG library. The player and some panels still load it when they appear.
 
 The full list is in the [changelog](https://github.com/thierryrene/arara-dock/blob/main/CHANGELOG.md). If you come from 0.1.0, read the [notes of 0.2.0](https://github.com/thierryrene/arara-dock/releases/tag/v0.2.0) too: they explain the grid button, the panels in the colors of the theme and what changes in a theme of your own.
 
