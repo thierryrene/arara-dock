@@ -38,7 +38,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 
 | Topic | Today |
 | --- | --- |
-| Releases | The current one is 0.2.0, published on 29 December 2026. The first was 0.1.0, on the same day. Both are on the [releases page](https://github.com/thierryrene/arara-dock/releases), each with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is still missing is in the [plan](PLANO.md) (in Portuguese); part of it has an issue in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
+| Releases | The current one is 0.3.0, published on 30 December 2026. The earlier ones, 0.1.0 and 0.2.0, are from the 29th. All three are on the [releases page](https://github.com/thierryrene/arara-dock/releases), each with the [`.deb` package](#the-deb-package), the zip and the SHA-256 sums. What is still missing is in the [plan](PLANO.md) (in Portuguese); part of it has an issue in the [First public release](https://github.com/thierryrene/arara-dock/milestone/5) milestone. |
 | Display server | X11 only. There is no Wayland backend, and the dock exits with a message if the session is not X11. |
 | Tested on | A real session of Ubuntu 20.04 with GNOME, GTK 3.24 and Python 3.8, from the project folder, since 27 December 2026. Daily and prolonged use is still being validated. Continuous integration also runs the tests that need no display on Ubuntu 24.04 with Python 3.12, and installs the package and opens the dock for ten seconds in containers of Ubuntu 20.04, 22.04 and 24.04. The dock has not been tested yet on a GNOME session of another version or distribution. |
 | Interface language | Brazilian Portuguese and [English](#language), following the session or your choice. English is new and has not been used on a real session yet. |
@@ -48,7 +48,8 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 | Network widget and lyrics | New. Checked on a nested X server. Lyrics have not been tried with a real player yet, nor the totals over a full month. |
 | Menu, counters, drag and drop, trash, folders, clipboard, theme files and hiding from maximized windows | New. Checked on a nested X server, with test windows. Not tried yet with real applications that publish counters, with the GNOME trash (GVfs), with drags from a file manager, with a password manager or with two physical monitors. |
 | Bouncing icons, window highlight, side edges, the English interface and the Transparent theme | New. Checked only on a nested X server, with test windows and drawn backgrounds. Still to be tried: real apps, a real session with the dock on a side edge, two physical monitors, high density displays and real wallpapers. |
-| Applications grid button, panels that follow the theme and less memory held after use | New in 0.2.0. Checked only on a nested X server, with a stand-in for GNOME Shell in the case of the button. Still to be done: a real session of GNOME Shell, on each version, and measuring the memory in real use. |
+| Applications grid button, panels that follow the theme and less memory held after use | New in 0.2.0. Checked on a nested X server, with a stand-in for GNOME Shell in the case of the button, which has not been tried on a real session yet, on any version. After 32 hours on a real session of Ubuntu 20.04, 0.2.0 took 28 MiB (PSS) and 7 more in swap. |
+| New icons for the buttons of the dock itself and tooltips that open clear of the bar | New in 0.3.0. Checked on a nested X server, on the four edges, and the icons also in the ten themes. Still to be done: daily use, over real wallpapers. |
 | Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Features
@@ -439,7 +440,7 @@ Download the `.deb` from the [releases page](https://github.com/thierryrene/arar
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-sudo apt install ./arara-dock_0.2.0_all.deb
+sudo apt install ./arara-dock_0.3.0_all.deb
 ```
 
 If you would rather build the package, run `tools/build-deb.sh` in the project folder. It needs only `dpkg-deb` and no sudo, and leaves the file in `dist/`.
@@ -448,7 +449,7 @@ The package installs the `arara-dock` command and the entry in the applications 
 
 **What was tested:** before each release, continuous integration installs the package with `apt`, without the recommended packages, in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
 
-The zip on the same page is the project folder, to run without installing. It does not install the requirements above, or `libxtst6`. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not open or run it.
+The zip on the same page is the project folder, to run without installing. It does not install the requirements above, or `libxtst6`. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not extract or run it.
 
 - **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the dock from the folder.
 - **After upgrading the package**, quit the dock and open it again: the one that is open stays on the previous version. If you use the browser extension, register the browser again to renew the copy of the bridge.
