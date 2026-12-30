@@ -14,12 +14,13 @@ class Slider(Gtk.Box):
     """From 0 to 100, after its sign and before its number.
 
     moved(value) is only for what the user does. While the slider is held, what comes from
-    outside waits: it is the echo of that same movement, a little late.
+    outside waits for the end, or it would pull the slider from under the pointer.
     """
     def __init__(self, name, sign, moved, pressed=None):
         """With pressed(), the sign is a button."""
         super().__init__(spacing=10)
         self.moved, self.level, self.held = moved, 0, False
+        self.heard = None  # said by the system since the last movement, with the slider held
         self.sign = sign
         self.mark = button(sign, name, lambda *_: pressed()) if pressed else symbol(sign)
         self.add(self.mark)
@@ -35,13 +36,15 @@ class Slider(Gtk.Box):
         self.add(self.number)
 
     def changed(self, scale):
-        self.level = round(scale.get_value())
+        self.level, self.heard = round(scale.get_value()), None
         self.write()
         self.moved(self.level)
 
     def hold(self, scale, event, held):
         self.held = held
         if not held:
+            if self.heard is not None:
+                self.level, self.heard = self.heard, None
             self.put()
         return False
 
@@ -61,6 +64,8 @@ class Slider(Gtk.Box):
         if tip:
             self.mark.set_tooltip_text(tip)
             self.mark.get_accessible().set_name(tip)
-        if not self.held:
+        if self.held:
+            self.heard = level
+        else:
             self.level = level
             self.put()

@@ -232,11 +232,12 @@ class ScreenTiles:
         panel.slider.scale.set_value(0)
         pause()
         self.assertEqual(daemon.writes, [('Brightness', 30), ('Brightness', 5)])
-        panel.slider.held = True
+        panel.slider.hold(None, None, True)
         daemon.change('Brightness', 80)
         pause()
         self.assertEqual(panel.slider.scale.get_value(), 5)
-        panel.slider.held = False
+        panel.slider.hold(None, None, False)  # Let go without having moved it.
+        self.assertEqual((panel.slider.level, panel.slider.scale.get_value()), (80, 80))
         daemon.change('Brightness', 0)  # A key of the keyboard can go further than the tile.
         pause()
         self.assertEqual((panel.slider.number.get_text(), panel.slider.scale.get_value()), ('0%', 5))

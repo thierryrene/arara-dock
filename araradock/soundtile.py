@@ -90,6 +90,7 @@ class SoundTile(IconButton):
         if self.pop:
             self.pop.destroy()
             return
+        self.sound.wake()
         self.pop = SoundPanel(self)
         self.pop.connect('destroy', lambda *_: setattr(self, 'pop', None))
 

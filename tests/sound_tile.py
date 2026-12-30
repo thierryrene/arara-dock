@@ -242,6 +242,18 @@ class SoundTiles:
         tile.clicked()
         self.assertIsNone(tile.pop)
 
+    def test_sound_click_asks_again_where_nothing_can_be_watched(self):
+        server = self.sound_server(start=False)
+        with patch('araradock.sound.socket_path', return_value=None):  # As one on another machine.
+            tile = self.sound_tile()
+            wait(300)
+            server.start()
+            self.eventually(lambda: os.path.exists(server.socket))
+            wait(300)
+            self.assertEqual((tile.sound.ready, tile.sound.timer), (False, None))
+            tile.clicked()
+            self.eventually(lambda: tile.sound.ready and 'output' in tile.pop.sliders)
+
     def test_sound_tile_wheel_and_buttons(self):
         server = self.sound_server()
         server.ctl('set-sink-volume', 'desk', '45%')

@@ -258,6 +258,11 @@ class Sound:
         self.connect()
         return False
 
+    def wake(self):
+        """Somebody wants it now. One on another machine has no socket to watch: ask again."""
+        if self.failed and self.timer is None:
+            self.retry()
+
     def watch(self):
         path = socket_path(os.environ)
         if path and not self.monitor:
