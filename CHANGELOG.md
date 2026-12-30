@@ -15,9 +15,9 @@ dates are the days the work was recorded, not release dates.
   under the pointer in the same way, so the bar gets a little longer. Before, all but the one of the preferences
   were small symbols of a single color. A full trash shows papers.
 - In a theme without a bar, these buttons have no plate behind them, like the launchers.
-- With the clipboard history and show desktop on, the dock takes less memory: 47.5 MiB instead of 52.0 (PSS, one
-  run of each version on a nested X server). Their icons came from the icon theme, and showing them made GTK load
-  an SVG library.
+- With the clipboard history and show desktop on, the dock takes less memory right after it starts: 47.5 MiB
+  instead of 52.0 (PSS, one run of each version on a nested X server). Their icons came from the icon theme, and
+  showing them made GTK load an SVG library. The player and some panels still load it when they appear.
 
 ### Fixed
 
