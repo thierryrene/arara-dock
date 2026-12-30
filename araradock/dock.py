@@ -176,7 +176,8 @@ class Dock(Gtk.ApplicationWindow):
         self.get_screen().disconnect(self.monitor_change)
         if self.panel:
             self.panel.destroy()
-        self.tray.destroy()  # As in build().
+        self.apps.destroy()  # As in build().
+        self.tray.destroy()
 
     def error(self, message):
         # What other programs and file names put in it need not be short or even valid text.
