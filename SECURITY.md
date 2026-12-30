@@ -21,9 +21,10 @@ values is enough.
 
 Arara Dock has no telemetry and does not capture the screen for its glass effect. The parts below
 deserve attention. Active by default: window previews and the window highlight, the process list, the
-traffic history, counters from applications, dropped items, the trash, the applications grid button, and
-pinned folders and theme files when you add them. Off by default: the clipboard history, the browser tab
-bridge, cover art and lyrics. Only the last two make outbound connections.
+traffic history, counters from applications, dropped items, recent files in the menu of an icon, the trash,
+the applications grid button, and pinned folders and theme files when you add them. Off by default: the
+clipboard history, the tiles of sound, screen, notifications and power, the browser tab bridge, cover art and
+lyrics. Only the last two make outbound connections.
 
 With animations on, a panel that closes or is arranged again fades for a tenth of a second. Meanwhile the X server
 keeps a picture of it, with the thumbnails, names or texts it showed, and releases it right after.
@@ -105,6 +106,19 @@ offer it, or the thumbnails, to other programs.
 - **Lock launchers** (**Travar ícones**, `locked`) prevents pinning and reordering; files can still be
   opened.
 
+### Recent files in the menu of an icon
+
+- When you open the menu of an icon, the dock reads the list of recent files that GTK applications share
+  (`~/.local/share/recently-used.xbel`), and lets go of it at once. The menu shows up to five files that the
+  list says this application opened: their names, and their folders in the tooltip. Nothing is written, kept
+  or sent anywhere.
+- With the file history of GNOME turned off, the list is not read. Entries marked as private are skipped.
+- Files on network folders are neither shown nor looked for. The others are offered only if they still exist.
+- An application receives a file under the same rules as the dropped ones.
+- Whoever sees your screen while that menu is open sees the names.
+- To turn it off: preferences, **Behavior** (**Interação**), **Recent files in the menu of an icon**
+  (**Arquivos recentes no menu do ícone**, `recents`).
+
 ### Trash
 
 - The tile moves to the trash what you drop on it. Your home folder, the folders above it and
@@ -139,6 +153,20 @@ offer it, or the thumbnails, to other programs.
   click opens the overview instead.
 - To turn it off: preferences, **Widgets**, **GNOME applications grid** (**Grade de aplicativos do GNOME**,
   `appgrid`).
+
+### Sound, screen, notifications and power
+
+- Four tiles, off by default (`volume`, `screen`, `quiet`, `power`). A tile that is off is not even loaded.
+  Each one asks the services of your own session to do what the settings of the system also do, and only when
+  you act on it. Any program in your session can already make the same requests.
+- **Volume and microphone**: the dock stays connected to the sound server and reads the names, levels and state
+  of the devices. It opens no recording and no playback, so it hears nothing. The panel shows the names of the
+  devices: check a screenshot before sharing it.
+- **Brightness and Night Light** and **Do Not Disturb** use the settings service of GNOME and two of its keys,
+  `night-light-enabled` and `show-banners`. The dock does not read notifications.
+- **Lock, suspend and power off**: nothing is asked before you open the panel. GNOME asks for confirmation
+  before it logs out, restarts or powers off, and the dock has no way around that. Suspending goes to
+  `systemd-logind`, which may ask for a password.
 
 ### Pinned folders
 

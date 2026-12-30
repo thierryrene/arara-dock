@@ -30,13 +30,13 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
 twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
-containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 337 tests on 30 December 2026. One of them needs
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 377 tests on 30 December 2026. One of them needs
 `fakeroot` and two, of the covers in the player, need `python3-cairo`; each is skipped without it. CI does not
 have `python3-cairo`, so run those two on your machine.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 205 tests, about 300 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 270 tests, about 480 s
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
 Four checks that depend on timing have failed now and then across many runs. Two have since been fixed: one did
@@ -56,14 +56,21 @@ To keep your own nested server running:
     Xephyr :97 -screen 1366x768 -nolisten tcp        # in another terminal
     ARARA_DISPLAY=:97 ./tests/check-ui.sh
 
-The component suite has a limit of 480 s: on a slow machine, set `ARARA_TIMEOUT=800`.
+The component suite has a limit of 800 s: on a slow machine, set `ARARA_TIMEOUT=1200`.
 Run one suite at a time per display. Extra packages: `dbus` (for `dbus-run-session`),
 `x11-utils`, and `xserver-xephyr` or `xvfb` with `xauth`. The graphical suite also needs `libxtst6`,
 which is optional for the dock itself and only recommended by the `.deb`. With `mutter` installed that
-suite also covers window management.
+suite also covers window management. The component tests of the volume tile start a sound server of their own, with
+invented devices, and are skipped without `pulseaudio`, `pactl` (`pulseaudio-utils`) and
+`libpulse-mainloop-glib0`. They never reach the sound of your session.
+
+A crash at the end of a run, with every test passing, is a real one: something wrote to memory that was no longer
+its own. Two known traps are a window of Wnck held by a mock, a closure or an error of a test after the window
+closed, and a `Gtk.RecentData` filled from Python. To find the place, run the same tests with
+`G_SLICE=always-malloc MALLOC_CHECK_=3 MALLOC_PERTURB_=165`.
 
 Other switches: `ARARA_BENCH=yes` runs the benchmark (`ARARA_ONLY=yes` leaves Plank out),
-`ARARA_TIMEOUT` changes the time limit in seconds (480 for the
+`ARARA_TIMEOUT` changes the time limit in seconds (800 for the
 component suite, 180 for the benchmark, 120 otherwise) and `ARARA_PREVIEW=<existing folder>` saves renders. Look at
 each one before publishing it: the graphical suite shows the real interface names of your machine in
 the network panel, and the component suite the real process names in the performance panel. The

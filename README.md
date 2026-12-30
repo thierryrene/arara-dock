@@ -50,6 +50,7 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 | Ícones que saltam, destaque da janela, bordas laterais, interface em inglês e tema Transparente | Novos. Conferidos só em um servidor X aninhado, com janelas de teste e fundos desenhados. Faltam aplicativos reais, uma sessão real com o dock na lateral, dois monitores físicos, telas de alta densidade e papéis de parede reais. |
 | Botão da grade de aplicativos, painéis que seguem o tema e menos memória retida depois do uso | Novos na 0.2.0. Conferidos em um servidor X aninhado, com um substituto do GNOME Shell no caso do botão, que ainda falta testar em uma sessão real, em cada versão. Depois de 32 horas em uma sessão real do Ubuntu 20.04, a 0.2.0 ocupava 28 MiB (PSS) e mais 7 na área de troca. |
 | Ícones novos para os botões do próprio dock e dicas que abrem fora da barra | Novos na 0.3.0. Conferidos em um servidor X aninhado, nas quatro bordas, e os ícones também nos dez temas. Falta o uso diário, sobre papéis de parede reais. |
+| [Blocos de volume, brilho, Não Perturbe e desligar](#blocos-do-sistema), e o [menu do ícone](#menu-do-ícone) que move janelas e abre arquivos recentes | Ainda sem versão: por enquanto, só na pasta do projeto. Conferidos em um servidor X aninhado, com dispositivos de som inventados, serviços simulados e dois monitores simulados. Faltam caixas de som e microfone reais, o PipeWire, uma tela de laptop, uma sessão GNOME de verdade e dois monitores físicos. |
 | Verificação em sessão real | Vários itens de aceite [continuam abertos](PLANO.md), como reconectar um monitor e usar tela cheia em telas reais. Parte deles tem uma [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Recursos
@@ -69,9 +70,19 @@ O Arara Dock funciona e é usado em uma área de trabalho real, mas ainda é nov
 | --- | --- |
 | **Rolagem** | Percorre as janelas do aplicativo, começando pelas usadas mais recentemente. |
 | **Clique do meio** | Abre mais uma janela. Um aplicativo que só aceita uma pode apenas voltar à frente. |
-| **Botão direito** | Abre um menu com as ações do próprio aplicativo, a lista de janelas, **Nova janela** (ou **Abrir**), **Fixar no dock** ou **Desafixar**, e **Fechar** (ou **Fechar todas**). |
+| **Botão direito** | Abre um menu com as ações do próprio aplicativo, a lista de janelas, [arquivos recentes e opções para movê-las](#menu-do-ícone), **Nova janela** (ou **Abrir**), **Fixar no dock** ou **Desafixar**, e **Fechar** (ou **Fechar todas**). |
 
 O menu segue o tema GTK do sistema, não o tema do dock.
+
+#### Menu do ícone
+
+![Menu do botão direito de um ícone, com os submenus de arquivos recentes e de mover a janela](docs/icon-menu.png)
+
+- **Mover janela para** (com várias, como em **Mover 3 janelas para**) leva as janelas do aplicativo a outro espaço de trabalho ou monitor, ou as deixa em **Todos os espaços**. Só aparecem destinos quando há mais de um.
+- **No GNOME como vem instalado**, só o monitor principal tem espaços de trabalho. Para janelas em outro monitor, o menu oferece apenas os monitores. Testado em um Mutter aninhado, não no GNOME Shell.
+- **Arquivos recentes** lista até cinco arquivos deste computador que o aplicativo abriu, do mais novo ao mais antigo. Um clique abre o arquivo com ele.
+- **Só entra o que o aplicativo registra** na lista de arquivos recentes do GTK. A lista é lida quando o menu abre, e nada é guardado. Arquivos em pastas de rede ficam de fora.
+- Para tirar o submenu, desligue **Arquivos recentes no menu do ícone**, na aba **Interação**. Ele também não aparece com os arquivos recentes desativados no sistema, em aplicativos web nem em terminais.
 
 ### Ícones que saltam
 
@@ -145,6 +156,10 @@ Com a [extensão opcional](#guias-do-navegador-opcional), o mesmo painel lista e
 
 ### Música, com letra opcional
 
+O bloco mostra a capa, o título e o artista. Com o ponteiro sobre ele, ou com o foco do teclado, os botões de anterior, tocar ou pausar e próxima ocupam o lugar do texto, e a dica diz a faixa. O clique abre o painel, e o **clique do meio** na capa toca ou pausa.
+
+Sem nada tocando nem pausado, fica só o quadrado da capa, esmaecido. O painel oferece então os players abertos, parados, que aceitam começar. Para o bloco sumir nesse caso, desligue **Mídia: manter o bloco sem nada tocando**, na aba **Widgets**.
+
 <table>
 <tr>
 <td align="center" width="50%"><img src="docs/player.png" alt="Painel do player com capa, barra de progresso e controles" width="250"></td>
@@ -209,7 +224,7 @@ O bloco vem ligado. Para tirá-lo, desligue **Rede: velocidade e consumo** na ab
 
 ### Outros blocos da barra
 
-![A barra no tema Mata com todos os blocos ligados: a grade de aplicativos, um ícone com contador e progresso, outro com o contorno âmbar de atenção, cinco pastas, CPU e RAM, rede, relógio, bateria, espaço de trabalho, área de trabalho, área de transferência e lixeira](docs/tiles.png)
+![A barra no tema Mata com quase todos os blocos ligados: a grade de aplicativos, um ícone com contador e progresso, outro com o contorno âmbar de atenção, cinco pastas, o player sem nada tocando, CPU e RAM, rede, relógio, bateria, espaço de trabalho, área de trabalho, área de transferência e lixeira](docs/tiles.png)
 
 Na aba **Widgets** você liga, desliga e põe em ordem cada bloco da barra. Um bloco desligado não é nem criado: não lê nada e não tem timer.
 
@@ -220,12 +235,16 @@ Na aba **Widgets** você liga, desliga e põe em ordem cada bloco da barra. Um b
 | **Mídia**, **CPU e memória**, **Rede** | Ligados | Descritos acima. |
 | **Relógio** | Desligado | Hora e data. Acompanha mudanças de hora e de fuso e a volta da suspensão. |
 | **Bateria** | Desligado | Carga e estado, lidos uma vez por minuto. Fica oculto em computadores sem bateria. |
+| **Volume e microfone** | Desligado | Ajusta [o som e o microfone](#volume-e-microfone). |
+| **Brilho e Luz Noturna** | Desligado | Ajusta [o brilho e a Luz Noturna](#brilho-e-luz-noturna). |
+| **Não Perturbe** | Desligado | Liga e desliga [os avisos na tela](#não-perturbe). |
 | **Espaços de trabalho** | Desligado | Um número por espaço. Clique para ir até ele ou role para trocar. |
 | **Mostrar a área de trabalho** | Desligado | Esconde as janelas e, no clique seguinte, traz todas de volta. |
 | **Histórico da área de transferência** | Desligado | Guarda [os últimos textos copiados](#histórico-da-área-de-transferência). |
 | **Lixeira** | Ligado | Mostra se há itens, e a dica diz quantos. |
+| **Bloquear, suspender e desligar** | Desligado | Abre [as ações de sessão e energia](#bloquear-suspender-e-desligar). |
 
-A grade, a área de trabalho, o histórico, a lixeira e as preferências têm ícones próprios, do tamanho dos aplicativos e com o mesmo zoom sob o ponteiro. A lixeira cheia mostra papéis.
+A grade, a área de trabalho, o histórico, a lixeira, o volume, o brilho, o Não Perturbe, a energia e as preferências têm ícones próprios, do tamanho dos aplicativos e com o mesmo zoom sob o ponteiro. A lixeira cheia mostra papéis.
 
 Clique na **Lixeira** para abri-la, ou solte nela arquivos deste computador. No botão direito, **Esvaziar a lixeira…** sempre pede confirmação.
 
@@ -279,17 +298,47 @@ O histórico fica só na memória: some ao desligar o bloco ou encerrar o dock. 
 
 <br clear="both">
 
+### Blocos do sistema
+
+![A barra com os blocos de volume, brilho, Não Perturbe e energia, e os painéis deles](docs/system.png)
+
+Os quatro vêm desligados. Ligue-os na aba **Widgets**. Eles não consultam nada de tempos em tempos: esperam por sinais ou pelo seu clique.
+
+#### Volume e microfone
+
+O ícone mostra o nível do som, se ele está mudo e se o microfone está sem som. **Role** sobre ele para mudar 5 pontos, ou use o **clique do meio** para silenciar. O clique abre um painel com volume e microfone, a escolha do dispositivo quando há mais de um e um atalho para as configurações de som. Um volume acima de 100%, ajustado em outro lugar, só diminui por aqui.
+
+Precisa do PulseAudio, ou do PipeWire pelo lado compatível com PulseAudio, e das bibliotecas `libpulse.so.0` e `libpulse-mainloop-glib.so.0`. Sem elas, o bloco não aparece. Não há volume por aplicativo. Testado apenas com um servidor PulseAudio privado e dispositivos inventados, não com o PipeWire.
+
+#### Brilho e Luz Noturna
+
+O ícone indica quando a Luz Noturna está em uso, e a dica mostra o brilho. **Role** sobre ele para mudar o brilho em passos de 5 pontos, sem descer de 5%. O clique abre o brilho, a chave da **Luz Noturna** com o horário, **Desligar até amanhã** e um atalho para as configurações de tela. O clique do meio não faz nada.
+
+Usa os serviços de configuração do GNOME. Só ajusta a tela que o próprio GNOME consegue ajustar, como a de um notebook, não monitores externos. Sem uma tela assim, o bloco cuida só da Luz Noturna, e a rolagem não muda o brilho. Testado apenas com serviços simulados.
+
+#### Não Perturbe
+
+O clique liga ou desliga os avisos do GNOME que aparecem na tela. É a mesma chave do **Não Perturbe** do sistema, e o ícone acompanha a mudança feita em outro lugar. A rolagem e o clique do meio não fazem nada.
+
+Precisa do esquema de notificações do GNOME; sem ele, o bloco não aparece. Se um administrador travar a opção, o botão fica desabilitado.
+
+#### Bloquear, suspender e desligar
+
+O clique abre um painel com **Bloquear a tela**, **Suspender**, **Encerrar a sessão**, **Reiniciar** e **Desligar**. O foco começa em uma das duas primeiras, que agem na hora. Nas outras três, o GNOME pede confirmação, e o dock não pergunta de novo. A rolagem e o clique do meio não fazem nada.
+
+Usa o GNOME e o `logind`. Uma ação sem o serviço dela não aparece, e uma que o sistema não permite fica desabilitada. Suspender pode pedir a senha, conforme o sistema. Testado apenas com serviços simulados.
+
 ### Temas e vidro
 
 <img src="docs/assets/themes.svg" alt="Amostras de cor dos dez temas: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda e Transparente. A do Transparente não tem barra: mostra ícones direto sobre um fundo metade claro, metade escuro, e o nome em uma placa escura" width="100%">
 
 São dez temas: os escuros **Noite** (o padrão), **Oceano**, **Vidro**, **Ameixa**, **Mata**, **Brasa** e **Transparente**, e os claros **Neve**, **Areia** e **Lavanda**. Cada um combina com quatro níveis de opacidade, quatro raios de canto, três tamanhos de ícone e ampliação de até 150%. Os ícones ocupam espaços fixos, então o zoom não empurra a barra.
 
-Os painéis (desempenho, rede, música, janelas, pastas, lixeira e área de transferência) seguem o tema escolhido: claros nos temas claros, escuros nos escuros. Eles são sempre opacos, em qualquer tema e com qualquer opacidade, para o texto não se misturar com o que está atrás.
+Os painéis (desempenho, rede, música, janelas, pastas, lixeira, área de transferência, som, tela e energia) seguem o tema escolhido: claros nos temas claros, escuros nos escuros. Eles são sempre opacos, em qualquer tema e com qualquer opacidade, para o texto não se misturar com o que está atrás.
 
 ![Arara Dock no tema Vidro sobre uma paisagem ilustrada, com o botão da grade de aplicativos no início da barra](docs/vidro.png)
 
-**Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e os botões do próprio dock (grade, área de trabalho, histórico, lixeira e preferências) ficam sem placa, como os aplicativos.
+**Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e os botões do próprio dock (grade, volume, brilho, Não Perturbe, área de trabalho, histórico, lixeira, energia e preferências) ficam sem placa, como os aplicativos.
 
 ![A barra no tema Transparente sobre a mesma paisagem: a grade de aplicativos e cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; o player, CPU e RAM, rede e relógio têm cada um a sua placa escura; a lixeira e o botão de preferências, à direita, também ficam sem placa](docs/transparente.png)
 
@@ -304,7 +353,7 @@ Outras opções valem para todos os temas:
 - **Claro ou escuro conforme o sistema.** Com **Seguir claro ou escuro do sistema**, você escolhe um tema para cada modo, e o dock troca junto com o sistema. Nesse modo, os dois temas valem para todos os monitores. O Transparente serve para os dois modos, porque não depende do que está atrás.
 - **Cor de destaque.** Use a do tema ou escolha azul, turquesa, verde, laranja, rosa ou roxo. O dock clareia ou escurece a cor só o necessário para que ela apareça sobre o tema.
 
-![A barra no tema claro Lavanda, com todos os blocos ligados, a começar pela grade de aplicativos](docs/theme-light.png)
+![A barra no tema claro Lavanda, com quase todos os blocos ligados, a começar pela grade de aplicativos](docs/theme-light.png)
 
 O sistema informa o modo pela chave `color-scheme` do GNOME. Versões antigas, como a 3.36, não têm essa chave; nelas, o dock se guia pelo nome do tema GTK, como `Yaru-dark`.
 
@@ -386,7 +435,7 @@ Só o modo **Nunca** reserva espaço. Uma opção separada esconde o dock em tel
 
 O que muda no dock vai até o lugar novo, em vez de saltar para ele:
 
-- **Ícones e blocos** deslizam quando um aplicativo abre ou fecha, quando você reordena os fixados ou quando o player aparece, e a barra cresce ou encolhe junto.
+- **Ícones e blocos** deslizam quando um aplicativo abre ou fecha, quando você reordena os fixados ou quando o bloco do player muda de tamanho, e a barra cresce ou encolhe junto.
 - **Painéis** surgem do lado da barra, ou de onde estava o que acabou de fechar, e somem aos poucos.
 - **A barra** desliza para a borda ao se esconder. Ao trocar de tema, a antiga some sobre a nova.
 - **Capa e letra** acompanham a música do mesmo jeito.
@@ -410,6 +459,8 @@ Quer ajudar com outro idioma? Veja [como traduzir](CONTRIBUTING.md#translations)
 - **O destaque lê a janela em tamanho real.** Enquanto uma janela está em destaque na tela, uma imagem inteira dela, e só dela, fica na memória do servidor X. A janela é lida quando o destaque começa, uma vez por segundo enquanto ele dura e de novo logo depois que ela se move ou muda de tamanho. A imagem é descartada assim que o destaque termina. Nada é gravado em disco nem enviado. O destaque vem ligado e tem a própria opção; sem as prévias, ele também não funciona.
 - **Janelas privadas do navegador aparecem nas miniaturas como qualquer outra.** O X11 não informa ao dock quais são privadas. As prévias vêm ligadas; para não usá-las, desligue **Prévia das janelas no painel** na aba **Interação**.
 - **Só o nome dos processos.** Com o painel de desempenho aberto, o dock lê o nome e os contadores de CPU e memória de cada processo, nunca a linha de comando.
+- **Os arquivos recentes são lidos só para o menu.** O dock lê a lista do GTK quando o menu de um ícone abre e não guarda nada dela.
+- **O bloco de volume não capta áudio.** Ele lê os dispositivos, os níveis e o que está mudo.
 - **Os totais de rede ficam neste computador.** O widget de rede grava os bytes recebidos e enviados por dia em `~/.local/share/arara-dock/traffic.json`, um arquivo que só o seu usuário pode ler, por cerca de 400 dias. Ele registra quantidades, nunca sites nem programas, e não é enviado a lugar nenhum.
 - **O histórico da área de transferência vem desligado.** Quando ligado, ele guarda até 15 textos, só em memória. O que um gerenciador de senhas marca com `x-kde-passwordManagerHint` é descartado, mas **um programa que não usa essa marca tem a senha guardada como qualquer texto**, até você limpar o histórico, desligá-lo ou encerrar o dock.
 - **O que você solta no dock não é confiado.** Só um aplicativo já instalado pode ser fixado, e o conteúdo do atalho solto não é lido. Um arquivo solto nunca é executado, e só arquivos locais e endereços remotos comuns, como `https` e `smb`, são entregues a um aplicativo.
@@ -427,7 +478,7 @@ O título de uma janela ou guia pode ser pessoal. Desligue **Exibir títulos de 
 
 ## Instalar
 
-**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones de aplicativos em SVG. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. O [pacote `.deb`](#pacote-deb) recomenda a `libxtst6`, que o `apt` instala junto na configuração padrão; para rodar a partir da pasta, instale-a à parte se faltar. No Ubuntu 20.04:
+**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones de aplicativos em SVG. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. O [pacote `.deb`](#pacote-deb) recomenda a `libxtst6`, que o `apt` instala junto na configuração padrão; para rodar a partir da pasta, instale-a à parte se faltar. A `libpulse-mainloop-glib0` também é opcional e recomendada pelo `.deb`: sem ela, o bloco de [volume](#volume-e-microfone) não é oferecido. No Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -460,7 +511,7 @@ O pacote instala o comando `arara-dock` e a entrada no menu de aplicativos. Na i
 
 **O que foi testado:** antes de cada publicação, a integração contínua instala o pacote com o `apt`, sem os pacotes recomendados, em contêineres limpos do Ubuntu 20.04, 22.04 e 24.04, abre o dock por dez segundos em um servidor X virtual, atualiza, remove e confere que não sobrou nada. **O que não foi:** instalar em um computador com uma sessão GNOME em uso, atualizar a versão do Ubuntu com o pacote instalado e outras distribuições, inclusive o Debian.
 
-O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima, nem a `libxtst6`. A integração contínua o monta duas vezes, confere que as cópias são idênticas e calcula a soma SHA-256, mas não o extrai nem o executa.
+O zip da mesma página é a pasta do projeto, para rodar sem instalar. Ele não instala os requisitos acima, nem a `libxtst6` ou a `libpulse-mainloop-glib0`. A integração contínua o monta duas vezes, confere que as cópias são idênticas e calcula a soma SHA-256, mas não o extrai nem o executa.
 
 - **Se você já usava o dock a partir da pasta**, rode antes `./integrar uninstall` nela. Os atalhos antigos têm prioridade sobre os do pacote e continuariam abrindo o dock a partir da pasta.
 - **Depois de atualizar o pacote**, encerre o dock e abra-o de novo: o que está aberto continua na versão anterior. Se usa a extensão do navegador, registre o navegador de novo para renovar a cópia da ponte.
@@ -530,6 +581,8 @@ As preferências ficam em `~/.config/arara-dock/settings.json`, ou em `$XDG_CONF
 | `netscope` | `physical` (só interfaces físicas), `all` (todas, menos loopback) | `physical` |
 | `lyrics` | true, false (letra de `lrclib.net` no painel do player) | false |
 | `badges` | true, false (contadores e progresso nos ícones) | true |
+| `recents` | true, false (arquivos recentes no menu do ícone) | true |
+| `media_idle` | true, false (bloco de mídia sem nada tocando; depende de `media`) | true |
 | `locked` | true, false (trava os ícones e as pastas) | false |
 | `monitor_windows` | true, false (só janelas do monitor do dock) | false |
 | `fullscreen`, `animations`, `hover`, `titles`, `media`, `metrics` | true, false | true |
@@ -538,7 +591,8 @@ As preferências ficam em `~/.config/arara-dock/settings.json`, ou em `$XDG_CONF
 | `appgrid_place` | `start` (início da barra), `order` (no lugar dado por `widget_order`) | `start` |
 | `stacks`, `trash` | true, false (blocos de pastas e lixeira) | true |
 | `clock`, `battery`, `workspaces`, `desktop`, `clipboard` | true, false (os outros blocos) | false |
-| `widget_order` | lista com a ordem dos blocos: `appgrid`, `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `workspaces`, `desktop`, `clipboard`, `trash` | essa ordem |
+| `volume`, `screen`, `quiet`, `power` | true, false (volume, brilho, Não Perturbe e energia) | false |
+| `widget_order` | lista com a ordem dos blocos: `appgrid`, `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `volume`, `screen`, `quiet`, `workspaces`, `desktop`, `clipboard`, `trash`, `power` | essa ordem |
 | `pins` | lista de IDs `.desktop` e separadores (`separator_1`, `separator_2`…); vazia, nenhum aplicativo fixado | até seis favoritos do GNOME |
 | `folders` | lista de até cinco caminhos absolutos de pastas | vazia |
 | `profiles` | valores por monitor, mantidos pela janela de preferências | vazio |
@@ -574,7 +628,7 @@ A comparação é com o Plank original, versão 0.11.89 mais os commits de 2023.
 | Rede | Velocidade e consumo por dia, semana e mês no dock, com gráficos no painel | Não está entre os docklets incluídos |
 | Lixeira, relógio, bateria, área de trabalho e histórico da área de transferência | Blocos incluídos | Docklets incluídos |
 | Botão de aplicativos | Incluído; abre a grade de aplicativos do GNOME | Docklet incluído |
-| Extensível com docklets | Não; os onze blocos fazem parte do dock | Sim, sete incluídos |
+| Extensível com docklets | Não; os quinze blocos fazem parte do dock | Sim, sete incluídos |
 | Ajustes por monitor | Sim, em um só dock | Por meio de docks separados |
 | Idiomas da interface | Português do Brasil e inglês | Cerca de 60 traduções |
 | Licença | MIT | GPL-3.0 |
@@ -593,7 +647,7 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o códig
 | Dock na borda esquerda | 0,2% | 6 | 53,0 MiB | 24,4 MiB |
 | Todos os blocos ligados | 0,3% | 6 | 62,3 MiB | 27,5 MiB |
 
-"Recursos mais novos" são, nesta tabela, os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. O botão da grade e as mudanças de memória da 0.2.0 não entraram nela. Em repouso, os recursos mais novos da tabela não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
+"Recursos mais novos" são, nesta tabela, os ícones que saltam, o destaque da janela, as bordas laterais e o idioma. O botão da grade, as mudanças de memória da 0.2.0, os blocos do sistema e o menu do ícone não entraram nela. Em repouso, os recursos mais novos da tabela não custaram nada que dê para distinguir da variação entre rodadas. A leva anterior, com o menu, os contadores, a lixeira, as pastas e os temas em arquivo, tinha custado cerca de 1,5 MiB de PSS.
 
 **O que trabalha o tempo todo, na configuração padrão,** são o bloco de CPU e memória, o de rede e a verificação de tela cheia, uma vez por segundo cada. Os totais de rede vêm da memória, e o histórico é gravado no máximo uma vez por minuto.
 
@@ -601,7 +655,7 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o códig
 
 **Os outros movimentos também.** Um aplicativo que entra ou sai da barra, com o player à vista, faz tudo deslizar por 0,2 segundo, o que gasta de 60 a 70 ms de CPU; com as animações desligadas, de 5 a 8 ms. Abrir e fechar um painel gasta perto de 20 ms, contra 10 a 12. São médias de 12 repetições no servidor aninhado, em 30 de dezembro de 2026. Em repouso, não apareceu diferença para a 0.3.0.
 
-**O resto espera por sinais.** Contadores, lixeira, temas e janelas só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
+**O resto espera por sinais.** Contadores, lixeira, temas, janelas, volume, brilho e Não Perturbe só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
 
 **Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, em uma medição de antes da 0.2.0, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
 
@@ -640,6 +694,10 @@ flowchart LR
     BUS["Contadores (LauncherEntry)"] --> entries --> apps
     DROP["Itens soltos"] --> pins --> apps
     FILES["Lixeira, pastas e área de transferência"] --> tiles["trashtile, stacks, clipboard"]
+    PULSE["Servidor de som (libpulse)"] --> sound --> soundtile --> registry
+    BRIGHT["GNOME (D-Bus)"] --> brightness --> screentile --> registry
+    SERVICES["GNOME e logind (D-Bus)"] --> session --> powertile --> registry
+    RECENT["Arquivos recentes (GTK)"] --> recents --> apps
     widgets --> registry
     tiles --> registry
     registry --> bar --> dock
@@ -675,6 +733,11 @@ flowchart LR
 | [`trashbin.py`](araradock/trashbin.py), [`trashtile.py`](araradock/trashtile.py) | Contagem, envio e esvaziamento da lixeira, e o bloco dela |
 | [`folders.py`](araradock/folders.py), [`stacks.py`](araradock/stacks.py), [`background.py`](araradock/background.py) | Leitura de pastas, blocos e painel delas, e trabalho de disco fora da interface |
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Histórico da área de transferência em memória, e o bloco dele |
+| [`sound.py`](araradock/sound.py), [`soundtile.py`](araradock/soundtile.py) | Dispositivos, volume e microfone pela libpulse, sem GTK, e o bloco deles |
+| [`brightness.py`](araradock/brightness.py), [`screentile.py`](araradock/screentile.py) | Brilho e Luz Noturna pelos serviços do GNOME, sem GTK, e o bloco deles |
+| [`quiettile.py`](araradock/quiettile.py), [`session.py`](araradock/session.py), [`powertile.py`](araradock/powertile.py) | Bloco Não Perturbe; pedidos de sessão e energia, sem GTK, e o bloco deles |
+| [`slider.py`](araradock/slider.py), [`gsettings.py`](araradock/gsettings.py) | Controle deslizante dos painéis de som e tela, e leitura de opções do sistema que podem não existir |
+| [`recents.py`](araradock/recents.py) | Arquivos recentes de um aplicativo para o menu do ícone |
 | [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Relógio, bateria, espaços de trabalho e área de trabalho |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | Players MPRIS e capas opcionais dos servidores conhecidos |
 | [`artwork.py`](araradock/artwork.py), [`bounded.py`](araradock/bounded.py) | Decodificação das capas no tamanho exibido, em processo separado para as grandes ou de formato incomum, e leitura limitada das respostas da rede |
@@ -693,15 +756,15 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 343 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 377 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
-| Componentes, 222 testes, cerca de 300 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Componentes, 270 testes, cerca de 480 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
 O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` e o zip duas vezes cada, confere que as cópias são idênticas, [instala, atualiza e remove](#pacote-deb) o `.deb` em contêineres limpos e guarda os pacotes como artefato. As suítes de componentes e gráfica só rodam à mão.
 
-As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 480 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=800`.
+As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 800 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=1200`.
 
 Contagens de 30 de dezembro de 2026. Quatro verificações que dependem do tempo já falharam de vez em quando, em muitas execuções. Duas foram corrigidas, e as outras duas estão em observação. Uma execução da suíte de componentes também parou no meio, sem causa conhecida. Se algo assim acontecer aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
