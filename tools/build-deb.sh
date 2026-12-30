@@ -157,7 +157,7 @@ Architecture: all
 Maintainer: $maintainer
 Installed-Size: $size
 Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, gir1.2-gdkpixbuf-2.0, gir1.2-wnck-3.0, libx11-6, librsvg2-common
-Recommends: ca-certificates, libxtst6
+Recommends: ca-certificates, libpulse-mainloop-glib0, libxtst6
 Section: x11
 Priority: optional
 Homepage: $homepage
