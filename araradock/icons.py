@@ -195,7 +195,7 @@ def sunlight(cr, warm):
 
 
 def bell(cr, hushed):
-    badge(cr, *(((132, 124, 226), (72, 60, 160)) if hushed else ((255, 206, 92), (240, 146, 30))))
+    badge(cr, *(((132, 124, 226), (72, 60, 160)) if hushed else ((238, 160, 40), (186, 90, 8))))
     cr.set_line_join(cairo.LINE_JOIN_ROUND)
     cr.set_source_rgb(1, 1, 1)
     cr.move_to(12, 31.5)
