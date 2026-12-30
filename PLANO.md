@@ -184,6 +184,17 @@ Um botão para a grade de aplicativos do GNOME, painéis que seguem o tema e men
 
 Suítes na 0.2.0: 334 testes de unidade, 201 de componentes (cerca de 280 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador.
 
+## Ícones do próprio dock e dicas de 2026-12-30
+
+Mudanças posteriores à 0.2.0. Verificadas só em testes sem tela e no X aninhado.
+
+| Recurso | Comportamento | Verificado | Falta na sessão real |
+| --- | --- | --- | --- |
+| Ícones do próprio dock (`icons.py`, `lens.py`, `glass.py`) | Grade, área de trabalho, histórico, lixeira e preferências são desenhados em Cairo, em cores, no tamanho dos aplicativos, na mesma linha e com o mesmo zoom. A lixeira cheia mostra papéis. Em um tema sem barra, ficam sem placa. Nada roda em repouso, e nenhum deles usa mais o tema de ícones, que fazia o GTK carregar a librsvg. | `tests/test_lens.py` (3 testes), `tests/own_icons.py` (5 testes de componentes): nas quatro bordas e nos três tamanhos, sobre branco e preto; `test_every_tile_shows_on_every_theme`: nos dez temas. | Papéis de parede reais. |
+| Dicas (`tips.py`, `widgets.py`, `apps.py`, [#104](https://github.com/thierryrene/arara-dock/issues/104)) | Abrem fora da barra nas quatro bordas. Antes, com o dock embaixo, cobriam o ícone e saíam da tela. A dica de um ícone some enquanto o painel dele está aberto, também a de um aplicativo com várias janelas. | `test_tooltips_open_clear_of_the_bar`, `test_tooltips_keep_off_the_panel_of_their_tile`: nas quatro bordas. | Uso diário. |
+
+Suítes nesta data: 337 testes de unidade, 205 de componentes (cerca de 300 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. `test_highlight_leaves_no_memory_behind` falhou uma vez na suíte completa: a coleta de lixo do Python liberava, no meio da medição, pixmaps deixados pelos testes anteriores. Agora a medição só começa depois dessa coleta.
+
 ## Revisão de uso e design · X11
 
 | Gravidade | Origem e impacto | Correção aplicada | Teste de regressão |

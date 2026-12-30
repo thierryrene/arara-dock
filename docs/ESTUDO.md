@@ -198,7 +198,7 @@ Falta verificar na sessão real: letra com um player de verdade, um mês de hist
 | Histórico da área de transferência (desligado por padrão) | nada | troca do dono da área de transferência |
 | Ocultação com janela maximizada (`placement.py`) | sinais das janelas, sem timer | mudança de estado, de espaço ou de tamanho de uma janela maximizada. Enquanto ela cobre o dock, o ponteiro é lido a cada 180 ms, porque não há sinal para ele |
 
-Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como a lixeira e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais.
+Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como os do próprio dock (`icons.py`) e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais. Até a 0.2.0, ligar o histórico da área de transferência ou a área de trabalho ainda a carregava. Com os dois ligados, o dock ocupava 52,0 MiB (PSS) logo depois de aberto e passou a ocupar 47,5, em uma rodada de cada versão no X aninhado.
 
 ### Medição
 
@@ -233,6 +233,7 @@ Nada disso foi medido na sessão real, nem com pastas na barra, contadores chega
 |---|---|---|
 | Ícones que saltam (`bounce.py`, `bouncer.py`) | nada: sem ícone no ar, não há relógio de quadros nem desenho a mais | abrir um aplicativo ou um pedido de atenção; cada salto dura 0,65 s, até a janela aparecer ou por sete saltos, e três por pedido |
 | Destaque da janela (`peek.py`, `veil.py`) | nada, mesmo com o painel aberto e o ponteiro fora dos cartões | 250 ms sobre um cartão, ou 80 ms ao trocar de cartão ou usar as setas; depois, uma leitura por segundo, e outra 250 ms depois que a janela se move ou muda de tamanho |
+| Ícones do próprio dock (`icons.py`, `lens.py`) | nada: em 12 s de repouso, nenhum foi redesenhado | o ponteiro entrar em um deles ou sair: 170 ms de animação, só dele, com 0,13 a 0,28 ms por desenho em 42 px |
 | Bordas laterais (`edges.py`, `tips.py`) | nada a mais que em cima ou embaixo | montar o dock e abrir painéis, menus e dicas |
 | Idioma (`i18n.py`) | nada: o catálogo é lido uma vez, ao abrir ou trocar a opção | cada texto exibido custa uma consulta a um dicionário em memória |
 

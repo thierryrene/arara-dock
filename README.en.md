@@ -224,13 +224,15 @@ Under **Widgets** you turn each tile of the bar on or off and set their order. A
 | **Clipboard history** | Off | Keeps [the last texts you copied](#clipboard-history). |
 | **Trash** | On | Shows whether there is anything in it, and the tooltip says how many items. |
 
+The grid, show desktop, the history, the trash and the preferences have icons of their own, as large as the apps and with the same zoom under the pointer. A full trash shows papers.
+
 Click the **Trash** to open it, or drop files from this computer on it. On right click, **Empty trash…** always asks for confirmation.
 
 If the screen is too narrow for everything, or too short with the dock on a side edge, the list of apps shrinks first and scrolls, always with room for three. If there is still not enough room, the tiles scroll too. The preferences button always stays in sight, and so does the grid button when it is at the start of the bar.
 
 ### Applications grid
 
-The button with nine dots, at the start of the bar, opens the applications grid of GNOME itself, the same one as Super+A. To move it, open the **Widgets** tab and choose **Among the widgets** under **Grid: button position**: it then follows the **Order on the bar** list, at the end of the same page. To remove it, turn off **GNOME applications grid**.
+The button with nine colored squares, at the start of the bar, opens the applications grid of GNOME itself, the same one as Super+A. To move it, open the **Widgets** tab and choose **Among the widgets** under **Grid: button position**: it then follows the **Order on the bar** list, at the end of the same page. To remove it, turn off **GNOME applications grid**.
 
 How it gets to the grid depends on the version of GNOME Shell:
 
@@ -286,9 +288,9 @@ The panels (performance, network, music, windows, folders, trash and clipboard) 
 
 ![Arara Dock in the Glass theme over an illustrated landscape, with the applications grid button at the start of the bar](docs/vidro.png)
 
-**Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the preferences button have no plate, like the icons.
+**Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the buttons of the dock itself (grid, show desktop, history, trash and preferences) have no plate, like the apps.
 
-![The bar in the Transparent theme over the same landscape: five apps float with nothing behind them, one with a counter and a progress bar; the applications grid, the player, CPU and RAM, network, clock and trash each have a dark plate; and the preferences button, on the right, has no plate either](docs/transparente.png)
+![The bar in the Transparent theme over the same landscape: the applications grid and five apps float with nothing behind them, one with a counter and a progress bar; the player, CPU and RAM, network and clock each have a dark plate; the trash and the preferences button, on the right, have no plate either](docs/transparente.png)
 
 - **The marks get a dark line around them:** this way the dot of a running app, the dash of the active one and the amber attention outline show over light and dark backgrounds.
 - **Background opacity** and **Bar corners** apply to the plates. With the opacity at 65%, their real opacity is 70%; at 98%, about 90%. With the dock on a side edge, the corners of the player's plate do not change.
@@ -332,7 +334,7 @@ A theme is a `.json` file in `~/.config/arara-dock/themes/`. It appears in the l
 | `panel` | ID of another theme of the same mode, light or dark, whose colors the panels should use | The theme itself |
 | `transparency` | 0 to 0.35: share of the chosen opacity that the theme takes away; with `floating`, it lowers the greatest opacity of the plates | 0 |
 | `shine` | 0 to 0.4: strength of the shine | 0.12 |
-| `floating` | `true` or `false`: no bar, with a plate in the color of `body` behind each tile except pinned folders | `false` |
+| `floating` | `true` or `false`: no bar, with a plate in the color of `body` behind each tile except pinned folders and the buttons of the dock itself | `false` |
 
 An invalid value falls back to the default and does not stop the dock from opening. Problems are written only to the terminal, so run `./arara-dock` from one while you edit.
 
@@ -649,7 +651,7 @@ flowchart LR
 | [`peek.py`](araradock/peek.py), [`veil.py`](araradock/veil.py) | Highlight on the screen of the window chosen in the panel, and its geometry, without GTK |
 | [`memory.py`](araradock/memory.py) | Returning to the system the memory that large pictures leave free, once when the panels close and once when the dock starts |
 | [`bounce.py`](araradock/bounce.py), [`bouncer.py`](araradock/bouncer.py) | Rules of the bouncing icons, without GTK, and the animation, which exists only while an icon is in the air |
-| [`edges.py`](araradock/edges.py), [`tips.py`](araradock/tips.py) | Geometry of the four edges, without GTK, and tooltips beside the bar on the side edges |
+| [`edges.py`](araradock/edges.py), [`tips.py`](araradock/tips.py) | Geometry of the four edges, without GTK, and tooltips that open clear of the bar on all of them |
 | [`i18n.py`](araradock/i18n.py), [`locale/`](araradock/locale) | Language of the interface and translation catalogs |
 | [`registry.py`](araradock/registry.py), [`bar.py`](araradock/bar.py), [`orderlist.py`](araradock/orderlist.py) | Registry of the tiles, putting them on the bar and their order in the preferences |
 | [`widgets.py`](araradock/widgets.py) | Music, performance and network widgets and their panels |
@@ -663,7 +665,8 @@ flowchart LR
 | [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Reading and checking themes, the ten bundled ones, reloading and the system's light or dark mode |
-| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materials, shadow and icons in Cairo, and GTK styles |
+| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materials, shadows and symbols in Cairo, and GTK styles |
+| [`icons.py`](araradock/icons.py), [`lens.py`](araradock/lens.py) | Icons of the dock itself, drawn in Cairo, and the button that shows them; sizes and pace of the zoom, without GTK |
 | [`settings.py`](araradock/settings.py) | Preferences window and monitor profiles |
 | [`xstrut.py`](araradock/xstrut.py) | Screen space reservation through libX11 |
 | [`integrate.py`](araradock/integrate.py) | Menu, autostart, browser registration and removal |
@@ -672,17 +675,17 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 334 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 337 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 201 tests, about 280 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 205 tests, about 300 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
 [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package and the zip twice each, checks that the copies are identical, [installs, upgrades and removes](#the-deb-package) the `.deb` in clean containers and keeps the packages as an artifact. The component and graphical suites run only by hand.
 
-The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 360 seconds; on a slow machine, use `ARARA_TIMEOUT=600`.
+The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 480 seconds; on a slow machine, use `ARARA_TIMEOUT=800`.
 
-Counts are from 29 December 2026. Three timing sensitive checks have failed once each across many runs. One has since been fixed and the other two are being watched. One run of the component suite also stopped halfway, for no known reason. If something like this happens to you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
+Counts are from 30 December 2026. Four checks that depend on timing have failed now and then across many runs. Two have since been fixed and the other two are being watched. One run of the component suite also stopped halfway, for no known reason. If something like this happens to you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` builds the [`.deb` package](#the-deb-package), and `/usr/bin/python3 tools/package.py` a portable archive at `dist/arara-dock-<version>-x11.zip`. In a git clone, only files tracked by git go into them. Neither includes personal settings.
 
