@@ -25,7 +25,7 @@ body:
     attributes:
       label: Environment
       description: Arara Dock version (`arara-dock --version`, or `./arara-dock --version` in the project folder), distribution, GNOME Shell version, display scale, number of monitors.
-      placeholder: Arara Dock 0.2.0 (.deb), Ubuntu 24.04, GNOME on Xorg, 100%, two monitors
+      placeholder: Arara Dock 0.3.0 (.deb), Ubuntu 24.04, GNOME on Xorg, 100%, two monitors
     validations:
       required: true
   - type: dropdown

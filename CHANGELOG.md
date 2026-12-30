@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 The development milestones at the end were reconstructed from the project notes; their
 dates are the days the work was recorded, not release dates.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-30
 
 ### Changed
 
@@ -312,6 +312,7 @@ The first published version.
 - The window chooser closing as soon as focus changed.
 - A native crash caused by keeping references to closed windows.
 
-[Unreleased]: https://github.com/thierryrene/arara-dock/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/thierryrene/arara-dock/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/thierryrene/arara-dock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thierryrene/arara-dock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thierryrene/arara-dock/releases/tag/v0.1.0
