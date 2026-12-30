@@ -39,6 +39,7 @@ from araradock.preview import Camera
 from araradock.peek import Veil
 from araradock.lyrics import MISSING, Lyrics
 from araradock.glass import material, paint_icon, surface
+from araradock.icons import IconButton
 from araradock.appearance import Appearance
 from araradock.themes import SHIPPED, contrast, highlights, indicator, progress, spotlight
 from araradock.bounce import PERIOD
@@ -3170,15 +3171,16 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
                 dock.widgets['battery'].present((55, 'Discharging'))
                 settle(50)
                 pixels = self.bar_pixels()
+                tiles = dict(dock.widgets, preferences=dock.shelf.get_children()[-1])
                 for name, ratio in (('clock', 4.5), ('battery', 3), ('trash', 3), ('desktop', 3),
-                                    ('clipboard', 3), ('appgrid', 3)):
-                    widget = dock.widgets[name]
+                                    ('clipboard', 3), ('appgrid', 3), ('preferences', 3)):
+                    widget = tiles[name]
                     found, wide = pixels(widget), widget.get_allocated_width()
                     # The bar, at the ends of the tile: an icon may have more of a colour of its own.
                     ground = Counter(found[:wide] + found[-wide:]).most_common(1)[0][0]
                     seen = {rgb: contrast(rgb, ground) for rgb in set(found)}
                     self.assertGreaterEqual(max(seen.values()), ratio, name)
-                    if name in ('trash', 'desktop', 'clipboard', 'appgrid'):
+                    if isinstance(widget, IconButton):
                         share = sum(seen[rgb] >= 2 for rgb in found) / dock.prefs['size']**2
                         self.assertGreater(share, .12, name)
                 look = dock.prefs['look']
