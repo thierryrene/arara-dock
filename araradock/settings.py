@@ -157,6 +157,8 @@ class Settings(Gtk.Window):
         row('highlight', tr('Destacar a janela na tela ao passar pelo cartão'),
             tip=tr('Escurece o resto da tela enquanto o ponteiro está sobre uma prévia ou ela é '
                    'escolhida com as setas'))
+        row('recents', tr('Arquivos recentes no menu do ícone'),
+            tip=tr('Os últimos que o aplicativo abriu, lidos da lista do sistema só quando o menu abre'))
         row('titles', tr('Exibir títulos de janelas e guias'))
         row('tabs', tr('Consultar extensão de guias'))
         row('language', tr('Idioma'), {'auto': tr('Do sistema'), **LANGUAGES})

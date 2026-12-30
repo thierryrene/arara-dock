@@ -47,13 +47,17 @@ from araradock.bounce import PERIOD
 from .render import capture, glass_preview
 from .apps_grid import AppsGrid
 from .floating import Floating
+from .icon_menu import IconMenu
 from .languages import Languages
 from .moving_icons import MovingIcons
 from .moving_panels import MovingPanels
 from .music_tile import MusicTile
 from .own_icons import OwnIcons
 from .portraits import Portraits, pixels
+from .screen_tile import ScreenTiles
+from .session_tiles import SessionTiles
 from .side_edges import SideEdges
+from .sound_tile import SoundTiles
 from .themed_panels import ThemedPanels
 
 
@@ -63,8 +67,9 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, MusicTile, OwnIcons,
-                 Portraits, SideEdges, ThemedPanels, unittest.TestCase):
+class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPanels, MusicTile,
+                 OwnIcons, Portraits, ScreenTiles, SessionTiles, SideEdges, SoundTiles, ThemedPanels,
+                 unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()

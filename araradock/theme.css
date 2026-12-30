@@ -72,6 +72,23 @@ window.arara { background: transparent; }
 .arara .panel progressbar trough { min-height: 5px; border: none; background: alpha(currentColor,.17); border-radius: 5px; }
 .arara .panel progressbar progress { min-height: 5px; border: none; background: currentColor; border-radius: 5px; }
 .arara .panel progressbar.core progress { background: @arara_core; }
+.arara .panel scale { color: inherit; padding: 9px 8px; min-height: 0; }
+.arara .panel scale trough, .arara .panel scale highlight {
+    min-height: 6px; border: none; border-radius: 6px; box-shadow: none; background: alpha(currentColor,.17);
+}
+.arara .panel scale highlight { background: currentColor; }
+.arara .panel scale slider {
+    min-width: 16px; min-height: 16px; margin: -5px; border: none; border-radius: 50%;
+    background-image: none; background-color: currentColor; box-shadow: 0 1px 4px alpha(black,.35);
+}
+.arara .panel scale:disabled { opacity: .45; }
+.arara .panel switch {
+    border: none; border-radius: 12px; box-shadow: none; min-height: 22px; color: inherit;
+    background: alpha(currentColor,.24);
+}
+.arara .panel switch:checked { background: @arara_core; }
+.arara .panel switch slider { background: white; border: none; box-shadow: 0 1px 3px alpha(black,.35); }
+.arara .panel switch image { -gtk-icon-source: none; color: transparent; }
 /* The curves, painted by widgets.py in the colours of the network arrows. */
 .arara .panel .curve { color: @arara_download; }
 .arara .panel .curve.ram, .arara .panel .curve.upload { color: @arara_upload; }

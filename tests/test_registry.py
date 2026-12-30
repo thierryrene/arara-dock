@@ -18,8 +18,8 @@ class Registry(unittest.TestCase):
         self.assertEqual(arrange(()), list(KEYS))
         reverse = list(KEYS[::-1])
         self.assertEqual(arrange(reverse), reverse)
-        self.assertEqual(arrange(['trash', 'gone', 'trash', 'media'])[:4],
-                         ['appgrid', 'stacks', 'trash', 'media'])
+        self.assertEqual(arrange(['trash', 'gone', 'trash', 'media'])[:5],
+                         ['appgrid', 'stacks', 'trash', 'power', 'media'])
         # A widget that did not exist yet goes after its default neighbour.
         order = arrange([key for key in reverse if key != 'network'])
         self.assertEqual(order[order.index('metrics') + 1], 'network')
