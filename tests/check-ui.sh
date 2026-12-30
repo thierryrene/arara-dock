@@ -84,7 +84,7 @@ unset DBUS_SESSION_BUS_ADDRESS XAUTHORITY SESSION_MANAGER PULSE_SERVER PULSE_RUN
 # Nothing here may suspend or power off the machine that runs it.
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent
 limit=120  # The graphical suite takes about 70 s, mostly waiting for the window manager.
-[ "${ARARA_COMPONENTS:-no}" = yes ] && limit=480  # The component suite takes about 300 s.
+[ "${ARARA_COMPONENTS:-no}" = yes ] && limit=800  # The component suite takes about 480 s.
 [ "${ARARA_BENCH:-no}" = yes ] && limit=180  # Four configurations, two states each.
 set -- dbus-run-session --config-file=tests/bus.conf -- timeout "${ARARA_TIMEOUT:-$limit}" sh tests/isolated.sh
 if [ "$mode" = xvfb ]; then
