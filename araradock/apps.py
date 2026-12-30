@@ -528,7 +528,8 @@ class Apps(Gtk.Box):
         if app and not self.prefs['locked']:
             self.make_draggable(btn)
         self.accept_drops(btn)
-        btn.connect('query-tooltip', lambda b, *args: self.tooltip(b, *args, b.display_name))
+        # After the other handlers: a panel of this tile has one that keeps the tooltip away.
+        btn.connect_after('query-tooltip', lambda b, *args: self.tooltip(b, *args, b.display_name))
         btn.connect('clicked', lambda b: self.clicked(b, b.app, b.display_name))
         return btn
 

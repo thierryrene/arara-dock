@@ -1,7 +1,8 @@
-"""Tooltips of a bar on a side edge open beside it, as the panels do.
+"""Tooltips of the bar open clear of it, towards the middle of the screen, as the panels do.
 
-GTK places every tooltip below its widget, which in a column is over the next one, and offers no
-choice. Nothing here runs until a tooltip is asked for, and all of it is GTK's own window.
+GTK places every tooltip below its widget and offers no choice. In a column that is over the next
+one; along the bottom, over the icon itself and past the end of the screen. Nothing here runs until
+a tooltip is asked for, and all of it is GTK's own window.
 """
 from gi.repository import GObject
 from .edges import beside

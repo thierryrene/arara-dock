@@ -96,7 +96,7 @@ class Dock(Gtk.ApplicationWindow):
         self.traffic = None  # Created only while the network tile is enabled.
         self.entries = None  # The LauncherEntry subscription, while badges are enabled.
         self.clipboard = None  # Only while its tile is on; it outlives rebuilds to keep the history.
-        self.tips = None  # Only on a side edge, where GTK's own place for tooltips is taken.
+        self.tips = Tips(self)
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -208,8 +208,7 @@ class Dock(Gtk.ApplicationWindow):
         self.strut.close()
         if self.entries:
             self.entries.close()
-        if self.tips:
-            self.tips.close()
+        self.tips.close()
         self.themes.close()
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
@@ -530,11 +529,6 @@ class Dock(Gtk.ApplicationWindow):
         area = self.workarea()
         shelf = Column(area.height) if column else Shelf(area.width)
         dress(styled(shelf, 'shelf', *(['side'] if column else [])), self.prefs['look'])
-        if column:
-            self.tips = self.tips or Tips(self)
-        elif self.tips:
-            self.tips.close()
-            self.tips = None
         if self.prefs['animations']:
             styled(shelf, 'motion')
         surface(shelf, self.prefs)
