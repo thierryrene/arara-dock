@@ -805,6 +805,7 @@ class Network(Gtk.Button):
 
 RESTING = .7  # how much of the note shows while nothing plays
 CHARS = 11  # of the title and the artist on the tile; the buttons take the same room
+UNSEEN = 60  # ms: no hand reaches a button so soon after the pointer reached the tile
 
 
 def artwork(area, cr, owner):
@@ -939,6 +940,8 @@ class Music(Gtk.Box):
             Gtk.Widget.set_focus_on_click(btn, False)  # Or a click would keep them up once the pointer left.
             btn.connect('focus-in-event', self.focus, True)
             btn.connect('focus-out-event', self.focus, False)
+            for touched in ('button-press-event', 'touch-event'):
+                btn.connect(touched, self.unseen)
         self.over = Gtk.Box()
         self.over.set_center_widget(row)
         self.over.set_opacity(0)
@@ -948,7 +951,7 @@ class Music(Gtk.Box):
         self.room = styled(Gtk.Overlay(), 'room')
         self.room.add(words)
         self.room.add_overlay(self.over)
-        self.pointed, self.focused = False, set()
+        self.pointed, self.entered, self.focused = False, 0, set()
         self.swap = Tween(self.room, self.show_controls, self.moving)
         return self.room
 
@@ -966,8 +969,14 @@ class Music(Gtk.Box):
         # From the tile to one of its own buttons the pointer has not left.
         if not event or event.detail != Gdk.NotifyType.INFERIOR:
             self.pointed = over
+            if over:
+                self.entered = event.time
             self.reveal()
         return False
+
+    def unseen(self, _, event):
+        """A finger comes with no hover before it: its first touch only shows the buttons."""
+        return 0 <= event.time - self.entered < UNSEEN
 
     def focus(self, btn, _, has):
         (self.focused.add if has else self.focused.discard)(btn)

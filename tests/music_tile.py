@@ -6,8 +6,8 @@ from araradock.dock import Gdk, Gtk
 from .render import capture
 
 
-def crossing(detail=Gdk.NotifyType.NONLINEAR):
-    return SimpleNamespace(detail=detail)
+def crossing(detail=Gdk.NotifyType.NONLINEAR, time=0):
+    return SimpleNamespace(detail=detail, time=time)
 
 
 class MusicTile:
@@ -116,6 +116,25 @@ class MusicTile:
         self.assertEqual(music.over.get_opacity(), 1)
         music.focus(second, None, False)
         self.assertEqual(music.over.get_opacity(), 0)
+
+    def test_media_first_touch_only_shows_the_buttons(self):
+        music, player = self.music_dock(animations=False), self.playing()[1]
+        btn, pointer = music.buttons['Next'], Gdk.Display.get_default().get_default_seat().get_pointer()
+
+        def tap(time):
+            for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+                event = Gdk.Event.new(kind)
+                event.button.window, event.button.time = btn.get_event_window(), time
+                event.button.button, event.button.x, event.button.y = 1, 5, 5
+                event.set_device(pointer)
+                Gtk.main_do_event(event)
+
+        music.point(None, crossing(time=1000), True)  # The finger brings the pointer with it.
+        tap(1000)
+        player.send.assert_not_called()
+        tap(1500)
+        player.send.assert_called_once_with('Next')
+        music.point(None, crossing(), False)
 
     def test_media_crossfade_ends_and_follows_the_pointer(self):
         music = self.music_dock(animations=True)
