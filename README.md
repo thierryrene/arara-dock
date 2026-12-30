@@ -613,7 +613,7 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o códig
 
 **A imagem da janela em destaque fica no servidor X.** Antes, ela era lida para dentro do dock, e pintá-la fazia a biblioteca Cairo reservar 64 MiB de endereços de memória compartilhada; parte deles seguia ocupada até o dock encerrar. Agora a cópia é feita no próprio servidor X e liberada quando o destaque termina. Ela é refeita uma vez por segundo: no servidor aninhado, copiar uma janela de 900x600 levou cerca de 0,5 ms (mediana), e a imagem de uma de 1400x777 ocupa 4,1 MiB no servidor X enquanto o destaque dura. Depois de cinco destaques seguidos dessa janela maior, o dock ficou com cerca de 36 MiB, contra 50 a 54 na 0.1.0 (PSS, duas rodadas de cada versão). Parte do ganho vem da devolução da memória ao fechar o painel: só com ela, foram 41 MiB.
 
-Nenhuma dessas três mudanças foi medida em uma área de trabalho real.
+Nenhuma dessas quatro mudanças foi medida em uma área de trabalho real.
 
 **Isolado, o Plank é mais leve.** Em uma rodada antiga e única, de 5 segundos, o Plank em repouso usou 17,2 MiB de PSS e o Arara Dock, 28,8 MiB. Em uma leitura de 20 segundos na sessão real, com os dois abertos, ficaram na mesma faixa: 21,9 e 22,0 MiB. É uma amostra pequena demais para apontar um vencedor.
 

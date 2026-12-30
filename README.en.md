@@ -613,7 +613,7 @@ In this table, "the newest features" are the bouncing icons, the window highligh
 
 **The picture of the highlighted window stays in the X server.** Before, it was read into the dock, and painting it made the Cairo library reserve 64 MiB of shared memory addresses; part of them stayed in use until the dock quit. The copy is now made in the X server itself and released when the highlight ends. It is made again once per second: on the nested server, copying a 900x600 window took about 0.5 ms (median), and the picture of a 1400x777 one takes 4.1 MiB in the X server while the highlight lasts. After five highlights in a row of that larger window, the dock was left with about 36 MiB, against 50 to 54 in 0.1.0 (PSS, two runs of each version). Part of the gain comes from giving memory back when the panel closes: with that alone, it was 41 MiB.
 
-None of these three changes was measured on a real desktop.
+None of these four changes was measured on a real desktop.
 
 **Plank is lighter in isolation.** In an old single 5-second run, idle Plank used 17.2 MiB of PSS and Arara Dock 28.8 MiB. In one 20-second reading on a real session with both open, they were in the same range: 21.9 and 22.0 MiB. That is too small a sample to name a winner.
 

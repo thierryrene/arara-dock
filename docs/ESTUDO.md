@@ -141,7 +141,7 @@ O que estas leituras não dizem: a correção não foi medida na sessão real po
 
 ### Como funciona
 
-- **Prévias (`preview.py`, `overview.py`).** O dock lê o conteúdo das janelas do aplicativo cujo painel está aberto, pela libX11: copia a janela para um pixmap, traz a imagem, reduz para no máximo 220x140 px lógicos e descarta a original. As janelas estrangeiras do GDK foram evitadas porque ficam em cache com o tamanho e o estado antigos, e reler uma delas depois de redimensionar ou fechar devolve memória velha ou derruba o Cairo. O servidor X não é travado durante a leitura: se a janela some no meio, a miniatura é descartada.
+- **Prévias (`preview.py`, `overview.py`).** O dock lê o conteúdo das janelas do aplicativo cujo painel está aberto, pela libX11: copia a janela para um pixmap, traz a imagem, reduz para no máximo 224x140 px lógicos, ou 288x180 quando o aplicativo tem uma só janela (até a 0.3.0, sempre 220x140), e descarta a original. As janelas estrangeiras do GDK foram evitadas porque ficam em cache com o tamanho e o estado antigos, e reler uma delas depois de redimensionar ou fechar devolve memória velha ou derruba o Cairo. O servidor X não é travado durante a leitura: se a janela some no meio, a miniatura é descartada.
 - **Ritmo.** Uma leitura ao abrir, depois uma por segundo, e outra se a lista de janelas mudar. Uma janela por vez, em tempo ocioso do laço principal. Ao fechar, os timers param e as miniaturas são descartadas.
 - **O que não é lido.** Janelas minimizadas e de outros espaços recebem um aviso no lugar da miniatura. Sem compositor nada é lido, porque uma área coberta traria pixels de outras janelas.
 - **Processos (`core.py`, `Monitor`).** Com o painel de desempenho aberto, uma varredura por segundo de `/proc/<pid>/stat`: nome, tempo de CPU e páginas residentes, nunca a linha de comando. O nome tem até 15 caracteres, limite do kernel. A soma da memória por nome conta páginas compartilhadas uma vez por processo e superestima navegadores. A bateria é lida fora da thread da interface, a cada 10 s, porque o controlador de um notebook pode demorar mais de 100 ms.
@@ -303,7 +303,7 @@ Um movimento é um valor a caminho de outro, calculado no relógio de quadros da
 
 - O GNOME Shell 3.36 tem uma animação própria para janelas do tipo `DIALOG` e nenhuma para `UTILITY`. Os painéis passaram para o segundo tipo, ou haveria dois movimentos ao mesmo tempo.
 - O Mutter não deixa uma janela nova nascer fora da área útil. Por isso um painel parte no máximo 4 px mais perto da barra do que o lugar dele.
-- Sem compositor, com a janela fora da tela ou com as animações desligadas, no dock ou no GNOME (`gtk-enable-animations`), o valor chega na hora.
+- Com a janela fora da tela ou com as animações desligadas, no dock ou no GNOME (`gtk-enable-animations`), o valor chega na hora. Sem compositor, painéis, destaque, última imagem e a barra que se esconde também não se movem; o deslize na barra, as marcas, a lixeira, a capa e a letra continuam.
 - O GTK carrega a librsvg no primeiro ícone simbólico do tema. No tema Adwaita, as abas das preferências também a carregavam, por um botão de opção que nem aparece; `-gtk-icon-source: none` evita isso.
 
 Limites conhecidos: um player que vai embora some na hora, enquanto o resto desliza; em uma lista que rola, a barra de rolagem e o sombreado das pontas ficam sem pintar durante o deslize; e ícones que trocam de ordem passam uns sobre os outros.
