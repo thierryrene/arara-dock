@@ -198,7 +198,7 @@ Falta verificar na sessão real: letra com um player de verdade, um mês de hist
 | Histórico da área de transferência (desligado por padrão) | nada | troca do dono da área de transferência |
 | Ocultação com janela maximizada (`placement.py`) | sinais das janelas, sem timer | mudança de estado, de espaço ou de tamanho de uma janela maximizada. Enquanto ela cobre o dock, o ponteiro é lido a cada 180 ms, porque não há sinal para ele |
 
-Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como os do próprio dock (`icons.py`) e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais. Até a 0.2.0, ligar o histórico da área de transferência ou a área de trabalho ainda a carregava. Com os dois ligados, o dock ocupava 52,0 MiB (PSS) logo depois de aberto e passou a ocupar 47,5, em uma rodada de cada versão no X aninhado. Os botões do player e alguns painéis ainda usam ícones do tema e a carregam quando aparecem.
+Um bloco desligado não chega a ser criado. Os ícones que ficam sempre à vista, como os do próprio dock (`icons.py`) e o × dos cartões, são desenhados em Cairo: o primeiro ícone simbólico do tema fazia o GTK carregar a librsvg, com cerca de 8 MiB de memória residente, 2 deles proporcionais. Até a 0.2.0, ligar o histórico da área de transferência ou a área de trabalho ainda a carregava. Com os dois ligados, o dock ocupava 52,0 MiB (PSS) logo depois de aberto e passou a ocupar 47,5, em uma rodada de cada versão no X aninhado. Na 0.3.0, os botões do player e alguns painéis ainda usavam ícones do tema e a carregavam quando apareciam; desde então nada da interface a carrega, como está em [Movimento, painéis e símbolos](#movimento-painéis-e-símbolos--2026-12-30).
 
 ### Medição
 
@@ -286,3 +286,48 @@ Medidos no mesmo servidor aninhado, com um roteiro temporário que não faz part
 As leituras da tabela são de 2026-12-28, quando a cópia vinha para o processo do dock; hoje ela ocupa a memória do servidor X. A cópia ocupa quatro bytes por pixel; uma janela que enche uma tela 4K ocuparia perto de 32 MiB enquanto durasse o destaque. Isso é uma conta, não uma medida. As janelas do ensaio são desenhos simples, sem GPU. O trabalho do compositor para escurecer a tela não entra nos números.
 
 Nada disso foi medido na sessão real, em telas de alta densidade ou com janelas aceleradas por GPU.
+
+## Movimento, painéis e símbolos · 2026-12-30
+
+### Como funciona, e quando roda
+
+Um movimento é um valor a caminho de outro, calculado no relógio de quadros da janela (`motion.py`). Ele termina sozinho, e em repouso nenhum existe. São três durações: 100 ms para sair, 160 para aparecer e 200 para trocar de lugar.
+
+| Peça | O que a faz trabalhar | O que é feito por quadro |
+| --- | --- | --- |
+| Barra (`shelf.py`) | um lançador ou bloco que entra, sai ou muda de ordem | pinta de novo o que está na barra, mais perto do lugar novo. O layout é feito uma vez só, já no fim do caminho. Uma barra que encolhe guarda a janela no tamanho antigo até terminar: há no máximo uma mudança de tamanho |
+| Painéis, destaque e a barra que se esconde (`widgets.py`, `peek.py`, `dock.py`) | abrir, fechar, esconder e voltar | muda a posição e a opacidade da janela. Quem compõe é o gerenciador de janelas; o dock não pinta nada |
+| Última imagem (`afterimage.py`) | fechar um painel, trocar de tema, uma janela que entra no painel ou sai dele | muda a opacidade de uma cópia feita pelo servidor X. O que fechou já fechou: nenhuma lógica espera pelo movimento |
+| Marcas, contadores e lixeira (`apps.py`, `glass.py`, `icons.py`) | abrir, ganhar o foco, contador novo, lixeira que enche ou esvazia | pinta só aquele ícone |
+| Capa e letra (`widgets.py`) | faixa ou verso novo | pinta só a capa, ou as cinco linhas |
+
+- O GNOME Shell 3.36 tem uma animação própria para janelas do tipo `DIALOG` e nenhuma para `UTILITY`. Os painéis passaram para o segundo tipo, ou haveria dois movimentos ao mesmo tempo.
+- O Mutter não deixa uma janela nova nascer fora da área útil. Por isso um painel parte no máximo 4 px mais perto da barra do que o lugar dele.
+- Sem compositor, com a janela fora da tela ou com as animações desligadas, no dock ou no GNOME (`gtk-enable-animations`), o valor chega na hora.
+- O GTK carrega a librsvg no primeiro ícone simbólico do tema. No tema Adwaita, as abas das preferências também a carregavam, por um botão de opção que nem aparece; `-gtk-icon-source: none` evita isso.
+
+Limites conhecidos: um player que vai embora some na hora, enquanto o resto desliza; em uma lista que rola, a barra de rolagem e o sombreado das pontas ficam sem pintar durante o deslize; e ícones que trocam de ordem passam uns sobre os outros.
+
+### Custo
+
+CPU do processo do dock no X aninhado, com o player à vista: média de 12 repetições, já descontado o que o dock gasta parado no mesmo tempo. Dois temas, Noite e Transparente, em um roteiro temporário que não faz parte da suíte.
+
+| Situação | 0.3.0 | Nova, com animações | Nova, sem animações |
+|---|---:|---:|---:|
+| Um lançador entra ou sai da barra | 8 e 7 ms | 70 e 58 ms | 8 e 5 ms |
+| Um painel abre e fecha | 11 e 10 ms | 20 e 18 ms | 12 e 10 ms |
+
+O deslize é o movimento caro, porque a barra inteira é pintada de novo em cerca de 13 quadros, e o player sozinho custa perto de 1 ms em cada um. Ele só acontece quando um aplicativo abre, fecha ou muda de ordem.
+
+Processo real, configuração padrão, duas rodadas intercaladas de cada versão, no mesmo servidor. Memória em MiB.
+
+| Versão | Estado | CPU (ms por segundo) | Trocas voluntárias/s | RSS | PSS |
+|---|---|---:|---:|---:|---:|
+| 0.3.0 | repouso | 2,8 e 2,6 | 6,0 | 53,5 | 25,2 a 25,4 |
+| Nova | repouso | 3,2 e 2,7 | 6,0 | 53,5 | 25,2 a 25,4 |
+| 0.3.0 | player com uma faixa | — | — | 62 | 27,9 |
+| Nova | player com uma faixa | — | — | 54,2 | 25,7 |
+
+Em repouso, a diferença de CPU é do tamanho da que há entre duas rodadas da mesma versão. A de memória com o player é a librsvg, que não é mais carregada.
+
+Nada disso foi medido na sessão real, em telas de alta densidade ou a mais de 60 quadros por segundo.

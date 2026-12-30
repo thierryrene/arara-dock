@@ -25,9 +25,9 @@ class OrderList(Gtk.Box):
             row = styled(Gtk.Box(spacing=8), 'app-row')
             title = tr(BY_KEY[key].title)
             row.pack_start(line(title), True, True, 0)
-            for symbol, tip, step in (('go-up', tr('Subir {name}'), -1),
-                                      ('go-down', tr('Descer {name}'), 1)):
-                btn = button(symbol, tip.format(name=title),
+            for image, tip, step in (('up', tr('Subir {name}'), -1),
+                                     ('down', tr('Descer {name}'), 1)):
+                btn = button(image, tip.format(name=title),
                              lambda _, k=key, offset=step: self.move(k, offset))
                 btn.set_sensitive(0 <= index + step < len(keys))
                 row.add(btn)

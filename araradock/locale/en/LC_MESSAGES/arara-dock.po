@@ -160,6 +160,7 @@ msgstr "Some preferences were not recognized and went back to their defaults. A 
 
 #: araradock/dock.py
 #: araradock/launcher.py
+#: araradock/settings.py
 msgid "Fechar"
 msgstr "Close"
 

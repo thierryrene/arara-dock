@@ -679,7 +679,7 @@ class Contrast(unittest.TestCase):
     def test_a_selected_row_is_as_strong_as_the_contrast_counts_on(self):
         css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()
         fills = re.findall(r':selected \{[^}]*background: alpha\(@arara_accent,([.\d]+)\)', css)
-        self.assertEqual([float(fill) for fill in fills], [SELECTED] * 2)  # Rows and cards.
+        self.assertEqual([float(fill) for fill in fills], [SELECTED])  # Rows; cards are ringed.
 
     def test_the_curves_keep_their_usual_colours_in_the_shipped_themes(self):
         css = (Path(__file__).resolve().parent.parent/'araradock/theme.css').read_text()

@@ -9,15 +9,19 @@ import cairo
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango
+gi.require_version('GdkPixbuf', '2.0')
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango
+from .afterimage import linger
 from .appearance import tone
 from .core import TOP_PROCESSES, bit_rate, bit_total, decimal_bits
-from .edges import beside, upright
-from .glass import surface, rounded
+from .edges import beside, leading, upright
+from .glass import DEPTH, cast, engrave, surface, rounded
 from .i18n import later, short_date, tr, trn
 from .lyrics import MISSING, Recent, current, fetch, request
 from .media import Players, choose
 from .memory import release_soon
+from .motion import ARRIVE, TRAVEL, Tween
+from .symbols import PAINTS, symbol
 from .themes import look_of
 
 
@@ -39,20 +43,53 @@ def line(text, kind='main', width=None):
     return label
 
 
-def icon(name, size=18):
-    img = Gtk.Image.new_from_icon_name(name + '-symbolic', Gtk.IconSize.BUTTON)
-    img.set_pixel_size(size)
-    return img
-
-
 def button(name, tip, action, size=18):
-    btn = styled(Gtk.Button(image=icon(name, size), tooltip_text=tip), 'action')
+    btn = styled(Gtk.Button(image=symbol(name, size), tooltip_text=tip), 'action')
     btn.get_accessible().set_name(tip)
     btn.connect('clicked', action)
     return btn
 
 
+def warning(parent, text):
+    """A dialog with a sign of our own: that of GTK is an SVG file of the icon theme."""
+    sign = symbol('warning', 48)
+    sign.show()
+    return Gtk.MessageDialog(transient_for=parent, modal=True, text=text, image=sign,
+                             message_type=Gtk.MessageType.WARNING)
+
+
+class Search(Gtk.SearchEntry):
+    """With our own lens and cross, painted where GTK keeps the room for those of the theme."""
+    SIDES = {'search': Gtk.EntryIconPosition.PRIMARY, 'close': Gtk.EntryIconPosition.SECONDARY}
+    NOTHING = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 16, 16)
+    NOTHING.fill(0)
+
+    def __init__(self, hint, **properties):
+        super().__init__(placeholder_text=hint, **properties)
+        self.clear()
+        self.connect_after('changed', self.clear)  # GTK names the cross again at each change.
+        self.connect_after('draw', self.paint)
+
+    def shown(self):
+        return [name for name in self.SIDES if name == 'search' or self.get_text()]
+
+    def clear(self, *_):
+        for name in self.shown():
+            self.set_icon_from_pixbuf(self.SIDES[name], self.NOTHING)
+
+    def paint(self, _, cr):
+        context = self.get_style_context()
+        color = context.get_color(context.get_state())
+        cr.set_source_rgba(color.red, color.green, color.blue, color.alpha * .72)
+        for name in self.shown():
+            area = self.get_icon_area(self.SIDES[name])
+            engrave(cr, PAINTS[name], area.x, area.y + (area.height - 16) / 2, 16)
+
+
 PANEL_GAP = 10  # between the bar and a panel: clear of the bar's shadow, on any edge
+RISE = 4  # how far a panel comes from the side of the bar: window managers allow no more
+GLIDE = 160  # at most, from the place of the panel that closed for it to open
+NEARBY = .25  # seconds between both: a click closes one as it goes down and opens the other after
 
 
 def untold(widget, *_):
@@ -63,40 +100,62 @@ def untold(widget, *_):
 
 class Panel(Gtk.Window):
     """A real transient: GTK 3 popovers can be clipped by a narrow dock."""
+    last = float('-inf'), None  # when one closed, and where it was
+
     def __init__(self, anchor, box, passive=False, narrow=None):
         """narrow(missing) is called for a box that many pixels too wide to fit beside the bar."""
         parent = anchor.get_toplevel()
         super().__init__(transient_for=parent, decorated=False, resizable=False,
                          destroy_with_parent=True, skip_taskbar_hint=True, skip_pager_hint=True)
         self.anchor = anchor
+        self.bounds = self.start = None  # the panel without its shadow, and where it comes from
+        composited = self.get_screen().is_composited()
+        self.margin = DEPTH if composited else 0
+        self.moves = parent.prefs['animations'] and composited
+        self.arrival = Tween(self, self.approach, lambda: self.moves)
         self.set_accept_focus(not passive)
         self.set_focus_on_map(not passive)
         self.set_application(parent.get_application())
-        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        self.set_type_hint(Gdk.WindowTypeHint.UTILITY)  # The Shell unfolds dialogs its own way.
         self.set_keep_above(True)
         self.set_title(tr('Arara • Detalhes'))
         styled(self, 'arara')
         tone(styled(box, 'panel'), look_of(parent.prefs).panel)
         surface(box, parent.prefs, panel=True)
+        if self.moves:
+            styled(box, 'motion')
+        for side in ('start', 'end', 'top', 'bottom'):
+            getattr(box, 'set_margin_' + side)(self.margin)
         if self.get_screen().get_rgba_visual():
             self.set_visual(self.get_screen().get_rgba_visual())
         self.add(box)
         if narrow and upright(parent.prefs['edge']):
             box.show_all()  # What is hidden has no width.
-            missing = self.get_preferred_width()[1] - parent.beside_width()
+            missing = self.get_preferred_width()[1] - 2*self.margin - parent.beside_width()
             if missing > 0:
                 narrow(missing)
         self.connect('size-allocate', self.place)
+        self.connect('realize', self.prepare)
+        self.connect('draw', self.draw_shadow)
         self.connect("focus-out-event", self.dismiss)
         self.connect('key-press-event', self.key)
-        self.handler = anchor.connect('destroy', lambda *_: self.destroy())
+        self.handler = anchor.connect('destroy', lambda *_: Gtk.Window.destroy(self))
         # Beside the bar and centred on the tile, as its tooltip: that would cover the panel.
         self.hush = anchor.connect('query-tooltip', untold)
         self.connect('destroy', self.cleanup)
         self.show_all()
+        self.arrival.to(1, ARRIVE)
         anchor.trigger_tooltip_query()  # One may be there already.
         if not passive:
             self.present()
+
+    def destroy(self):
+        """Closed at once for everyone; only its looks linger."""
+        if self.get_mapped():
+            if self.moves:
+                linger(self, self.arrival.value)
+            Panel.last = time.monotonic(), self.bounds
+        super().destroy()
 
     def cleanup(self, *_):
         for handler in (self.handler, self.hush):
@@ -123,13 +182,50 @@ class Panel(Gtk.Window):
     def place(self, widget, rect):
         owner = self.get_transient_for()
         area = owner.workarea()
-        x, y = owner.get_position()
+        # Not where the X server last saw it, which is late when the bar has just changed its size.
+        x, y = (at - owner.margin for at in owner.bounds[:2])
         dx, dy = self.anchor.translate_coordinates(owner, 0, 0) or (0, 0)
         tile = (x + dx, y + dy, self.anchor.get_allocated_width(),
                 self.anchor.get_allocated_height())
+        margin, edge = self.margin, owner.prefs['edge']
+        size = rect.width - 2*margin, rect.height - 2*margin
         # The bounds are the visible bar, not its shadow margin.
-        self.move(*beside(owner.prefs['edge'], owner.bounds, tile, (rect.width, rect.height),
-                          PANEL_GAP, (area.x, area.y, area.width, area.height)))
+        self.bounds = (*beside(edge, owner.bounds, tile, size, PANEL_GAP,
+                               (area.x, area.y, area.width, area.height)), *size)
+        self.input_shape_combine_region(  # Clicks on the shadow reach what is behind.
+            cairo.Region(cairo.RectangleInt(margin, margin, *size)))
+        if self.start is None:
+            self.start = self.departure(edge)
+        self.approach(self.arrival.value)
+
+    def departure(self, edge):
+        """How far from its place it starts: by the bar, or where another panel has just closed."""
+        when, last = Panel.last
+        side = upright(edge)
+        if last and time.monotonic() - when < NEARBY:
+            step = last[side] - self.bounds[side] + (last[side+2] - self.bounds[side+2]) / 2
+            step = max(-GLIDE, min(GLIDE, step))
+            return (0, step) if side else (step, 0)
+        step = -RISE if leading(edge) else RISE
+        return (step, 0) if side else (0, step)
+
+    def prepare(self, *_):
+        """For the window manager, too, the shadow is not part of the panel."""
+        self.get_window().set_shadow_width(*[self.margin] * 4)
+        self.approach(self.arrival.value)
+
+    def approach(self, part):
+        """That much of the way there, and as much in sight. The compositor does it all."""
+        if self.get_window():
+            self.get_window().set_opacity(part)
+        self.move(*(round(at - self.margin + step*(1-part))
+                    for at, step in zip(self.bounds, self.start)))
+
+    def draw_shadow(self, _, cr):
+        if self.margin:
+            corners = self.get_transient_for().prefs['corners']
+            cast(cr, self.margin, self.margin, *self.bounds[2:], min(corners, 16))
+        return False
 
 
 def panel_open():
@@ -708,23 +804,37 @@ class Network(Gtk.Button):
 
 
 def artwork(area, cr, owner):
+    """The cover, over the one before it while they change places."""
     size = area.get_allocated_width()
     cr.scale(size / 100, size / 100)
     rounded(cr, 0, 0, 100, 100, min(12, 1200 / size))
     cr.clip()
+    part = owner.turn.value
+    if part < 1:
+        face(cr, owner.faded)
+        cr.push_group()
+    face(cr, owner.pixbuf)
+    if part < 1:
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(part)
+
+
+def face(cr, pixbuf):
+    """A cover, or a picture of our own where there is none, on a square of 100."""
     gradient = cairo.LinearGradient(15, 0, 72, 100)
     gradient.add_color_stop_rgb(0, 1, .63, .36)
     gradient.add_color_stop_rgb(.52, .98, .24, .42)
     gradient.add_color_stop_rgb(1, .42, .14, .65)
     cr.set_source(gradient)
     cr.paint()
-    if owner.pixbuf:
-        p = owner.pixbuf
-        w, h = p.get_width(), p.get_height()
+    if pixbuf:
+        w, h = pixbuf.get_width(), pixbuf.get_height()
         ratio = 100 / min(w, h)
+        cr.save()
         cr.scale(ratio, ratio)
-        Gdk.cairo_set_source_pixbuf(cr, p, (min(w, h) - w) / 2, (min(w, h) - h) / 2)
+        Gdk.cairo_set_source_pixbuf(cr, pixbuf, (min(w, h) - w) / 2, (min(w, h) - h) / 2)
         cr.paint()
+        cr.restore()
     else:
         cr.set_source_rgba(1, 1, 1, .94)
         cr.set_line_width(6)
@@ -733,6 +843,23 @@ def artwork(area, cr, owner):
             cr.move_to(20 + x * 12, 50 - height / 2)
             cr.rel_line_to(0, height)
         cr.stroke()
+
+
+class Verses(Gtk.Box):
+    """Rows that rise to their place when the song reaches the next one."""
+    PITCH = 18  # about the height of a row
+
+    def __init__(self, moves):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        self.climb = Tween(self, lambda _: self.queue_draw(), moves)
+
+    def rise(self):
+        self.climb.value = 1
+        self.climb.to(0, TRAVEL)
+
+    def do_draw(self, cr):
+        cr.translate(0, self.climb.value * self.PITCH)
+        return Gtk.Box.do_draw(self, cr)
 
 
 def clock(seconds):
@@ -747,6 +874,8 @@ class Music(Gtk.Box):
         self.set_no_show_all(True)
         self.player = self.pop = self.pixbuf = self.url = None
         self.cover_ticket = None
+        self.faded = None  # the cover before this one
+        self.turn = Tween(self, self.show_cover, self.moving, 1)
         styled(self, 'media')
         self.anchor = styled(Gtk.Button(tooltip_text=tr('Em reprodução')), 'tile')
         contents = Gtk.Box(spacing=10)
@@ -803,15 +932,15 @@ class Music(Gtk.Box):
 
     def controls(self, container, size):
         buttons = {}
-        for action, image, label in [('Previous', 'skip-backward', tr('Anterior')),
-                                     ('PlayPause', 'start', tr('Reproduzir')),
-                                     ('Next', 'skip-forward', tr('Próxima'))]:
-            btn = button('media-playback-start' if action == 'PlayPause' else 'media-' + image,
-                         label, lambda _, cmd=action: self.player and self.player.send(cmd), size)
+        for action, image, label in [('Previous', 'previous', tr('Anterior')),
+                                     ('PlayPause', 'play', tr('Reproduzir')),
+                                     ('Next', 'next', tr('Próxima'))]:
+            btn = button(image, label,
+                         lambda _, cmd=action: self.player and self.player.send(cmd), size)
             btn.set_valign(Gtk.Align.CENTER)
+            btn.icon_name = image
             if action == 'PlayPause':
                 styled(btn, 'play')
-                btn.icon_name = 'media-playback-start'
             container.add(btn)
             buttons[action] = btn
         return buttons
@@ -821,9 +950,9 @@ class Music(Gtk.Box):
             return
         playing = self.player.status == 'Playing'
         toggle = buttons['PlayPause']
-        name = 'media-playback-pause' if playing else 'media-playback-start'
+        name = 'pause' if playing else 'play'
         if name != toggle.icon_name:
-            toggle.set_image(icon(name, size))
+            toggle.set_image(symbol(name, size))
             toggle.icon_name = name
         tip = tr('Pausar') if playing else tr('Reproduzir')
         toggle.set_tooltip_text(tip)
@@ -880,12 +1009,27 @@ class Music(Gtk.Box):
                 self.load_lyrics()
             self.progress()
 
-    def load_cover(self, url):
-        self.url, self.pixbuf = url, None
-        ticket = self.cover_ticket = object()
-        self.queue_draw()
+    def moving(self):
+        return getattr(self.get_toplevel(), 'prefs', {}).get('animations', False)
+
+    def show_cover(self, part):
+        self.cover.queue_draw()
         if self.pop:
             self.large.queue_draw()
+        if part == 1:
+            self.faded = None
+
+    def change_cover(self, pixbuf):
+        """One that comes while the last one still fades takes the place of what it fades to."""
+        if not self.turn.running:
+            self.faded, self.turn.value = self.pixbuf, 0
+        self.pixbuf = pixbuf
+        self.turn.to(1, TRAVEL)
+
+    def load_cover(self, url):
+        self.url = url
+        ticket = self.cover_ticket = object()
+        self.change_cover(None)
         if self.loading:
             self.loading.cancel()
         if not url:
@@ -916,10 +1060,7 @@ class Music(Gtk.Box):
 
         def loaded(pixbuf):
             if ticket is self.cover_ticket:
-                self.pixbuf = pixbuf
-                self.cover.queue_draw()
-                if self.pop:
-                    self.large.queue_draw()
+                self.change_cover(pixbuf)
 
         if self.loader is None:
             from concurrent.futures import ThreadPoolExecutor
@@ -930,8 +1071,7 @@ class Music(Gtk.Box):
         """A fixed area: the lines around the current one, or a scroll with untimed lyrics."""
         stack = styled(Gtk.Stack(), 'lyrics')
         stack.set_size_request(260, 128)
-        rows = column(2)
-        rows.set_valign(Gtk.Align.CENTER)
+        rows = self.verses = Verses(self.moving)
         self.lyric_lines = []
         for offset in range(-2, 3):
             label = styled(Gtk.Label(width_chars=1, max_width_chars=1),
@@ -1017,6 +1157,8 @@ class Music(Gtk.Box):
         index = current(self.synced, position)
         if index == self.lyric_index:
             return
+        if self.lyric_index is not None and index == self.lyric_index + 1:
+            self.verses.rise()
         self.lyric_index = index
         texts = [self.synced[i][1] if 0 <= i < len(self.synced) else ''
                  for i in range(index - 2, index + 3)]

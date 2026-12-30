@@ -26,7 +26,8 @@ from araradock.batterytile import Battery
 from araradock.clocktile import Clock, until_next_minute
 from araradock.showdesktop import ShowDesktop
 from araradock.workspaces import Workspaces
-from araradock.core import MAX_FOLDERS, Process, Traffic, bit_rate, dock_width, overlaps, validate
+from araradock.core import (CARD, MAX_FOLDERS, SOLO_THUMBNAIL, THUMBNAIL, Process, Traffic, bit_rate,
+                            dock_width, overlaps, validate)
 from araradock.widgets import column, line, popup, system_lines
 from araradock.registry import KEYS
 from araradock.settings import monitor_id
@@ -47,6 +48,8 @@ from .render import capture, glass_preview
 from .apps_grid import AppsGrid
 from .floating import Floating
 from .languages import Languages
+from .moving_icons import MovingIcons
+from .moving_panels import MovingPanels
 from .own_icons import OwnIcons
 from .portraits import Portraits, pixels
 from .side_edges import SideEdges
@@ -59,8 +62,8 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, ThemedPanels,
-                 unittest.TestCase):
+class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIcons, Portraits,
+                 SideEdges, ThemedPanels, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -724,6 +727,7 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
         self.frame(.5)
         rebuilt = next(b for b in dock.apps.launchers() if b.group_key == tile.group_key)
         self.assertEqual(rebuilt.rise, rise)
+        settle(300)  # The launchers that changed places glide there first.
         self.assertEqual(self.window_pixels(), self.redrawn())
 
     def held(self):
@@ -761,7 +765,7 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
                 # The other widgets keep their width: what is left shows about three tiles.
                 view = apps.get_parent()
                 spare = dock.shelf.get_allocated_width() - view.get_allocated_width()
-                with patch('araradock.dock.dock_width', return_value=spare + 180):
+                with patch('araradock.shelf.dock_width', return_value=spare + 180):
                     dock.shelf.queue_resize()
                     settle(300)
                     scroll = view.get_parent().get_hadjustment()
@@ -1981,7 +1985,8 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
                 canvas = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
                 panel.draw(cairo.Context(canvas))
                 canvas.flush()
-                at = height // 2 * canvas.get_stride() + 8 * 4  # In the padding: only the body.
+                # In the padding: only the body.
+                at = height // 2 * canvas.get_stride() + (panel.margin + 8) * 4
                 bodies.append(bytes(canvas.get_data())[at:at+3])
                 capture(panel, '%s-%s' % (type(panel).__name__, theme))
                 panel.destroy()
@@ -2641,8 +2646,7 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
             settle(200)
             self.assertTrue(tile.get_visible())
             self.assertEqual(tile.label.get_text(), '8%')
-            self.assertEqual(tile.image.get_icon_name()[0],
-                             'battery-caution-charging-symbolic')
+            self.assertEqual(tile.shown, (8, 'Charging'))
             self.assertEqual(tile.get_tooltip_text(), 'Bateria: 8% · carregando')
 
     def test_show_desktop_and_workspaces(self):
@@ -2841,13 +2845,13 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
         music.expand()
         self.addCleanup(lambda: music.pop and music.pop.destroy())
         settle()
-        image = music.full_buttons['PlayPause'].get_image()
-        self.assertEqual(image.get_icon_name()[0], 'media-playback-pause-symbolic')
+        self.assertEqual(music.full_buttons['PlayPause'].icon_name, 'pause')
+        image = music.full_buttons['PlayPause'].get_child()
         with patch.object(music.source, 'remove_all', wraps=music.source.remove_all) as cleared:
             music.refresh()
             music.refresh()
             cleared.assert_not_called()
-            self.assertIs(music.full_buttons['PlayPause'].get_image(), image)
+            self.assertIs(music.full_buttons['PlayPause'].get_child(), image)
             fraction = music.bar.get_fraction()
             self.assertAlmostEqual(fraction, 54 / 192)
             player.elapsed = lambda: None  # Position still on its way.
@@ -3510,6 +3514,7 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
         box.get_allocated_height.return_value = height
         box.get_scale_factor.return_value = 1
         box.get_screen.return_value.is_composited.return_value = True
+        box.body.side_effect = lambda: (0, 0, width, box.get_allocated_height())
         surface(widget, prefs)
         handlers = dict(call.args for call in widget.connect.call_args_list)
 
@@ -3605,7 +3610,14 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
             self.assertEqual(cards[4].get_allocation().x, cards[0].get_allocation().x)
             self.assertEqual(cards[3].get_allocation().y, cards[0].get_allocation().y)
             self.assertTrue(view.search.get_visible())
+            self.assertFalse(view.name.get_visible())  # One row: the search and the count.
+            self.assertEqual(view.search.get_allocation().y, view.count.get_allocation().y
+                             + (view.count.get_allocation().height
+                                - view.search.get_allocation().height) // 2)
             self.assertEqual(view.count.get_text(), '6 janelas')
+            self.assertEqual((cards[0].area.get_allocated_width(),
+                              cards[0].area.get_allocated_height()), THUMBNAIL)
+            self.assertEqual({card.get_allocated_width() for card in cards}, {CARD})
             self.assertEqual([card.note for card in cards],
                              [None, None, 'Minimizada', 'Em outro espaço', None, None])
             self.assertEqual([bool(card.shot) for card in cards],
@@ -3645,6 +3657,10 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
                 widget.forall(lambda child: found.extend(images(child)))
             return found
 
+        dock.music.registry.players = {'demo': self.fake_player()}
+        dock.music.refresh()
+        settle()
+        self.assertTrue(dock.music.get_mapped())
         self.assertEqual(images(dock.shelf), [])
         with patch.object(apps, 'live', return_value=self.fake_windows(2)), \
                 patch('araradock.preview.Camera.capture', side_effect=self.thumbnail):
@@ -3653,6 +3669,21 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
             settle(200)
             self.assertEqual(len(view.cards.get_children()), 2)
             self.assertEqual(images(view), [])
+
+    def test_preview_cards_without_a_header(self):
+        apps = self.dock.apps
+        button = apps.get_children()[0]
+        for count, frame in ((1, SOLO_THUMBNAIL), (3, THUMBNAIL)):
+            with patch.object(apps, 'live', return_value=self.fake_windows(count)), \
+                    patch('araradock.preview.Camera.capture', side_effect=self.thumbnail):
+                view = Overview(apps, button, True)
+                self.addCleanup(view.destroy)
+                settle(300)
+                self.assertFalse(view.head.get_visible())
+                card = view.cards.get_children()[0]
+                self.assertEqual((card.area.get_allocated_width(),
+                                  card.area.get_allocated_height()), frame)
+                view.destroy()
 
     def test_preview_card_close_button(self):
         apps = self.dock.apps
@@ -3682,6 +3713,18 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
             view.listing.select_row(card)
             self.assertEqual(view.close_hint(card), 'Fechar janela')  # Another app has the keys.
             self.assertTrue(all(shut(c).get_mapped() for c in view.cards.get_children()))
+            settle(200)  # The fade.
+
+            def opacity(widget):
+                context = widget.get_style_context()
+                return context.get_property('opacity', context.get_state())
+            # In sight on the chosen card only, but in place on all of them. In a panel that the
+            # pointer has only opened, nothing is chosen yet.
+            self.assertEqual([opacity(shut(c)) for c in view.cards], [0, 0, 0])
+            view.box.get_style_context().remove_class('passive')
+            settle(200)
+            self.assertEqual([opacity(shut(c)) for c in view.cards], [0, 1, 0])
+            view.box.get_style_context().add_class('passive')
             with patch.object(apps, 'close_window') as close, \
                     patch.object(apps, 'activate') as activate:
                 shut(card).clicked()
@@ -3775,8 +3818,13 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
     def peeking(self, windows, passive=True, place=(300, 400, 500, 300)):
         """An open panel over simulated windows, and the calls that read one at full size."""
         apps = self.dock.apps
+        self.until(lambda: not apps.pending)
         button = apps.get_children()[0]
         button.xids = tuple(window.get_xid() for window in windows)
+        # They are not in the bar: reading its list again would close their panel.
+        listing = patch.object(apps, 'schedule', lambda *_: None)
+        listing.start()
+        self.addCleanup(listing.stop)
         self.dock.get_display().get_default_seat().get_pointer().warp(
             self.dock.get_screen(), 5, 1000)  # The real pointer must not take part.
 
@@ -3792,7 +3840,8 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
         apps.overview = view = Overview(apps, button, passive)
         self.addCleanup(view.destroy)
         self.until(lambda: view.cards.get_children()
-                   and view.cards.get_children()[-1].get_allocated_width() > 100)
+                   and view.cards.get_children()[-1].get_allocated_width() > 100
+                   and not view.arrival.running)  # It looks for the real pointer on its way.
         settle(150)
         return view, calls
 
@@ -3826,7 +3875,8 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
         peek = view.peek
         self.assertEqual((peek.veil, peek.timer, peek.refresher, peek.handlers),
                          (None, None, None, []))
-        self.assertFalse([w for w in Gtk.Window.list_toplevels() if isinstance(w, Veil)])
+        # One that was there fades, and then the picture of the window goes with it.
+        self.until(lambda: not [w for w in Gtk.Window.list_toplevels() if isinstance(w, Veil)], 1000)
 
     def test_highlight_starts_switches_and_ends(self):
         view, portrait = self.peeking(self.watched_windows(3))
@@ -3850,7 +3900,7 @@ class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, 
         settle(100)
         capture(veil, 'peek')
 
-        self.aim(view, 0, dx=1.01)  # The gap next to a card still belongs to it.
+        self.aim(view, 0, dx=1.004)  # The gap next to a card still belongs to it.
         self.assertEqual((peek.target, peek.timer), (1, None))
         self.aim(view, 1)
         self.assertIs(peek.veil, veil)  # No blink on the way to the next card.

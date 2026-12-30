@@ -93,7 +93,7 @@ window.arara { background: transparent; }
     background-image: linear-gradient(to bottom, #ffffff, #d6e7f9);
     box-shadow: 0 2px 4px alpha(#081733,.26), inset 0 1px 0 white;
 }
-.arara button.play image, .arara button.play image:backdrop { color: #203453; }
+.arara button.play, .arara button.play:backdrop { color: #203453; }
 .arara button.play:hover { background-image: linear-gradient(to bottom, #fff, #fff); }
 .arara button.play:active { background-image: linear-gradient(to bottom, #c2d8f2, #e4f2ff); }
 .arara .panel button.play { padding: 14px; }
@@ -129,22 +129,38 @@ window.arara { background: transparent; }
 .arara .panel .results row:selected:hover { box-shadow: inset 0 0 0 1px alpha(@arara_accent,.8); }
 .arara .panel .results row:selected .minor { opacity: 1; }
 .arara .panel .choice { padding: 9px 11px; min-height: 22px; }
-/* Window previews: the same selection as the rows, with a ring a thumbnail cannot hide. */
+/* Window previews: the panel is closer around its cards, which are all alike inside. */
+.arara .panel.previews { padding: 10px; }
 .arara .panel .cards { background: transparent; color: inherit; }
-.arara .panel .cards flowboxchild { color: inherit; border-radius: 8px; padding: 0; border: 2px solid transparent; }
-.arara .panel .cards flowboxchild:hover { background: alpha(currentColor,.08); }
-.arara .panel .cards flowboxchild:selected { background: alpha(@arara_accent,.22); border-color: @arara_accent; }
-.arara .panel .card { padding: 6px; }
-.arara .panel .cards button.shut {
-    padding: 4px; margin: 3px; border-radius: 50%; color: white;
-    background-color: alpha(#09172b,.66);
+.arara .panel .cards flowboxchild { color: inherit; border-radius: 8px; padding: 0; border: 0; }
+.arara .panel .cards flowboxchild:hover { background: alpha(currentColor,.09); }
+.arara .panel .cards flowboxchild:selected {
+    background: alpha(currentColor,.10); box-shadow: inset 0 0 0 2px @arara_accent;
 }
-/* On the card in use it stands out over any thumbnail, light or dark. */
+.arara .panel .card { padding: 8px; }
+.arara .panel .cards .title { font-size: 13px; font-weight: 600; }
+.arara .panel .cards .title.main { font-weight: 800; }
+.arara .panel .cards .dot { font-size: 11px; }
+/* Out of sight but in place: it can be clicked and reached by keyboard all the same. */
+.arara .panel .cards flowboxchild button.shut {
+    min-width: 22px; min-height: 22px; padding: 0; border-radius: 50%; opacity: 0;
+    color: inherit; background-color: alpha(currentColor,.14);
+}
 .arara .panel .cards flowboxchild:hover button.shut, .arara .panel .cards flowboxchild:selected button.shut {
-    padding: 6px; background-color: #09172b; box-shadow: inset 0 0 0 2px alpha(white,.9);
+    opacity: 1;
 }
+.arara .panel .cards flowboxchild:hover .dot, .arara .panel .cards flowboxchild:selected .dot { opacity: 0; }
 .arara .panel .cards flowboxchild button.shut:hover, .arara .panel .cards flowboxchild button.shut:focus {
-    background-color: #c2403b;
+    color: white; background-color: #c2403b; opacity: 1;
+}
+/* Opened by the pointer, nothing in it is chosen until the pointer is on it. */
+.arara .panel.passive .cards flowboxchild:selected { background: transparent; box-shadow: none; }
+.arara .panel.passive .cards flowboxchild:selected:hover { background: alpha(currentColor,.09); }
+.arara .panel.passive .cards flowboxchild:selected:not(:hover) button.shut { opacity: 0; }
+.arara .panel.passive .cards flowboxchild:selected:not(:hover) .dot { opacity: 1; }
+.arara .motion .cards flowboxchild, .arara .motion .cards flowboxchild button.shut,
+.arara .motion .cards .dot, .arara .motion .results row {
+    transition: background-color 130ms ease, opacity 130ms ease;
 }
 /* The highlighted window on the screen: the colour of its outline, and what dims the rest. */
 window.arara.peek { color: @arara_spotlight; background-color: alpha(black,.45); }
@@ -154,7 +170,6 @@ window.arara.peek { color: @arara_spotlight; background-color: alpha(black,.45);
     border: 1px solid alpha(currentColor,.22); background: alpha(currentColor,.06); color: inherit;
     caret-color: currentColor; box-shadow: none; border-radius: 7px; padding: 3px 12px;
 }
-.arara .panel .search image { opacity: .72; }
 /* Fainter than a row: the field under it is already a little closer to the text. */
 .arara .panel .search selection { background-color: alpha(@arara_accent,.18); color: inherit; }
 .arara .panel .search:focus { border-color: @arara_accent; }
@@ -170,6 +185,11 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
     border-radius: 10px 10px 0 0; box-shadow: none;
 }
 .arara-header .title { font-size: 17px; font-weight: 800; color: #1a314b; }
+.arara-header button.action {
+    color: #264766; background: transparent; border: 0; box-shadow: none; border-radius: 50%;
+    min-width: 28px; min-height: 28px; padding: 0;
+}
+.arara-header button.action:hover { background: alpha(#264766,.12); }
 .arara-header button.apply {
     background: #136ed2;
     color: white; text-shadow: none; border-radius: 6px;
@@ -192,6 +212,8 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
     box-shadow: 0 1px 4px rgba(24,58,91,.18);
 }
 .preferences .segmented label { color: inherit; font-weight: 700; }
+/* Never drawn, but GTK would load it from an SVG file, and a whole library with it. */
+.preferences .segmented radio { -gtk-icon-source: none; }
 .preferences .sheet {
     border-radius: 9px; border: 1px solid #dce5ee; padding: 12px 17px;
     background: rgba(255,255,255,.88); color: #162a41;

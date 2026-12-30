@@ -3,15 +3,11 @@ import threading
 from pathlib import Path
 from .widgets import BATTERY, Gtk, GLib, line, styled
 from .core import battery
+from .glass import glyph
 from .i18n import tr
+from .symbols import battery as drawing
 
 INTERVAL = 60  # seconds
-
-
-def icon_name(percent, status):
-    level = ('caution' if percent <= 10 else 'low' if percent <= 30
-             else 'good' if percent <= 80 else 'full')
-    return f'battery-{level}{"-charging" if status == "Charging" else ""}-symbolic'
 
 
 class Battery(Gtk.Box):
@@ -22,7 +18,7 @@ class Battery(Gtk.Box):
             self.set_spacing(0)
         styled(self, 'battery')
         self.system, self.shown, self.reader, self.alive = system, None, None, True
-        self.image = Gtk.Image(pixel_size=20)
+        self.image = glyph(lambda cr: drawing(cr, self.shown[0], self.shown[1] == 'Charging'), 20)
         self.label = line('', 'number')
         self.label.set_width_chars(4)  # Fits "100%".
         self.label.set_xalign(.5 if narrow else 0)
@@ -50,7 +46,7 @@ class Battery(Gtk.Box):
             self.hide()
             return False
         percent, status = reading
-        self.image.set_from_icon_name(icon_name(percent, status), Gtk.IconSize.LARGE_TOOLBAR)
+        self.image.queue_draw()
         self.label.set_text(f'{percent}%')
         text = tr('Bateria: {percent}%').format(percent=percent)
         if status in BATTERY:

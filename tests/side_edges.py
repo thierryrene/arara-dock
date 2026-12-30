@@ -1,4 +1,5 @@
 """Component tests of the dock as a column, on the left and right edges of the screen."""
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -141,14 +142,16 @@ class SideEdges:
                          ['0b', '800b', '1.6k', '10k', '1.0m', '9.6m', '10m', '1.0g', '16m', '4000g'])
 
     def opened(self, tile, view):
-        """Wait for a panel to be where it stays, and return its rectangle."""
+        """Wait for a panel to be where it stays, and return its rectangle without the shadow."""
         self.addCleanup(view.destroy)
-        spots = []
+        spots, margin = [], view.margin
 
         def still():
-            spots.append((*view.get_position(), *view.get_size()))
+            (left, top), (width, height) = view.get_position(), view.get_size()
+            spots.append((left + margin, top + margin, width - 2*margin, height - 2*margin))
             return view.get_mapped() and len(spots) > 10 and len(set(spots[-10:])) == 1
         self.until(still)
+        self.assertEqual(spots[-1], view.bounds)
         return spots[-1]
 
     def test_side_panels_open_beside_their_tile(self):
@@ -578,7 +581,7 @@ class SideEdges:
                     self.until(lambda: self.tooltip() is None)
                     x, y = tile.translate_coordinates(dock, tile.get_allocated_width() // 2,
                                                       tile.get_allocated_height() // 2)
-                    x, y = x + dock.get_position()[0], y + dock.get_position()[1]
+                    x, y = (at + start - dock.margin for at, start in zip((x, y), dock.bounds))
                     asked = []
                     handler = tile.connect('query-tooltip', lambda *_: asked.append(1))
                     pointer.warp(dock.get_screen(), x, y)
@@ -594,8 +597,13 @@ class SideEdges:
                         self.until(lambda: len(asked) > count)
                         self.assertIsNone(self.tooltip())
                     panel().destroy()
-                    pointer.warp(dock.get_screen(), x + 1, y)
-                    self.until(self.tooltip)  # Back once the panel is closed.
+                    # Back once the panel is closed. Half a second after the last tooltip went, GTK
+                    # also drops one that is about to come, but a hand does not move only once.
+                    for step in (1, 2):
+                        pointer.warp(dock.get_screen(), x + step, y)
+                        late = time.monotonic() + .8
+                        self.until(lambda: self.tooltip() or time.monotonic() > late)
+                    self.assertTrue(self.tooltip())
                     tile.disconnect(handler)
             windows.stop()
 
@@ -612,9 +620,10 @@ class SideEdges:
                     self.until(lambda: tooltip() is None)
                     x, y = tile.translate_coordinates(dock, tile.get_allocated_width() // 2,
                                                       tile.get_allocated_height() // 2)
-                    left, top = dock.get_position()
+                    left, top = (at - dock.margin for at in dock.bounds[:2])
                     pointer.warp(dock.get_screen(), left + x, top + y)
                     self.until(tooltip)
+                    self.idle()  # It shows with the size of the last one for a moment.
                     window = tooltip()
                     _, tip_x, tip_y = window.get_window().get_origin()
                     width, height = window.get_size()

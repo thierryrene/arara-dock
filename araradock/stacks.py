@@ -47,7 +47,7 @@ class StackPanel(Panel):
         box = column(8)
         box.set_size_request(320, -1)
         head = Gtk.Box(spacing=8)
-        self.back = button('go-previous', tr('Voltar'), self.leave_folder)
+        self.back = button('back', tr('Voltar'), self.leave_folder)
         self.back.set_no_show_all(True)
         head.add(self.back)
         # It takes whatever the width of the panel leaves: a small natural width keeps the panel
@@ -290,10 +290,10 @@ class FolderList(Gtk.Box):
             label = line(name, width=30)
             label.set_tooltip_text(readable(path))
             row.pack_start(label, True, True, 0)
-            for symbol, tip, step in [('go-up', tr('Subir {name}'), -1),
-                                      ('go-down', tr('Descer {name}'), 1),
-                                      ('list-remove', tr('Desafixar {name}'), 0)]:
-                btn = button(symbol, tip.format(name=name),
+            for image, tip, step in [('up', tr('Subir {name}'), -1),
+                                     ('down', tr('Descer {name}'), 1),
+                                     ('remove', tr('Desafixar {name}'), 0)]:
+                btn = button(image, tip.format(name=name),
                              lambda _, ix=index, offset=step: self.move(ix, offset))
                 btn.set_sensitive(0 <= index + step < len(self.paths))
                 row.add(btn)
