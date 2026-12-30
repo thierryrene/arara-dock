@@ -1,7 +1,7 @@
 import unittest
 
-from araradock.launcher import (REPEAT_MS, SESSION_MS, Attention, Wheel, forget, menu_model,
-                                new_window_action, recent, shorten, touch)
+from araradock.launcher import (REPEAT_MS, SESSION_MS, Attention, Places, Wheel, forget,
+                                menu_model, new_window_action, place, recent, shorten, touch)
 
 
 class History(unittest.TestCase):
@@ -94,6 +94,60 @@ class Menu(unittest.TestCase):
     def test_titles_are_shortened(self):
         self.assertEqual(shorten('a\n  b'), 'a b')
         self.assertEqual(len(shorten('x' * 100)), 48)
+
+
+class Moving(unittest.TestCase):
+    WINDOWS = [(1, 'Um', False), (2, 'Dois', False)]
+
+    def move(self, places, windows=WINDOWS):
+        items = menu_model([], windows, places=places)
+        return next((i for i in items if i.kind == 'submenu'), None)
+
+    def test_nowhere_to_go(self):
+        for places in (Places(), Places(('',), 0, ('A',), 0, False)):
+            self.assertIsNone(self.move(places))
+        self.assertIsNone(self.move(Places(('', ''), 0), windows=[]))
+
+    def test_workspaces_monitors_and_everywhere(self):
+        found = self.move(Places(('', 'Casa'), 0, ('', 'DELL'), 1, False))
+        self.assertEqual(found.label, 'Mover 2 janelas para')
+        self.assertEqual([(i.kind, i.label, i.mark) for i in found.sub], [
+            ('space', 'Espaço 1', True), ('space', 'Casa', False), ('separator', '', None),
+            ('monitor', 'Monitor 1', False), ('monitor', 'Monitor 2 · DELL', True),
+            ('separator', '', None), ('everywhere', 'Todos os espaços', False)])
+        self.assertEqual((found.sub[1].arg, found.sub[-1].arg), (((1, 2), 1), ((1, 2), True)))
+
+    def test_only_monitors_and_a_single_window(self):
+        found = self.move(Places(('',), 0, ('', ''), None, False), windows=self.WINDOWS[:1])
+        self.assertEqual(found.label, 'Mover janela para')
+        self.assertEqual([(i.kind, i.mark) for i in found.sub],
+                         [('monitor', False), ('monitor', False)])
+
+    def test_order_of_the_menu(self):
+        items = menu_model([('a', 'Ação')], self.WINDOWS, 'pin', True, Places(('', ''), None),
+                           [('file:///a', 'a', '~')])
+        self.assertEqual([i.label or i.kind for i in items], [
+            'Ação', 'Arquivos recentes', 'separator', 'Um', 'Dois', 'Mover 2 janelas para',
+            'separator', 'Nova janela', 'Fixar no dock', 'separator', 'Fechar todas'])
+        self.assertEqual(items[1].sub[0][:3], ('recent', 'a', 'file:///a'))
+        self.assertEqual(items[1].sub[0].tip, '~')
+
+
+class Placing(unittest.TestCase):
+    LEFT, RIGHT = (0, 30, 1000, 770), (1000, 0, 2000, 1100)
+
+    def test_keeps_size_and_relative_place(self):
+        self.assertEqual(place((0, 30, 400, 300), self.LEFT, self.RIGHT), (1000, 0, 400, 300))
+        self.assertEqual(place((600, 500, 400, 300), self.LEFT, self.RIGHT), (2600, 800, 400, 300))
+        self.assertEqual(place((300, 265, 400, 300), self.LEFT, self.RIGHT), (1800, 400, 400, 300))
+
+    def test_shrinks_only_what_does_not_fit(self):
+        self.assertEqual(place((1500, 100, 1600, 600), self.RIGHT, self.LEFT)[::2], (0, 1000))
+        self.assertEqual(place((1500, 100, 1600, 600), self.RIGHT, self.LEFT)[3], 600)
+
+    def test_outside_the_work_area_is_brought_in(self):
+        self.assertEqual(place((-200, 900, 400, 300), self.LEFT, self.RIGHT), (1000, 800, 400, 300))
+        self.assertEqual(place((0, 30, 1000, 770), self.LEFT, self.RIGHT), (1000, 0, 1000, 770))
 
 
 class Urgency(unittest.TestCase):

@@ -1,5 +1,6 @@
 """X11 task list and local desktop entries. No Plank or browser profile access."""
 import os
+from collections import namedtuple
 import gi
 gi.require_version('Wnck', '3.0')
 from gi.repository import Gio, GLib, Wnck
@@ -20,7 +21,11 @@ from .bouncer import Bouncer
 from .edges import level, upright
 from .lens import eased, largest, slot
 from .i18n import tr, trn
-from . import launcher
+from .placement import monitor_of
+from .gsettings import stored
+from . import launcher, recents
+
+Monitor = namedtuple('Monitor', 'model geometry area main')  # In the device pixels of Wnck.
 
 ATTENTION = Wnck.WindowState.DEMANDS_ATTENTION | Wnck.WindowState.URGENT
 
@@ -33,12 +38,10 @@ def desktop(key):
 
 
 def initial_pins():
-    source = Gio.SettingsSchemaSource.get_default()
-    if source.lookup('org.gnome.shell', True):
-        favorites = Gio.Settings.new('org.gnome.shell').get_strv('favorite-apps')
-        pins = [f for f in favorites if desktop(f)]
-        if pins:
-            return pins[:6]
+    shell = stored('org.gnome.shell', 'favorite-apps')
+    pins = [f for f in shell.get_strv('favorite-apps') if desktop(f)] if shell else []
+    if pins:
+        return pins[:6]
     return [i for i in ('org.gnome.Nautilus.desktop', 'firefox.desktop', 'org.gnome.Terminal.desktop',
                         'spotify_spotify.desktop') if desktop(i)]
 
@@ -61,6 +64,65 @@ def dropped_apps(uris):
     """Ids of the installed entries the dropped items name; None if any names something else."""
     keys = [desktop_id(uri, application_folders()) for uri in uris]
     return keys if keys and all(key and desktop(key) for key in keys) else None
+
+
+def takes_files(app):
+    """Whether files may be handed to an application: a terminal would run them."""
+    return bool(app and (app.supports_files() or app.supports_uris())
+                and 'TerminalEmulator' not in str(app.get_categories() or '').split(';'))
+
+
+def workspace_names():
+    """The names the user gave the workspaces; Wnck's own stand-ins would not be translated."""
+    settings = stored('org.gnome.desktop.wm.preferences', 'workspace-names')
+    return settings.get_strv('workspace-names') if settings else []
+
+
+def only_main_has_workspaces(manager):
+    """Whether this window manager keeps what is on the other monitors on every workspace,
+    whatever it is asked. GNOME comes like that."""
+    settings = stored('org.gnome.mutter', 'workspaces-only-on-primary')
+    return bool(manager in ('GNOME Shell', 'Mutter') and settings
+                and settings.get_boolean('workspaces-only-on-primary'))
+
+
+def only(found):
+    """The value they all share, or None."""
+    return found.pop() if len(found) == 1 else None
+
+
+def everywhere(win):
+    """On every workspace: mutter may keep the state sticky without reporting it as pinned."""
+    return win.is_pinned() or win.is_sticky()
+
+
+def leave_everywhere(win):
+    if everywhere(win):
+        win.unpin()
+        win.unstick()
+
+
+def move_window(win, rect):
+    """Move a window's frame, putting back what a window manager only moves when undone."""
+    full = win.is_fullscreen()
+    across, down = win.is_maximized_horizontally(), win.is_maximized_vertically()
+    states = [name for name, on in (('', across and down), ('_horizontally', across and not down),
+                                    ('_vertically', down and not across)) if on]
+    if full:
+        win.set_fullscreen(False)
+    for state in states:
+        getattr(win, 'unmaximize' + state)()
+    mask = Wnck.WindowMoveResizeMask.X | Wnck.WindowMoveResizeMask.Y
+    if not (full or across):  # The size it has now is not the one it will go back to.
+        mask |= Wnck.WindowMoveResizeMask.WIDTH
+    if not (full or down):
+        mask |= Wnck.WindowMoveResizeMask.HEIGHT
+    # Static gravity is the one with which Wnck puts a frame where get_geometry would read it.
+    win.set_geometry(Wnck.WindowGravity.STATIC, mask, *rect)
+    for state in states:
+        getattr(win, 'maximize' + state)()
+    if full:
+        win.set_fullscreen(True)
 
 
 def toggle(widget, name, on):
@@ -692,32 +754,105 @@ class Apps(Gtk.Box):
         pin = None
         if info:
             pin = 'unpin' if btn.desktop_id in self.prefs['pins'] else 'pin'
-        return launcher.menu_model(actions, listed, pin, info is not None)
+        files = recents.files(info) if self.prefs['recents'] and takes_files(info) else []
+        return launcher.menu_model(actions, listed, pin, info is not None,
+                                   self.places([xid for xid, _, _ in listed]), files)
+
+    def find_windows(self, xids):
+        return [w for w in self.screen.get_windows() if w.get_xid() in xids]
+
+    def monitor_areas(self):
+        display, scale = self.get_display(), self.get_scale_factor()
+        monitors = [display.get_monitor(i) for i in range(display.get_n_monitors())]
+        return [Monitor(m.get_model() or '',
+                        *(tuple(n * scale for n in (r.x, r.y, r.width, r.height))
+                          for r in (m.get_geometry(), m.get_workarea())), m.is_primary())
+                for m in monitors]
+
+    def monitor_number(self, win, monitors):
+        geometries = [monitor.geometry for monitor in monitors]
+        found = monitor_of(tuple(win.get_geometry()), geometries)
+        return geometries.index(found) if found else None
+
+    def places(self, xids):
+        """Where the windows of a menu are and where they could go."""
+        windows = self.find_windows(xids)
+        if not windows:
+            return launcher.Places()
+        monitors = self.monitor_areas()
+        monitor = only({self.monitor_number(w, monitors) for w in windows})
+        spaces, on_space = (), set()
+        if monitor is None or monitors[monitor].main or not only_main_has_workspaces(
+                self.screen.get_window_manager_name()):
+            names, found = workspace_names(), self.screen.get_workspaces()
+            spaces = tuple(names[n] if n < len(names) else '' for n in range(len(found)))
+            on_space = {None if everywhere(w) or not w.get_workspace()
+                        else w.get_workspace().get_number() for w in windows}
+        return launcher.Places(spaces, only(on_space), tuple(m.model for m in monitors), monitor,
+                               all(map(everywhere, windows)))
+
+    def move_to_space(self, xids, number):
+        space = self.screen.get_workspace(number)
+        for win in self.find_windows(xids) if space else ():
+            leave_everywhere(win)
+            win.move_to_workspace(space)
+
+    def keep_everywhere(self, xids, keep):
+        for win in self.find_windows(xids):
+            if keep:
+                win.pin()
+            else:
+                leave_everywhere(win)
+
+    def move_to_monitor(self, xids, number):
+        monitors = self.monitor_areas()
+        if number >= len(monitors):  # Unplugged while the menu was open.
+            return
+        for win in self.find_windows(xids):
+            source = self.monitor_number(win, monitors)
+            if source != number:
+                move_window(win, launcher.place(tuple(win.get_geometry()),
+                                                monitors[source or 0].area, monitors[number].area))
 
     def open_menu(self, btn, event):
         self.dismiss_popups()
         items = self.menu_items(btn)
         if not items:
             return
-        menu = Gtk.Menu()
-        for item in items:
-            if item.kind == 'separator':
-                menu.append(Gtk.SeparatorMenuItem())
-                continue
-            row = Gtk.MenuItem(label=('● ' if item.active else '') + item.label)
-            # btn may be rebuilt while the menu is open: the handler keeps only its identity.
-            row.connect('activate', self.run_item, item, btn.group_key)
-            row.set_sensitive(not (self.prefs['locked'] and item.kind in ('pin', 'unpin')))
-            menu.append(row)
+        menu = self.build_menu(items, btn.group_key)
         menu.attach_to_widget(btn, None)
         menu.connect('hide', self.menu_done)
         menu.connect('destroy', self.menu_gone)
         self.menu = menu
-        for row in menu.get_children():
-            row.show()
         menu.popup_at_widget(btn, *MENU[self.prefs['edge']], event)
         if not menu.get_visible():  # Another grab got there first: nothing to keep alive.
             menu.destroy()
+
+    def build_menu(self, items, group_key):
+        menu = Gtk.Menu()
+        for item in items:
+            if item.kind == 'separator':
+                row = Gtk.SeparatorMenuItem()
+            else:
+                label = ('● ' if item.active else '') + item.label
+                if item.mark is None:
+                    row = Gtk.MenuItem(label=label)
+                else:
+                    row = Gtk.CheckMenuItem(label=label, draw_as_radio=item.kind != 'everywhere')
+                    row.set_active(item.mark)  # Before the handler: this emits activate.
+                if item.sub:
+                    row.set_submenu(self.build_menu(item.sub, group_key))
+                else:
+                    # The tile may be rebuilt while the menu is open: only its identity is kept.
+                    row.connect('activate', self.run_item, item, group_key)
+                if item.tip:
+                    row.set_tooltip_text(item.tip)
+                here = item.mark and item.kind in ('space', 'monitor')  # Already there.
+                locked = self.prefs['locked'] and item.kind in ('pin', 'unpin')
+                row.set_sensitive(not (here or locked))
+            row.show()
+            menu.append(row)
+        return menu
 
     def menu_done(self, menu):
         # A chosen item is activated after the menu hides: destroy on the next turn.
@@ -738,6 +873,12 @@ class Apps(Gtk.Box):
         elif item.kind == 'close':
             for xid in item.arg:
                 self.close_window(xid)
+        elif item.kind == 'space':
+            self.move_to_space(*item.arg)
+        elif item.kind == 'monitor':
+            self.move_to_monitor(*item.arg)
+        elif item.kind == 'everywhere':
+            self.keep_everywhere(*item.arg)
         elif btn is None or btn.info is None:
             return
         elif item.kind == 'action':
@@ -747,6 +888,8 @@ class Apps(Gtk.Box):
                 self.end_launch(btn.desktop_id)
         elif item.kind == 'open':
             self.open_new(btn, btn.info)
+        elif item.kind == 'recent':
+            self.open_with(btn, [item.arg], Gtk.get_current_event_time())
         elif not self.prefs['locked']:
             key = btn.info.get_id()
             pins = [pin for pin in self.prefs['pins'] if pin != key]
@@ -990,9 +1133,7 @@ class Apps(Gtk.Box):
 
     def open_with(self, btn, uris, timestamp):
         app = btn.info
-        if not app or not (app.supports_files() or app.supports_uris()):
-            return False
-        if 'TerminalEmulator' in (app.get_categories() or '').split(';'):
+        if not takes_files(app):
             return False
         uris = files_to_open([uri for uri in uris if openable(uri)], app.get_commandline(),
                              app.get_supported_types(), app.supports_uris())
