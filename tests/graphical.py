@@ -96,7 +96,7 @@ class XTest:
 
 def check():
     dock = app.dock
-    assert dock and not dock.music.get_visible()
+    assert dock and dock.music.form == 'idle'  # No player yet: only the cover.
     assert desktop('arara-does-not-exist.desktop') is None
     assert len(dock.apps.get_children()) > 0
     print('inicial:', dock.get_size(), dock.get_position(), flush=True)
@@ -245,7 +245,7 @@ def check():
     assert music.get_visible()
     change('Stopped')
     yield 350
-    assert not music.get_visible()
+    assert music.form == 'idle' and not music.room.get_visible()
     Gio.bus_unown_name(owner)
     yield 250
     assert not music.registry.players

@@ -497,9 +497,17 @@ class Dock(Gtk.ApplicationWindow):
         spot[not upright(edge)] += round((-self.sink if leading(edge) else self.sink) * (1 - part))
         self.move(*spot)
 
+    def gliding(self):
+        return self.prefs['animations'] and self.bounds and self.shelf.get_mapped()
+
+    def reshaping(self, _):
+        """A widget is about to change its length: the bar glides from where all of it is now."""
+        if self.gliding():
+            self.shelf.glide(self.shelf.places())
+
     def shifted(self, widget):
         """A widget came or went by itself: the rest of the bar makes room."""
-        if self.prefs['animations'] and self.bounds and self.shelf.get_mapped():
+        if self.gliding():
             places = self.shelf.places()
             if widget.get_visible():  # What it has is no place, or that of another time.
                 places.pop(widget, None)
@@ -562,6 +570,8 @@ class Dock(Gtk.ApplicationWindow):
         for widget in self.tray.get_children():
             for signal in ('show', 'hide'):
                 widget.connect_after(signal, self.shifted)
+        if self.music:
+            self.music.connect('reshape', self.reshaping)
         shelf.share(launchers, strip, self.apps.room(FEWEST))
         self.show_all()
         self.watch_visibility()

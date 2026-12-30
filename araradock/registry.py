@@ -29,7 +29,8 @@ def stacks(dock):
 def media(dock):
     from .widgets import GLib, Music
     try:
-        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'], column(dock))
+        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'], column(dock),
+                     dock.prefs['media_idle'])
     except GLib.Error:
         print(tr('MPRIS indisponível nesta sessão.'), file=sys.stderr)
 

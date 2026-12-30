@@ -50,6 +50,7 @@ from .floating import Floating
 from .languages import Languages
 from .moving_icons import MovingIcons
 from .moving_panels import MovingPanels
+from .music_tile import MusicTile
 from .own_icons import OwnIcons
 from .portraits import Portraits, pixels
 from .side_edges import SideEdges
@@ -62,8 +63,8 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIcons, Portraits,
-                 SideEdges, ThemedPanels, unittest.TestCase):
+class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, MusicTile, OwnIcons,
+                 Portraits, SideEdges, ThemedPanels, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -2480,8 +2481,9 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         dock.music.refresh()
         self.assertEqual(bar(), ['media', '|', 'metrics', 'network', 'trash', '|'])
         dock.saved = dict(self.prefs, folders=['/usr'], clipboard=True)
-        dock.build()  # Folders sit with the launchers, unseparated.
-        self.assertEqual(bar(), ['stacks', '|', 'metrics', 'network', 'clipboard', 'trash', '|'])
+        dock.build()  # Folders sit with the launchers, unseparated, as the idle media tile does.
+        self.assertEqual(bar(),
+                         ['stacks', 'media', '|', 'metrics', 'network', 'clipboard', 'trash', '|'])
         dock.saved = dict(dock.saved, widget_order=['clipboard', 'metrics', 'stacks',
                                                        'network', 'trash'])
         dock.update_layout()
@@ -2493,7 +2495,10 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         dock.music.refresh()
         self.assertEqual(bar(), ['|', 'trash', '|', 'media', '|', 'network', 'metrics', '|'])
         dock.music.registry.players = {}
-        dock.music.refresh()  # No player: no doubled separator where it was.
+        dock.music.refresh()  # No player: its square stays where it was.
+        self.assertEqual(bar(), ['|', 'trash', '|', 'media', '|', 'network', 'metrics', '|'])
+        dock.saved = dict(dock.saved, media_idle=False)
+        dock.update_layout()  # And without it, no doubled separator where it was.
         self.assertEqual(bar(), ['|', 'trash', 'network', 'metrics', '|'])
 
     def test_widget_preferences(self):

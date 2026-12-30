@@ -721,6 +721,14 @@ msgid "No início, fica antes dos aplicativos. Entre os widgets, segue a lista O
 msgstr "At the start, it sits before the applications. Among the widgets, it follows the Order on the bar list, at the end of this page."
 
 #: araradock/settings.py
+msgid "Mídia: manter o bloco sem nada tocando"
+msgstr "Media: keep the tile when nothing is playing"
+
+#: araradock/settings.py
+msgid "Fica só o ícone. Desligado, o bloco some até uma música começar"
+msgstr "Only the icon stays. When off, the tile is hidden until music starts"
+
+#: araradock/settings.py
 msgid "Carregar capas HTTPS do Spotify"
 msgstr "Load HTTPS covers from Spotify"
 
@@ -1323,6 +1331,10 @@ msgid "Em reprodução"
 msgstr "Now playing"
 
 #: araradock/widgets.py
+msgid "Nada tocando"
+msgstr "Nothing playing"
+
+#: araradock/widgets.py
 msgid "Anterior"
 msgstr "Previous"
 
@@ -1357,6 +1369,14 @@ msgstr "Lyrics unavailable at the moment"
 #: araradock/widgets.py
 msgid "Letra não encontrada"
 msgstr "Lyrics not found"
+
+#: araradock/widgets.py
+msgid "A faixa aparece aqui quando um aplicativo começar a tocar."
+msgstr "The track shows here when an application starts playing."
+
+#: araradock/widgets.py
+msgid "Reproduzir em {player}"
+msgstr "Play in {player}"
 
 #: araradock/widgets.py
 msgid "Clique para avançar ou retroceder"

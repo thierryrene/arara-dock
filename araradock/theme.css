@@ -81,12 +81,20 @@ window.arara { background: transparent; }
 .arara .panel progressbar.core trough { min-width: 60px; }
 .arara .panel .figures { font-size: 12px; font-weight: 700; font-feature-settings: "tnum"; }
 .arara .media {
-    padding: 2px 9px 2px 1px;
     border-radius: 7px;
     background: alpha(#051224,.14);
     box-shadow: inset 0 0 0 1px alpha(white,.10);
 }
 .arara .light .media { background: alpha(white,.4); }
+.arara .media .inside { padding: 2px 9px 2px 1px; }
+.arara .media .room { margin-left: 4px; }
+.arara .media .room button.action { padding: 6px 5px; }
+.arara .media .room button.play { padding: 7px; margin: 0 2px; }
+/* Nothing playing: only the square of the cover, with the same room all around. */
+.arara .media.idle .inside { padding: 2px; }
+.arara .media.idle button.tile { padding: 4px; }
+.arara .panel .players button.action { background-color: alpha(currentColor,.10); }
+.arara .panel .players button.action:hover { background-color: alpha(currentColor,.18); }
 .arara button.play {
     border-radius: 50%;
     padding: 8px;
@@ -261,9 +269,12 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 .arara .floating.corners-20 .plate { border-radius: 14px; }
 .arara .floating.corners-28 .plate { border-radius: 18px; }
 .arara .floating:not(.side) .plate.usage:not(.network) .number { margin-top: 4px; }  /* Centred. */
-.arara .floating .plate.media { padding: 2px 9px 2px 2px; }
+.arara .floating .plate.media { padding: 0; }
+.arara .floating .plate.media .inside { padding: 2px 9px 2px 2px; }
+.arara .floating .plate.media.idle .inside { padding: 2px; }
 .arara .floating.side .plate { padding: 4px 2px; min-height: 0; min-width: 40px; }
-.arara .floating.side .plate.media { padding: 1px; border-radius: 9px; }  /* As the cover in it. */
+.arara .floating.side .plate.media { padding: 0; border-radius: 9px; }  /* As the cover in it. */
+.arara .floating.side .plate.media .inside { padding: 1px; }
 /* The highlight of the other tiles would take the place of the plate, and one strong enough to be
    seen would leave the text on it hard to read: here the edge is what lights up. */
 .arara .floating button.plate:hover {
@@ -315,7 +326,8 @@ window.preferences, .preferences > box { background: #eff3f8; color: #1a2b40; }
 /* The same widgets in a column: no room for side padding, small print and the ring's colours. */
 .arara .side button.tile, .arara .side.clear button.usage { padding: 4px 2px; }
 .arara .side .clock, .arara .side .battery { padding: 4px 0; }
-.arara .side .media { padding: 1px; }
+.arara .side .media .inside { padding: 1px; }
+.arara .side .media.idle button.tile { padding: 4px 2px; }
 .arara .side label.cpu, .arara .side label.ram { font-size: 12px; color: #54edc7; }
 .arara .side label.ram { color: #70bdff; }
 .arara .side label.rate { font-size: 11px; }

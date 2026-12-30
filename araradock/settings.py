@@ -174,6 +174,8 @@ class Settings(Gtk.Window):
                     tip=tr('No início, fica antes dos aplicativos. Entre os widgets, segue a lista '
                            'Ordem na barra, no fim desta página.'))
             elif spec.key == 'media':
+                row('media_idle', tr('Mídia: manter o bloco sem nada tocando'),
+                    tip=tr('Fica só o ícone. Desligado, o bloco some até uma música começar'))
                 row('remote', tr('Carregar capas HTTPS do Spotify'),
                     tip=tr('Acessa apenas i.scdn.co e i.spotifycdn.com'))
                 row('lyrics', tr('Mostrar letra da música (LRCLIB)'),
@@ -204,7 +206,8 @@ class Settings(Gtk.Window):
         for spec in WIDGETS:
             self.fields[spec.key].connect('notify::active', self.order_list.refresh)
         self.fields['appgrid_place'].connect('changed', self.order_list.refresh)
-        for source, target in [('appgrid', 'appgrid_place'), ('media', 'remote'), ('media', 'lyrics'), ('metrics', 'alerts'),
+        for source, target in [('appgrid', 'appgrid_place'), ('media', 'remote'), ('media', 'lyrics'),
+                               ('media', 'media_idle'), ('metrics', 'alerts'),
                                ('titles', 'tabs'), ('hover', 'delay'), ('previews', 'highlight'),
                                ('animations', 'zoom'), ('animations', 'bounce')]:
             self.fields[source].bind_property('active', self.fields[target], 'sensitive', 2)

@@ -803,6 +803,10 @@ class Network(Gtk.Button):
             area.queue_draw()
 
 
+RESTING = .7  # how much of the note shows while nothing plays
+CHARS = 11  # of the title and the artist on the tile; the buttons take the same room
+
+
 def artwork(area, cr, owner):
     """The cover, over the one before it while they change places."""
     size = area.get_allocated_width()
@@ -813,7 +817,13 @@ def artwork(area, cr, owner):
     if part < 1:
         face(cr, owner.faded)
         cr.push_group()
-    face(cr, owner.pixbuf)
+    if owner.form == 'idle':  # Nothing to tell: our note, stepped back.
+        cr.push_group()
+        face(cr, None)
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(RESTING)
+    else:
+        face(cr, owner.pixbuf)
     if part < 1:
         cr.pop_group_to_source()
         cr.paint_with_alpha(part)
@@ -867,9 +877,13 @@ def clock(seconds):
 
 
 class Music(Gtk.Box):
-    def __init__(self, error, remote=False, lyrics=False, narrow=False):
+    """The cover and the two lines of the track; the buttons take the place of the text under the
+    pointer. With idle, only the square of the cover stays while nothing plays."""
+    __gsignals__ = {'reshape': (GObject.SignalFlags.RUN_FIRST, None, ())}  # before a new length
+
+    def __init__(self, error, remote=False, lyrics=False, narrow=False, idle=False):
         """narrow is the form for a side edge: the cover alone, which opens the panel."""
-        super().__init__(spacing=4, valign=Gtk.Align.CENTER)
+        super().__init__(valign=Gtk.Align.CENTER)
         self.narrow = narrow
         self.set_no_show_all(True)
         self.player = self.pop = self.pixbuf = self.url = None
@@ -877,24 +891,25 @@ class Music(Gtk.Box):
         self.faded = None  # the cover before this one
         self.turn = Tween(self, self.show_cover, self.moving, 1)
         styled(self, 'media')
+        self.idle, self.form = idle, None  # 'idle', 'track' or, hidden, None
+        self.choices = None  # the buttons of the panel that opens while nothing plays
         self.anchor = styled(Gtk.Button(tooltip_text=tr('Em reprodução')), 'tile')
-        contents = Gtk.Box(spacing=10)
         self.cover = self.art(36 if narrow else 40)
-        contents.add(self.cover)
-        text = column(1)
-        text.set_valign(Gtk.Align.CENTER)
-        self.title = line('', width=13)
-        self.artist = line('', 'muted', 13)
-        for label in (self.title, self.artist):
-            label.set_width_chars(13)  # A new track must not recentre the shelf.
-        text.add(self.title)
-        text.add(self.artist)
-        if not narrow:
-            contents.add(text)
-        self.anchor.add(contents)
+        self.anchor.add(self.cover)
         self.anchor.connect('clicked', self.expand)
-        self.add(self.anchor)
-        self.buttons = {} if narrow else self.controls(self, 15)
+        self.anchor.connect('button-release-event', self.middle)
+        inside = styled(Gtk.Box(), 'inside')
+        inside.add(self.anchor)
+        self.title = line('', width=CHARS)
+        self.artist = line('', 'muted', CHARS)
+        for label in (self.title, self.artist):
+            label.set_width_chars(CHARS)  # A new track must not recentre the shelf.
+        self.buttons, self.room = {}, None
+        if narrow:
+            self.add(inside)
+        else:
+            inside.add(self.text_room())
+            self.add(self.pointer_area(inside))
         for child in self.get_children():
             child.show_all()
         self.remote = remote
@@ -909,6 +924,96 @@ class Music(Gtk.Box):
         self.lyrics_asked = None  # The path still being fetched.
         self.registry = Players(self.refresh, error)
         self.connect('destroy', self.shutdown)
+        if idle:  # Before any player is known.
+            self.rest()
+
+    def text_room(self):
+        """The text and, over it, the buttons: both in one room, so hovering moves nothing."""
+        words = self.words = column(1)
+        words.set_valign(Gtk.Align.CENTER)
+        words.add(self.title)
+        words.add(self.artist)
+        row = Gtk.Box()
+        self.buttons = self.controls(row, 15)
+        for btn in self.buttons.values():
+            Gtk.Widget.set_focus_on_click(btn, False)  # Or a click would keep them up once the pointer left.
+            btn.connect('focus-in-event', self.focus, True)
+            btn.connect('focus-out-event', self.focus, False)
+        self.over = Gtk.Box()
+        self.over.set_center_widget(row)
+        self.over.set_opacity(0)
+        self.widths = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self.widths.add_widget(words)
+        self.widths.add_widget(self.over)
+        self.room = styled(Gtk.Overlay(), 'room')
+        self.room.add(words)
+        self.room.add_overlay(self.over)
+        self.pointed, self.focused = False, set()
+        self.swap = Tween(self.room, self.show_controls, self.moving)
+        return self.room
+
+    def pointer_area(self, child):
+        """A window around the tile, to know when the pointer is over any part of it."""
+        area = Gtk.EventBox()
+        area.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        area.connect('enter-notify-event', self.point, True)
+        area.connect('leave-notify-event', self.point, False)
+        area.connect('unmap', lambda *_: self.point(area, None, False))
+        area.add(child)
+        return area
+
+    def point(self, _, event, over):
+        # From the tile to one of its own buttons the pointer has not left.
+        if not event or event.detail != Gdk.NotifyType.INFERIOR:
+            self.pointed = over
+            self.reveal()
+        return False
+
+    def focus(self, btn, _, has):
+        (self.focused.add if has else self.focused.discard)(btn)
+        self.reveal()
+        return False
+
+    def reveal(self):
+        self.swap.to(1 if self.pointed or self.focused else 0, ARRIVE)
+
+    def show_controls(self, part):
+        self.words.set_opacity(1 - part)
+        self.over.set_opacity(part)
+
+    def middle(self, widget, event):
+        inside = (0 <= event.x < widget.get_allocated_width()
+                  and 0 <= event.y < widget.get_allocated_height())
+        if event.button != 2 or not inside or not self.player:
+            return False
+        self.player.send('PlayPause')  # Which asks first whether the player allows it.
+        return True
+
+    def shape(self, form):
+        """Before what is on the tile changes, so that the bar can glide from where it is."""
+        if form == self.form:
+            return
+        if self.form and self.get_visible():
+            self.emit('reshape')
+        self.form = form
+        (styled(self, 'idle') if form == 'idle' else self.get_style_context().remove_class('idle'))
+        if self.room:
+            if form != 'track':  # A button that goes away says nothing about its focus.
+                self.focused.clear()
+                self.reveal()
+            self.room.set_visible(form == 'track')
+        self.cover.queue_draw()
+
+    def rest(self):
+        """Nothing plays or is paused."""
+        self.shape('idle')
+        for name in (self.anchor.set_tooltip_text, self.anchor.get_accessible().set_name):
+            name(tr('Nada tocando'))
+        self.show()
+        if self.choices is not None:
+            self.fill_choices()
+        elif self.pop:
+            self.pop.destroy()
 
     def shutdown(self, *_):
         self.cover_ticket = self.lyrics_ticket = None
@@ -966,17 +1071,25 @@ class Music(Gtk.Box):
             self.preferred = None
         self.player = visible.get(self.preferred) or choose(visible.values())
         if not self.player:
+            self.cover_ticket = self.url = self.pixbuf = None
+            if self.idle:
+                self.rest()
+                return
             if self.pop:
                 self.pop.destroy()
-            self.cover_ticket = self.url = self.pixbuf = None
             self.hide()
+            self.form = None
             return
+        if self.choices is not None:  # The track the panel was waiting for.
+            self.pop.destroy()
+        self.shape('track')
         title, artist, url, length = self.player.track
         self.title.set_text(title)
         self.artist.set_text(artist)
-        if self.narrow:  # The tooltip is where the track can be read without the panel.
-            self.anchor.set_tooltip_text('\n'.join(filter(None, (title, artist))) or
-                                         tr('Em reprodução'))
+        # Where the track is read while the buttons cover it, or on a side edge.
+        track = '\n'.join(filter(None, (title, artist))) or tr('Em reprodução')
+        self.anchor.set_tooltip_text(track)
+        self.anchor.get_accessible().set_name(track)
         self.update_buttons(self.buttons, 15)
         if url != self.url:
             self.load_cover(url)
@@ -1181,6 +1294,8 @@ class Music(Gtk.Box):
             self.pop.destroy()
             return
         if not self.player:
+            if self.form == 'idle':
+                self.offer()
             return
         self.source_entries = self.shown_track = None
         box = column(8)
@@ -1221,6 +1336,42 @@ class Music(Gtk.Box):
     def collapsed(self, *_):
         self.pop = None
         GLib.source_remove(self.timer)
+
+    def offer(self):
+        """The panel while nothing plays: the players that could."""
+        box = column(8)
+        box.add(line(tr('Nada tocando'), 'heading'))
+        hint = line(tr('A faixa aparece aqui quando um aplicativo começar a tocar.'), 'minor')
+        hint.set_line_wrap(True)
+        hint.set_max_width_chars(30)
+        box.add(hint)
+        self.choices, self.offered = styled(column(4), 'players'), None
+        box.add(self.choices)
+        self.fill_choices()
+        self.pop = popup(self.anchor, box)
+        self.pop.connect('destroy', self.withdrawn)
+
+    def withdrawn(self, *_):
+        self.pop = self.choices = None
+
+    def fill_choices(self):
+        ready = [(key, player) for key, player in sorted(self.registry.players.items())
+                 if player.status == 'Stopped' and player.allowed('PlayPause')]
+        if ready == self.offered:  # Filling again would take the focus away.
+            return
+        self.offered = ready
+        for child in self.choices.get_children():
+            child.destroy()
+        for _, player in ready:
+            text = tr('Reproduzir em {player}').format(player=player.name[:24].capitalize())
+            item = styled(Gtk.Button(label=text), 'action', 'choice')
+            item.connect('clicked', self.start_player, player)
+            self.choices.add(item)
+        self.choices.show_all()
+
+    def start_player(self, _, player):
+        player.send('PlayPause')
+        self.pop.destroy()
 
     def on_position(self, player):
         if self.pop and self.player is player:
