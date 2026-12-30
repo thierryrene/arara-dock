@@ -178,8 +178,8 @@ def check():
     yield 800
 
     assert music.pop and music.bar.get_fraction() > .2
-    print('player:', music.pop.get_window().get_origin(), music.pop.get_position())
-    assert music.pop.get_position()[1] == dock.bounds[1] + dock.bounds[3] + 10  # Not glued.
+    print('player:', music.pop.get_window().get_origin(), music.pop.bounds)
+    assert music.pop.bounds[1] == dock.bounds[1] + dock.bounds[3] + 10  # Not glued.
     capture(music.pop, 'player')
     music.player.seek(.6)
     yield 150
@@ -197,8 +197,8 @@ def check():
     yield 2300  # Per-core bars need two samples, one second apart.
     assert dock.metrics.detail and 'GiB' in dock.metrics.usage.get_text()
     pop = dock.metrics.usage.get_toplevel()
-    print('monitor:', pop.get_window().get_origin(), pop.get_position())
-    assert pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
+    print('monitor:', pop.get_window().get_origin(), pop.bounds)
+    assert pop.bounds[1] >= dock.bounds[1] + dock.bounds[3]
     if os.environ.get('ARARA_PREVIEW'):  # The picture goes into the docs: nothing of this machine.
         from araradock.core import Process
         monitor = dock.metrics.monitor
@@ -228,7 +228,7 @@ def check():
     yield 2300  # A few samples for the graphs.
     assert dock.network.detail and dock.traffic.interfaces
     pop = dock.network.since.get_toplevel()
-    assert pop.get_position()[1] >= dock.bounds[1] + dock.bounds[3]
+    assert pop.bounds[1] >= dock.bounds[1] + dock.bounds[3]
     capture(pop, 'network')
     pop.destroy()
     yield 350
@@ -274,7 +274,7 @@ def check():
     dock.metrics.clicked()
     yield 450
     pop = dock.metrics.usage.get_toplevel()
-    assert pop.get_position()[1] + pop.get_size()[1] == dock.bounds[1] - 10  # Same below.
+    assert pop.bounds[1] + pop.bounds[3] == dock.bounds[1] - 10  # Same below.
     pop.destroy()
     if os.environ.get('ARARA_WM') == 'yes':
         before = len(dock.apps.get_children())
@@ -372,7 +372,7 @@ def check():
             dock.apps.overview = overview
             yield 400
             assert not overview.search.get_visible() and not overview.is_active()
-            ox, oy = overview.get_position()
+            ox, oy = overview.bounds[:2]
             dock.get_display().get_default_seat().get_pointer().warp(
                 dock.get_screen(), ox + 8, oy + 8)
             yield 150

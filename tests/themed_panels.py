@@ -56,8 +56,8 @@ def kind_of(part):
         return 'symbol' if part.get_storage_type() == Gtk.ImageType.ICON_NAME else None
     if part.__gtype__.name in ('GtkIcon', 'GtkBuiltinIcon'):  # The arrow of a selector.
         return 'symbol'
-    if isinstance(part, Gtk.DrawingArea):  # A curve or the cross of a card, not a picture.
-        return 'symbol' if 'curve' in classes or part.get_ancestor(Gtk.Button) else None
+    if isinstance(part, Gtk.DrawingArea):  # Not a picture.
+        return 'symbol' if classes & {'curve', 'symbol'} else None
     return None
 
 
@@ -156,9 +156,11 @@ class ThemedPanels:
 
     def assertSolid(self, panel):
         """Nothing behind a panel is seen through it, but for its rounded corners. Its picture."""
-        width, height = panel.get_allocated_width(), panel.get_allocated_height()
+        width, height = panel.bounds[2:]
         canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
-        panel.draw(cairo.Context(canvas))
+        cr = cairo.Context(canvas)
+        cr.translate(-panel.margin, -panel.margin)  # Without its shadow.
+        panel.draw(cr)
         canvas.flush()
         picture, stride = bytes(canvas.get_data()), canvas.get_stride()
         for y in range(height):
@@ -247,12 +249,18 @@ class ThemedPanels:
         for name, panel in self.every_panel(theme):
             seen.add(name)
             case = dict(theme=theme, panel=name)
+            # From an icon theme they are SVG files: the first makes GTK load a whole library.
+            self.assertEqual([part for part in everything(panel) if isinstance(part, Gtk.Image)
+                              and part.get_storage_type() == Gtk.ImageType.ICON_NAME], [])
             parts = [(part, kind_of(part)) for part in everything(panel)]
             parts = [(part, kind) for part, kind in parts if kind]
             self.assertGreater(len(parts), 1)
             with self.subTest(**case):
                 self.assertSolid(panel)
-            self.assertReads(panel, parts, figures, state='rest', **case)
+            # The button that closes a card is in sight only on the one pointed at or chosen.
+            shown = [pair for pair in parts
+                     if not pair[0].get_parent().get_style_context().has_class('shut')]
+            self.assertReads(panel, shown, figures, state='rest', **case)
             bars += self.assertBars(panel, **case)
             capture(panel, 'panel-%s-%s' % (theme, name))
             # What is pointed at and what is chosen, one of them the window in use.

@@ -79,7 +79,8 @@ def check(dock, fake):
             view = dock.apps.overview
 
             def beside():
-                at, wide = view.get_position()[0], view.get_size()[0]
+                at = view.get_position()[0] + view.margin
+                wide = view.get_size()[0] - 2*view.margin
                 return view.get_mapped() and 10 == (at - x - width if edge == 'left'
                                                     else x - at - wide)
             yield from until(beside, 'prévias ao lado da barra')

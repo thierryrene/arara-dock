@@ -42,9 +42,10 @@ class Bouncer:
             self.bounces[key].answered()
 
     def wake(self):
-        """Run whatever waits for a frame. A hidden dock has none: it resumes when shown."""
+        """Run whatever waits for a frame. A hidden dock has none, nor one on its way out: it
+        resumes when shown."""
         top = self.apps.get_toplevel()
-        if self.bounces and self.tick is None and top.get_mapped():
+        if self.bounces and self.tick is None and top.get_mapped() and not top.hidden:
             self.top = top
             self.painter = top.connect_after('draw', self.draw)
             self.tick = self.apps.add_tick_callback(self.step)
@@ -104,8 +105,12 @@ class Bouncer:
         return tile.image.get_allocated_height() > 1
 
     def spot(self, tile):
-        """Where the tile's drawing starts in the window; None once it left the window."""
-        return self.top and tile.image.translate_coordinates(self.top, 0, 0)
+        """Where the tile's drawing is in the window; None once it left the window."""
+        spot = self.top and tile.image.translate_coordinates(self.top, 0, 0)
+        if spot:  # A bar whose launchers just changed paints them on their way there.
+            dx, dy = self.top.shelf.offset(tile.group_key)
+            return spot[0] + dx, spot[1] + dy
+        return None
 
     def peak(self, tile):
         """The room follows the lens: a zoomed icon starts closer to the end of the window."""
@@ -152,12 +157,13 @@ class Bouncer:
     def draw(self, top, cr):
         view = self.apps.get_parent()  # A list too long for the screen still ends where it did.
         cr.save()
-        left, above = view.translate_coordinates(top, 0, 0)
-        if upright(self.edge):
-            cr.rectangle(0, above, top.get_allocated_width(), view.get_allocated_height())
-        else:
-            cr.rectangle(left, 0, view.get_allocated_width(), top.get_allocated_height())
-        cr.clip()
+        if view.get_parent().overflows():
+            left, above = view.translate_coordinates(top, 0, 0)
+            if upright(self.edge):
+                cr.rectangle(0, above, top.get_allocated_width(), view.get_allocated_height())
+            else:
+                cr.rectangle(left, 0, view.get_allocated_width(), top.get_allocated_height())
+            cr.clip()
         for tile in self.apps.launchers():
             if tile.rise is not None:
                 x, y = self.spot(tile)

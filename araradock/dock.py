@@ -4,8 +4,12 @@ import sys
 import time
 from pathlib import Path
 import cairo
-from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel, PANEL_GAP
+from .widgets import Gtk, Gdk, GLib, Pango, styled, warning, Panel, PANEL_GAP
+from .afterimage import linger
 from .bar import Strip, populate, rule
+from .edges import leading, placed, upright
+from .motion import ARRIVE, LEAVE, TRAVEL, Tween
+from .shelf import Column, Shelf
 from .glass import bodiless, controls, surface, shadow, SHADOW
 from .icons import IconButton
 from .xstrut import Strut
@@ -17,12 +21,11 @@ from .settings import Settings, monitor_id
 from .tips import Tips
 from .memory import release_soon
 from .placement import Watch, dodged, on_monitor
-from .edges import placed, upright
 from .i18n import tr, use
-from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, dock_width, \
-    strut_values
+from .core import Monitor, Alert, load, save, resolve, reveal_hit, should_hide, overlaps, strut_values
 
 GAP = 10  # between the bar and the edge of the work area
+SINK = 14  # how far towards that edge the bar goes while it hides
 FEWEST = 3  # launchers in sight however many widgets there are
 CLEARANCE = 6  # kept free between the bar and maximised windows, so they never touch it
 ATTENTION_SECONDS = 3  # how long a window asking for attention brings a hidden dock back
@@ -31,55 +34,6 @@ MAX_MESSAGE = 600  # characters of an error; its button must stay on the screen
 
 def rect_tuple(rect):
     return rect.x, rect.y, rect.width, rect.height
-
-
-class Shelf(Gtk.Box):
-    """Constrain the whole bar: the launchers shrink first, and then the widgets."""
-    def __init__(self, available):
-        super().__init__(spacing=6)
-        self.available = available
-
-    def do_get_preferred_width(self):
-        return self.limited(*Gtk.Box.do_get_preferred_width(self))
-
-    def limited(self, minimum, natural):
-        return minimum, max(minimum, min(natural, dock_width(self.available)))
-
-    def shortest(self, widget=None):
-        """Least length along the bar: of a widget, or of everything on it."""
-        return (widget.get_preferred_width() if widget else Gtk.Box.do_get_preferred_width(self))[0]
-
-    def share(self, launchers, tray, kept):
-        """Widgets keep their whole length unless the launchers are then left with less than kept.
-
-        The button of the preferences is in neither, so it is always on the screen.
-        """
-        launchers.keep(kept)
-        tray.keep(0)
-        fixed = self.shortest() - self.shortest(launchers)
-        if not tray.get_visible():  # No widget yet: a player may still come.
-            fixed += self.get_spacing()
-        tray.keep(dock_width(self.available) - fixed - kept)
-
-
-class Column(Shelf):
-    """The same on a side edge: available is the height of the work area."""
-    def __init__(self, available):
-        super().__init__(available)
-        self.set_orientation(Gtk.Orientation.VERTICAL)
-
-    def do_get_preferred_width(self):
-        return Gtk.Box.do_get_preferred_width(self)
-
-    def do_get_preferred_height(self):
-        return self.limited(*Gtk.Box.do_get_preferred_height(self))
-
-    def do_get_preferred_height_for_width(self, width):
-        return self.limited(*Gtk.Box.do_get_preferred_height_for_width(self, width))
-
-    def shortest(self, widget=None):
-        return (widget.get_preferred_height() if widget
-                else Gtk.Box.do_get_preferred_height(self))[0]
 
 
 class Dock(Gtk.ApplicationWindow):
@@ -113,6 +67,8 @@ class Dock(Gtk.ApplicationWindow):
         self.connect('size-allocate', self.place)
         self.connect('map', lambda *_: self.place(self, self.get_allocation()))
         self.hidden = False
+        self.sink = 0  # how far it goes on its way out
+        self.presence = Tween(self, self.slide, lambda: self.margin and self.prefs['animations'], 1)
         self.visibility_timer = self.visibility_idle = self.layout_timer = None
         self.reread_timer = None
         self.watch = None  # Window signals, only in the dodge mode.
@@ -124,6 +80,9 @@ class Dock(Gtk.ApplicationWindow):
         self.connect('draw', self.draw_shadow)
         self.first_frame = self.connect('draw', self.started)
         self.themes = Appearance(self.path.parent / 'themes', self.appearance_changed)
+        self.desktop = self.get_settings()
+        self.calmer = self.desktop.connect('notify::gtk-enable-animations',
+                                           lambda *_: self.appearance_changed())
         self.build()
         self.wnck = self.apps.screen
         self.focus_handler = self.wnck.connect('active-window-changed', self.follow_active)
@@ -210,6 +169,7 @@ class Dock(Gtk.ApplicationWindow):
             self.entries.close()
         self.tips.close()
         self.themes.close()
+        self.desktop.disconnect(self.calmer)
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
         self.unwatch()
@@ -223,8 +183,7 @@ class Dock(Gtk.ApplicationWindow):
         if len(message) > MAX_MESSAGE:
             message = message[:MAX_MESSAGE - 1] + '…'
         message = message.encode('utf8', 'replace').decode('utf8')
-        dialog = Gtk.MessageDialog(transient_for=self.panel or self, modal=True,
-                                   message_type=Gtk.MessageType.WARNING, text=message)
+        dialog = warning(self.panel or self, message)
         # Not one of GTK's own buttons, which speak the language of the session.
         dialog.add_button(tr('Fechar'), Gtk.ResponseType.CLOSE)
         for label in dialog.get_message_area().get_children():
@@ -303,8 +262,8 @@ class Dock(Gtk.ApplicationWindow):
 
     def draw_shadow(self, window, cr):
         if self.margin and not bodiless(self.prefs['look'].theme, True):
-            bar = self.shelf.get_allocation()
-            shadow(cr, bar.x, bar.y, bar.width, bar.height, self.prefs['corners'])
+            bar, body = self.shelf.get_allocation(), self.shelf.body()
+            shadow(cr, bar.x + body[0], bar.y + body[1], *body[2:], self.prefs['corners'])
         return False
 
     def keep(self, **changes):
@@ -335,7 +294,9 @@ class Dock(Gtk.ApplicationWindow):
         if self.hidden:
             self.hidden = False
             self.show()
+            self.bounds = None  # Its place and what takes clicks have to be told again.
             self.place(self, self.get_allocation())
+            self.presence.to(1, ARRIVE)
             self.apps.bouncer.resume()
 
     def signal_attention(self):
@@ -401,7 +362,9 @@ class Dock(Gtk.ApplicationWindow):
             self.apps.cancel_hover()
             self.apps.zoom(None)
             self.apps.bouncer.clear()
-            self.hide()
+            self.input_shape_combine_region(cairo.Region())
+            self.sink = SINK
+            self.presence.to(0, LEAVE, self.hide)
         elif not hide and self.hidden:
             self.reveal()
         if mode == 'dodge':
@@ -457,6 +420,8 @@ class Dock(Gtk.ApplicationWindow):
         monitor, device = monitor_id(self.get_display(), self.saved['monitor'])
         prefs = resolve(self.saved, device, self.saved['monitor'])
         prefs['look'] = self.themes.look(prefs)  # A changed theme then rebuilds like any choice.
+        if not self.desktop.get_property('gtk-enable-animations'):  # Asked of the whole desktop.
+            prefs['animations'] = False
         # Without our own strut, which after a change of edge is still there for a moment.
         area = self.free_area(monitor)
         length = area.height if upright(prefs['edge']) else area.width
@@ -465,7 +430,7 @@ class Dock(Gtk.ApplicationWindow):
                  self.get_screen().is_composited()))
 
     def appearance_changed(self):
-        """A theme file or the desktop's light or dark setting changed."""
+        """A theme file changed, or what the desktop says of light, dark and movement."""
         if self.panel:
             self.panel.themes_changed()
         if self.get_display().get_n_monitors():
@@ -481,7 +446,11 @@ class Dock(Gtk.ApplicationWindow):
             if self.reread_timer is None:
                 self.reread_timer = GLib.timeout_add(1100, self.reread)
         if target != self.built or changed - {'pins', 'folders'}:
+            fading = prefs['animations'] and not self.hidden and linger(self, ms=TRAVEL)
             self.build()
+            if fading:  # Over the new bar, which takes a frame or two to find its size.
+                self.sink = self.presence.value = 0
+                self.presence.to(1, LEAVE)
             return
         self.prefs.update(prefs)
         if 'folders' in changed and 'stacks' in self.widgets:
@@ -506,15 +475,35 @@ class Dock(Gtk.ApplicationWindow):
         width, height = max(1, rect.width - 2*margin), max(1, rect.height - 2*margin)
         x, y = placed(self.prefs['edge'], rect_tuple(area), (width, height), GAP)
         bounds = x, y, width, height
-        if getattr(self, 'bounds', None) != bounds or not self.get_mapped():
-            self.move(x - margin, y - margin)
         moved = getattr(self, 'bounds', None) != bounds
         self.bounds = bounds
+        if moved or not self.get_mapped():
+            self.slide(self.presence.value)
+        if self.hidden:  # On its way out: what is behind has the clicks already.
+            return
         if moved and self.watch:  # The bar itself changed: no window signal will say so.
             self.queue_visibility()
         self.input_shape_combine_region(  # Clicks on the shadow reach what is behind.
             cairo.Region(cairo.RectangleInt(margin, margin, width, height)))
         self.reserve()
+
+    def slide(self, part):
+        """That much of the way back from the edge, and as much in sight."""
+        if self.get_window():
+            self.get_window().set_opacity(part)
+        if not self.bounds:  # Being built: it gets its place later.
+            return
+        spot, edge = [at - self.margin for at in self.bounds[:2]], self.prefs['edge']
+        spot[not upright(edge)] += round((-self.sink if leading(edge) else self.sink) * (1 - part))
+        self.move(*spot)
+
+    def shifted(self, widget):
+        """A widget came or went by itself: the rest of the bar makes room."""
+        if self.prefs['animations'] and self.bounds and self.shelf.get_mapped():
+            places = self.shelf.places()
+            if widget.get_visible():  # What it has is no place, or that of another time.
+                places.pop(widget, None)
+            self.shelf.glide(places)
 
     def build(self):
         use(self.saved['language'])  # Before the old bar goes: a failure here would leave none.
@@ -567,8 +556,12 @@ class Dock(Gtk.ApplicationWindow):
         config.connect('clicked', self.settings)
         shelf.add(config)
         self.hidden = False
+        self.presence.at(1)
         self.grace = time.monotonic() + 1
         shelf.show_all()
+        for widget in self.tray.get_children():
+            for signal in ('show', 'hide'):
+                widget.connect_after(signal, self.shifted)
         shelf.share(launchers, strip, self.apps.room(FEWEST))
         self.show_all()
         self.watch_visibility()

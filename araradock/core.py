@@ -697,7 +697,8 @@ CORNERS = {4: later('Quase retos'), 12: later('Discretos'), 20: later('Suaves'),
            28: later('Clássicos')}
 
 
-THUMBNAIL = (220, 140)  # logical pixels of a window preview
+THUMBNAIL = (224, 140)  # logical pixels of the frame of a window preview
+SOLO_THUMBNAIL = (288, 180)  # where the application has a single window
 CARD = THUMBNAIL[0] + 16  # with the card's padding
 
 
@@ -707,7 +708,12 @@ def fit(width, height, box_width, box_height):
     return max(1, round(width * ratio)), max(1, round(height * ratio))
 
 
-def card_columns(count, available, gap=8):
+def thumbnail_box(count):
+    """The frame of each preview when an application has this many windows."""
+    return SOLO_THUMBNAIL if count == 1 else THUMBNAIL
+
+
+def card_columns(count, available, gap=4):
     """Up to four cards side by side, fewer where the screen is narrow."""
     return max(1, min(4, count, (available + gap) // (CARD + gap)))
 

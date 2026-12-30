@@ -20,7 +20,7 @@
 
 </div>
 
-> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são janelas de teste. Os números também são inventados: as leituras de CPU, memória, rede e bateria, os totais de consumo e os contadores sobre os ícones.
+> As imagens desta página são renderizações dos widgets GTK reais sobre um fundo ilustrado, feitas com as ferramentas da suíte de testes. As exceções são a do destaque de janela e a do dock na lateral, capturadas em um servidor X aninhado com o gerenciador de janelas do GNOME. Faixas, letras, guias, players e nomes de processos são fictícios, e as janelas são ilustrações. Os números também são inventados: as leituras de CPU, memória, rede e bateria, os totais de consumo e os contadores sobre os ícones.
 
 ## Por que existe
 
@@ -106,14 +106,14 @@ Para organizar os fixados em grupos, crie linhas divisórias com **Adicionar sep
 
 ### Painel ao passar o mouse
 
-Pare o ponteiro sobre um aplicativo aberto e um painel mostra **um cartão por janela, com miniatura ao vivo e título**, sem roubar o foco. Clique em um cartão para ir até a janela, no × dele para [fechá-la](#fechar-janelas-pelo-painel), ou no painel para usar o teclado: setas, Enter, Delete e Esc. A busca aparece com mais de quatro janelas ou sempre que houver guias.
+Pare o ponteiro sobre um aplicativo aberto e um painel mostra **um cartão por janela, com ícone, título e miniatura ao vivo**, sem roubar o foco. Clique em um cartão para ir até a janela, no × dele para [fechá-la](#fechar-janelas-pelo-painel), ou no painel para usar o teclado: setas, Enter, Delete e Esc. A janela em uso tem o título em negrito e um ponto. Com um painel aberto, levar o ponteiro ao ícone vizinho troca de painel quase na hora. A busca aparece com mais de quatro janelas ou sempre que houver guias.
 
-<img src="docs/previews-grid.png" alt="Painel com seis janelas e campo de busca: quatro cartões mostram miniaturas, um mostra o ícone do aplicativo com a palavra Minimizada e outro, o ícone com as palavras Em outro espaço" width="100%">
+<img src="docs/previews-grid.png" alt="Painel com seis janelas, com a busca e a contagem no alto: quatro cartões mostram miniaturas, um mostra o ícone do aplicativo com a palavra Minimizada e outro, o ícone com as palavras Em outro espaço. O cartão sob o ponteiro está realçado e tem um × ao lado do título" width="100%">
 
 <table>
 <tr>
-<td align="center" width="55%"><img src="docs/previews.png" alt="Painel de janelas com dois cartões, cada um com a miniatura acima do título; as janelas de teste são uma toda vermelha e outra toda azul" width="270"></td>
-<td align="center" width="45%"><img src="docs/tabs.png" alt="Painel de guias com busca e doze guias simuladas de dois perfis, em lista de texto" width="220"></td>
+<td align="center" width="55%"><img src="docs/previews.png" alt="Painel de janelas com dois cartões, cada um com o ícone e o título acima da miniatura: a ilustração de uma praia e a de montanhas" width="285"></td>
+<td align="center" width="45%"><img src="docs/tabs.png" alt="Painel de guias com busca e doze guias simuladas de dois perfis, em lista de texto" width="245"></td>
 </tr>
 <tr>
 <td align="center"><b>Miniaturas ao vivo</b><br>Atualizadas a cada segundo com o painel aberto.</td>
@@ -125,7 +125,7 @@ O cartão mostra o ícone do aplicativo no lugar da miniatura quando a janela es
 
 #### Destaque da janela na tela
 
-<img src="docs/highlight.png" alt="O dock no alto com o painel de três janelas aberto: o cartão Praia está escolhido, e a janela Praia aparece inteira na tela, com contorno azul, enquanto as outras janelas e o fundo ficam escurecidos" width="100%">
+<img src="docs/highlight.png" alt="O dock no alto com o painel de três janelas aberto: o cartão Praia está sob o ponteiro, e a janela Praia aparece inteira na tela, com contorno azul, enquanto as outras janelas e o fundo ficam escurecidos" width="100%">
 
 Pare o ponteiro sobre um cartão, ou escolha-o com as setas, e a janela aparece em destaque na tela: no lugar e no tamanho reais, mesmo que esteja atrás de outras, com um contorno em um tom claro da cor de destaque (azul-claro, se o tema não tiver uma) e o resto da tela escurecido. Nenhuma janela é movida, trazida para a frente ou recebe o foco.
 
@@ -137,7 +137,7 @@ Para desligá-lo, use **Destacar a janela na tela ao passar pelo cartão**, na a
 
 #### Fechar janelas pelo painel
 
-Use o **×** do cartão, que fica maior no cartão em uso. Depois de clicar no painel, a tecla **Delete** fecha a janela selecionada, uma por toque: segurar a tecla não fecha as outras. Se o aplicativo perguntar algo antes de fechar, a pergunta aparece normalmente.
+Use o **×** ao lado do título, que aparece no cartão sob o ponteiro ou escolhido com o teclado. Depois de clicar no painel, a tecla **Delete** fecha a janela selecionada, uma por toque: segurar a tecla não fecha as outras. Se o aplicativo perguntar algo antes de fechar, a pergunta aparece normalmente.
 
 #### Guias do navegador no painel
 
@@ -147,8 +147,8 @@ Com a [extensão opcional](#guias-do-navegador-opcional), o mesmo painel lista e
 
 <table>
 <tr>
-<td align="center" width="50%"><img src="docs/player.png" alt="Painel do player com capa, barra de progresso e controles" width="220"></td>
-<td align="center" width="50%"><img src="docs/player-lyrics.png" alt="O mesmo painel com a letra abaixo dos controles: a linha de teste atual em negrito e as linhas em volta esmaecidas" width="220"></td>
+<td align="center" width="50%"><img src="docs/player.png" alt="Painel do player com capa, barra de progresso e controles" width="250"></td>
+<td align="center" width="50%"><img src="docs/player-lyrics.png" alt="O mesmo painel com a letra abaixo dos controles: a linha atual em negrito e as linhas em volta esmaecidas" width="250"></td>
 </tr>
 <tr>
 <td align="center"><b>Player</b><br>Funciona com players compatíveis com MPRIS. Escolha a fonte quando houver várias e avance quando o player permitir.</td>
@@ -164,7 +164,7 @@ O dock lê as informações de reprodução pelo MPRIS e nunca captura áudio. U
 
 ### Uso do sistema
 
-<div align="center"><img src="docs/monitor.png" alt="Painel de desempenho em duas colunas: histórico de CPU e RAM, swap, pressão de memória e núcleos lógicos à esquerda; os cinco processos mais pesados e carga, tempo ligado, temperatura, disco, rede e bateria à direita" width="640"></div>
+<div align="center"><img src="docs/monitor.png" alt="Painel de desempenho em duas colunas: histórico de CPU e RAM, swap, pressão de memória e núcleos lógicos à esquerda; os cinco processos mais pesados e carga, tempo ligado, temperatura, disco, rede e bateria à direita" width="680"></div>
 
 Os anéis na barra mostram CPU e RAM. O painel acrescenta as últimas 60 amostras, os núcleos lógicos, a swap e a pressão de memória (PSI).
 
@@ -179,7 +179,7 @@ Os alertas são opcionais. Eles disparam após três amostras seguidas com 95% d
 
 ### Rede
 
-<img src="docs/network.png" align="right" width="300" alt="Painel de rede: gráficos de download e upload, velocidade atual e pico, totais de hoje, desta semana e deste mês, interfaces contadas e data de início dos registros">
+<img src="docs/network.png" align="right" width="330" alt="Painel de rede: gráficos de download e upload, velocidade atual e pico, totais de hoje, desta semana e deste mês, interfaces contadas e data de início dos registros">
 
 Um bloco no dock mostra velocidade e consumo, sem precisar abrir o painel:
 
@@ -256,7 +256,7 @@ O pedido ao GNOME Shell foi testado com um substituto dele, e o envio do atalho,
 
 ### Pastas no dock
 
-<img src="docs/folder.png" align="right" width="220" alt="Painel da pasta usr: lista de subpastas, com o botão Abrir pasta embaixo">
+<img src="docs/folder.png" align="right" width="250" alt="Painel da pasta usr: lista de subpastas, com o botão Abrir pasta embaixo">
 
 Fixe até cinco pastas em **Fixar pasta…**, na aba **Aplicativos**, ou arrastando-as até o dock. O clique abre uma lista do conteúdo:
 
@@ -271,7 +271,7 @@ A pasta só é lida quando você a abre, e nada a acompanha depois disso. Se ela
 
 ### Histórico da área de transferência
 
-<img src="docs/clipboard.png" align="right" width="260" alt="Painel Área de transferência com um texto copiado, o aviso de que o histórico fica só na memória e o botão Limpar histórico">
+<img src="docs/clipboard.png" align="right" width="290" alt="Painel Área de transferência com três textos copiados, o aviso de que o histórico fica só na memória e o botão Limpar histórico">
 
 Desligado por padrão. Quando ligado, guarda os 15 textos copiados mais recentes. Clique em um para copiá-lo de novo, ou em **Limpar histórico** para esvaziar a lista.
 
@@ -380,7 +380,18 @@ Com **Só janelas deste monitor**, na aba **Interação**, os indicadores, as li
 | **Com janela maximizada** | Ele se esconde só enquanto uma janela maximizada ou em tela cheia o cobriria no monitor dele. Janelas que ocupam metade da tela não contam. Ele volta quando a janela sai do caminho ou quando você leva o ponteiro à borda. |
 | **Automaticamente** | Ele fica escondido até você levar o ponteiro ao meio da borda escolhida. |
 
-Só o modo **Nunca** reserva espaço. Uma opção separada esconde o dock em tela cheia. Também é possível desligar todas as animações. Os painéis abrem a 10 px da barra, em qualquer borda.
+Só o modo **Nunca** reserva espaço. Uma opção separada esconde o dock em tela cheia. Os painéis abrem a 10 px da barra, em qualquer borda.
+
+### Movimento
+
+O que muda no dock vai até o lugar novo, em vez de saltar para ele:
+
+- **Ícones e blocos** deslizam quando um aplicativo abre ou fecha, quando você reordena os fixados ou quando o player aparece, e a barra cresce ou encolhe junto.
+- **Painéis** surgem do lado da barra, ou de onde estava o que acabou de fechar, e somem aos poucos.
+- **A barra** desliza para a borda ao se esconder. Ao trocar de tema, a antiga some sobre a nova.
+- **Capa e letra** acompanham a música do mesmo jeito.
+
+São movimentos curtos, de um a dois décimos de segundo, e nada disso roda com o dock parado. Para desligar tudo, use **Animações e ampliação**, na aba **Aparência**. O dock também não se move quando as animações do próprio GNOME estão desligadas.
 
 ### Idioma
 
@@ -416,7 +427,7 @@ O título de uma janela ou guia pode ser pessoal. Desligue **Exibir títulos de 
 
 ## Instalar
 
-**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones simbólicos. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. O [pacote `.deb`](#pacote-deb) recomenda a `libxtst6`, que o `apt` instala junto na configuração padrão; para rodar a partir da pasta, instale-a à parte se faltar. No Ubuntu 20.04:
+**Requisitos:** sessão X11 com D-Bus, Python 3.8 ou mais recente, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 e librsvg, para os ícones de aplicativos em SVG. Nenhum pacote do pip. A libXtst é opcional: sem ela, no GNOME Shell 41 ou mais novo, o [botão da grade](#grade-de-aplicativos) abre só a visão geral. O [pacote `.deb`](#pacote-deb) recomenda a `libxtst6`, que o `apt` instala junto na configuração padrão; para rodar a partir da pasta, instale-a à parte se faltar. No Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -588,6 +599,8 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o códig
 
 **Um salto ou um destaque só custa enquanto dura.** Com um ícone saltando, o dock usou cerca de 5% de um núcleo; em repouso, 0,3%. Com o painel de três prévias aberto, foram 0,8%, e 1,7% com uma janela em destaque. Esses valores são de antes da 0.2.0, quando a imagem do destaque ainda era lida para dentro do dock.
 
+**Os outros movimentos também.** Um aplicativo que entra ou sai da barra, com o player à vista, faz tudo deslizar por 0,2 segundo, o que gasta de 60 a 70 ms de CPU; com as animações desligadas, de 5 a 8 ms. Abrir e fechar um painel gasta perto de 20 ms, contra 10 a 12. São médias de 12 repetições no servidor aninhado, em 30 de dezembro de 2026. Em repouso, não apareceu diferença para a 0.3.0.
+
 **O resto espera por sinais.** Contadores, lixeira, temas e janelas só fazem o dock trabalhar quando algo muda. Entre os opcionais, o relógio e a bateria acordam uma vez por minuto, e o histórico da área de transferência, só quando algo é copiado. Com a ocultação **Com janela maximizada**, o dock acompanha o ponteiro cerca de cinco vezes por segundo, mas só enquanto uma janela o cobre.
 
 **Prévias, lista de processos, letra e pastas não trabalham com o painel fechado.** Com os painéis abertos, no servidor aninhado, em uma medição de antes da 0.2.0, ler e reduzir uma janela de 1366x740 levou cerca de 5 a 9 ms (mediana), e uma varredura de cerca de 490 processos, 9 a 10 ms. Cada janela é lida uma vez por segundo, e os processos também. Nenhum desses custos foi medido em uma sessão real com janelas grandes em alta resolução.
@@ -596,9 +609,11 @@ Medianas de três rodadas de 20 segundos em 28 de dezembro de 2026, com o códig
 
 **O player guarda menos memória depois das capas e da letra.** As respostas da rede são lidas em partes de 64 KiB. Antes, no Python 3.8, cada leitura reservava de uma vez o maior tamanho aceito: 8 MiB para uma capa e 1 MiB para uma letra. Uma capa com mais de 1024x1024 pixels no total, ou em formato que não seja PNG nem JPEG, é decodificada em um processo separado, que devolve a memória ao terminar e tem no máximo 10 segundos para isso. No servidor aninhado, com players simulados, um substituto local no lugar da rede e uma rodada de cada versão, a memória anônima do dock ao final caiu de cerca de 46 para 39 MiB depois de 30 faixas com capas remotas, e de 65 para 40 MiB quando uma em cada cinco capas era um PNG local de 3000x3000. Com capas locais pequenas, ficou praticamente igual.
 
+**Os símbolos da interface não carregam mais uma biblioteca de SVG.** Os do player, dos painéis e das preferências vinham do tema de ícones, e o GTK carregava a librsvg para mostrá-los. Agora o próprio dock os desenha. No servidor aninhado, com um player informando uma faixa, a memória caiu de 62 para 54 MiB (RSS), ou de 27,9 para 25,7 MiB (PSS), em duas rodadas de cada versão. Um aplicativo cujo ícone só existe em SVG ainda carrega a biblioteca.
+
 **A imagem da janela em destaque fica no servidor X.** Antes, ela era lida para dentro do dock, e pintá-la fazia a biblioteca Cairo reservar 64 MiB de endereços de memória compartilhada; parte deles seguia ocupada até o dock encerrar. Agora a cópia é feita no próprio servidor X e liberada quando o destaque termina. Ela é refeita uma vez por segundo: no servidor aninhado, copiar uma janela de 900x600 levou cerca de 0,5 ms (mediana), e a imagem de uma de 1400x777 ocupa 4,1 MiB no servidor X enquanto o destaque dura. Depois de cinco destaques seguidos dessa janela maior, o dock ficou com cerca de 36 MiB, contra 50 a 54 na 0.1.0 (PSS, duas rodadas de cada versão). Parte do ganho vem da devolução da memória ao fechar o painel: só com ela, foram 41 MiB.
 
-Nenhuma dessas três mudanças foi medida em uma área de trabalho real.
+Nenhuma dessas quatro mudanças foi medida em uma área de trabalho real.
 
 **Isolado, o Plank é mais leve.** Em uma rodada antiga e única, de 5 segundos, o Plank em repouso usou 17,2 MiB de PSS e o Arara Dock, 28,8 MiB. Em uma leitura de 20 segundos na sessão real, com os dois abertos, ficaram na mesma faixa: 21,9 e 22,0 MiB. É uma amostra pequena demais para apontar um vencedor.
 
@@ -666,8 +681,10 @@ flowchart LR
 | [`lyrics.py`](araradock/lyrics.py) | Letra opcional de `lrclib.net`, mantida só em memória |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Consulta de guias por D-Bus, ponte nativa e extensões |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Leitura e validação dos temas, os dez incluídos, recarga e modo claro ou escuro do sistema |
-| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materiais, sombras e símbolos em Cairo, e estilos GTK |
+| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materiais, sombras e indicadores em Cairo, e estilos GTK |
+| [`motion.py`](araradock/motion.py), [`shelf.py`](araradock/shelf.py), [`afterimage.py`](araradock/afterimage.py) | Ritmo dos movimentos, sem GTK; a barra, que leva o que está nela até o lugar novo; e a última imagem de uma janela, que some aos poucos depois que ela fecha |
 | [`icons.py`](araradock/icons.py), [`lens.py`](araradock/lens.py) | Ícones do próprio dock, desenhados em Cairo, e o botão que os mostra; tamanhos e ritmo do zoom, sem GTK |
+| [`symbols.py`](araradock/symbols.py) | Símbolos do player, dos painéis e das preferências, desenhados em Cairo |
 | [`settings.py`](araradock/settings.py) | Janela de preferências e perfis por monitor |
 | [`xstrut.py`](araradock/xstrut.py) | Reserva de espaço na tela pela libX11 |
 | [`integrate.py`](araradock/integrate.py) | Menu, inicialização, registro do navegador e remoção |
@@ -676,9 +693,9 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 337 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 343 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
-| Componentes, 205 testes, cerca de 300 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Componentes, 222 testes, cerca de 300 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 

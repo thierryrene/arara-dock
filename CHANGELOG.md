@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 The development milestones at the end were reconstructed from the project notes; their
 dates are the days the work was recorded, not release dates.
 
+## [Unreleased]
+
+### Added
+
+- Movement for the whole dock, short and on one pace. When an application opens or closes, or a player comes,
+  the icons and the widgets glide to their new places, and the bar grows or shrinks with them. Panels come from
+  the side of the bar, or from the place of the one that has just closed, and fade away, as the highlight of a
+  window does. The bar slides towards its edge as it hides, and a change of theme fades from one bar to the
+  other. Covers and lyrics follow the song in the same way. None of this runs while the dock is at rest, and
+  **Animations and zoom** turns it off.
+- The dock also stays still when the animations of GNOME itself are off (`enable-animations`).
+
+### Changed
+
+- The cards of the window panel: the icon of the application and the title stand above the thumbnail, a dot
+  marks the window in use, and the × takes its place on the card under the pointer or chosen with the keyboard.
+  An application with a single window gets a larger thumbnail, and over the cards the search field and the count
+  share one row.
+- With a panel open, the one of the next icon takes over after 90 ms at most, not after the whole delay of the
+  preferences.
+- Panels are quieter than the bar: a solid tone without its reflections, a thin line around it and a soft shadow.
+  In the Transparent theme they are charcoal, no longer black.
+- The dock draws the symbols of the player, the panels and the preferences. They came from the icon theme, and
+  showing them made GTK load an SVG library. With a player on the bar, the dock takes 54 MiB instead of 62 (RSS;
+  25.7 instead of 27.9 of PSS; two runs of each version on a nested X server). An application whose icon only
+  exists as SVG still loads it.
+
+### Fixed
+
+- A panel opened at the very moment the bar changed its length could land a little off its icon.
+
 ## [0.3.0] - 2026-12-30
 
 ### Changed

@@ -22,7 +22,7 @@ class Strip(Gtk.ScrolledWindow):
         else:
             self.set_propagate_natural_width(True)
         self.set_overlay_scrolling(True)
-        self.limit = 0
+        self.limit, self.content = 0, content
         self.add(content)
 
     def do_get_preferred_width(self):
@@ -40,6 +40,10 @@ class Strip(Gtk.ScrolledWindow):
     def position(self):
         return self.get_vadjustment() if self.column else self.get_hadjustment()
 
+    def overflows(self):
+        place = self.position()
+        return place.get_upper() > place.get_page_size()
+
     def turn(self, _, event):
         """An ordinary wheel only turns up and down.
 
@@ -51,9 +55,9 @@ class Strip(Gtk.ScrolledWindow):
                 event.direction, 0)
         if event.direction == Gdk.ScrollDirection.SMOOTH:
             step = event.delta_y
-        place = self.position()
-        if not step or place.get_upper() <= place.get_page_size():
+        if not step or not self.overflows():
             return False
+        place = self.position()
         place.set_value(place.get_value() + step * NOTCH)
         return True
 

@@ -20,7 +20,7 @@
 
 </div>
 
-> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are test windows. The numbers are made up too: the readings of CPU, memory, network and battery, the data totals and the counters on the icons. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
+> The pictures on this page are renders of the real GTK widgets over an illustrated background, made with the tools of the test suite. The exceptions are the one of the window highlight and the one of the dock on a side edge, captured on a nested X server with the window manager of GNOME. Track names, lyrics, browser tabs, players and process names are fictional, and the windows are illustrations. The numbers are made up too: the readings of CPU, memory, network and battery, the data totals and the counters on the icons. Most pictures show the interface in Brazilian Portuguese; the preferences and one of the bars are shown in English.
 
 ## Why it exists
 
@@ -106,14 +106,14 @@ To arrange the pinned apps in groups, create dividing lines with **Add separator
 
 ### Hover panel
 
-Rest the pointer on a running app and a panel shows **a card for each window, with a live thumbnail and the title**, without taking focus. Click a card to go to that window, click its × to [close it](#closing-windows-from-the-panel), or click the panel to use the keyboard: arrows, Enter, Delete and Esc. Search appears with more than four windows, or whenever tabs are listed.
+Rest the pointer on a running app and a panel shows **a card for each window, with the icon, the title and a live thumbnail**, without taking focus. Click a card to go to that window, click its × to [close it](#closing-windows-from-the-panel), or click the panel to use the keyboard: arrows, Enter, Delete and Esc. The window in use has its title in bold and a dot. With a panel open, moving the pointer to the next icon changes panels almost at once. Search appears with more than four windows, or whenever tabs are listed.
 
-<img src="docs/previews-grid.png" alt="Window panel for six windows, with a search field: four cards show thumbnails, one shows the app icon with the word Minimizada (minimized), and one the icon with the words Em outro espaço (on another workspace)" width="100%">
+<img src="docs/previews-grid.png" alt="Window panel for six windows, with the search field and the count at the top: four cards show thumbnails, one shows the app icon with the word Minimizada (minimized), and one the icon with the words Em outro espaço (on another workspace). The card under the pointer is lit and has an × beside its title" width="100%">
 
 <table>
 <tr>
-<td align="center" width="55%"><img src="docs/previews.png" alt="Window panel with two cards, each with a thumbnail above the title; the test windows are plain red and plain blue" width="270"></td>
-<td align="center" width="45%"><img src="docs/tabs.png" alt="Tab panel with a search field and twelve simulated tabs from two profiles, as a text list" width="220"></td>
+<td align="center" width="55%"><img src="docs/previews.png" alt="Window panel with two cards, each with the icon and the title above the thumbnail: drawings of a beach and of mountains" width="285"></td>
+<td align="center" width="45%"><img src="docs/tabs.png" alt="Tab panel with a search field and twelve simulated tabs from two profiles, as a text list" width="245"></td>
 </tr>
 <tr>
 <td align="center"><b>Live thumbnails</b><br>Updated every second while the panel is open.</td>
@@ -125,7 +125,7 @@ A card shows the app icon instead of a thumbnail when the window is minimized (*
 
 #### Window highlight on the screen
 
-<img src="docs/highlight.png" alt="The dock at the top with the panel of three windows open: the card Praia is selected, and the window Praia is shown whole on the screen, outlined in blue, while the other windows and the background are dimmed" width="100%">
+<img src="docs/highlight.png" alt="The dock at the top with the panel of three windows open: the card Praia is under the pointer, and the window Praia is shown whole on the screen, outlined in blue, while the other windows and the background are dimmed" width="100%">
 
 Rest the pointer on a card, or choose it with the arrow keys, and its window is highlighted on the screen: at its real place and size, even behind others, outlined in a light shade of the accent color (light blue if the theme has none) while the rest of the screen is dimmed. No window is moved, raised or focused.
 
@@ -137,7 +137,7 @@ To turn it off, use **Highlight the window when hovering its preview**, under **
 
 #### Closing windows from the panel
 
-Use the **×** on the card, which is larger on the card in use. After you click the panel, the **Delete** key closes the selected window, one per key press: holding the key does not close the others. If the app asks something before closing, its question appears as usual.
+Use the **×** beside the title, which appears on the card under the pointer or chosen with the keyboard. After you click the panel, the **Delete** key closes the selected window, one per key press: holding the key does not close the others. If the app asks something before closing, its question appears as usual.
 
 #### Browser tabs in the panel
 
@@ -147,8 +147,8 @@ With the [optional extension](#browser-tabs-optional), the same panel lists and 
 
 <table>
 <tr>
-<td align="center" width="50%"><img src="docs/player.png" alt="Player panel with cover art, progress bar and playback controls" width="220"></td>
-<td align="center" width="50%"><img src="docs/player-lyrics.png" alt="The same panel with lyrics below the controls: the current test line is in bold, with the lines around it dimmed" width="220"></td>
+<td align="center" width="50%"><img src="docs/player.png" alt="Player panel with cover art, progress bar and playback controls" width="250"></td>
+<td align="center" width="50%"><img src="docs/player-lyrics.png" alt="The same panel with lyrics below the controls: the current line is in bold, with the lines around it dimmed" width="250"></td>
 </tr>
 <tr>
 <td align="center"><b>Player</b><br>Works with players that support MPRIS. Choose the source when there are several, and seek when the player allows it.</td>
@@ -164,7 +164,7 @@ The dock reads playback information from MPRIS and never captures audio. A cover
 
 ### System load
 
-<div align="center"><img src="docs/monitor.png" alt="Performance panel in two columns: CPU and RAM history, swap, memory pressure and logical cores on the left; the five heaviest processes and load, uptime, temperature, disk, network and battery on the right" width="640"></div>
+<div align="center"><img src="docs/monitor.png" alt="Performance panel in two columns: CPU and RAM history, swap, memory pressure and logical cores on the left; the five heaviest processes and load, uptime, temperature, disk, network and battery on the right" width="680"></div>
 
 Rings on the dock show CPU and RAM. The panel behind them adds the last 60 samples, logical cores, swap and memory pressure (PSI).
 
@@ -179,7 +179,7 @@ Alerts are optional. They fire after three samples in a row at 95% CPU or 90% RA
 
 ### Network
 
-<img src="docs/network.png" align="right" width="300" alt="Network panel: download and upload graphs, current and peak rate, totals for today, this week and this month, the interfaces counted and the date records began">
+<img src="docs/network.png" align="right" width="330" alt="Network panel: download and upload graphs, current and peak rate, totals for today, this week and this month, the interfaces counted and the date records began">
 
 A tile on the dock shows speed and data use, with no panel to open:
 
@@ -256,7 +256,7 @@ The request to GNOME Shell was tested with a stand-in for it, and sending the sh
 
 ### Folders on the dock
 
-<img src="docs/folder.png" align="right" width="220" alt="Panel of the usr folder: a list of subfolders, with the Abrir pasta (open folder) button below">
+<img src="docs/folder.png" align="right" width="250" alt="Panel of the usr folder: a list of subfolders, with the Abrir pasta (open folder) button below">
 
 Pin up to five folders with **Pin folder…**, under **Applications**, or by dragging them to the dock. A click opens a list of the contents:
 
@@ -271,7 +271,7 @@ The folder is read only when you open it, and nothing watches it afterwards. If 
 
 ### Clipboard history
 
-<img src="docs/clipboard.png" align="right" width="260" alt="Clipboard panel, in Portuguese, with one copied text, a note that the history is kept in memory only and the button that clears it">
+<img src="docs/clipboard.png" align="right" width="290" alt="Clipboard panel, in Portuguese, with three copied texts, a note that the history is kept in memory only and the button that clears it">
 
 Off by default. When on, it keeps the 15 most recent texts you copied. Click one to copy it again, or **Clear history** to empty the list.
 
@@ -380,7 +380,18 @@ With **Only windows on this monitor**, under **Behavior**, the indicators, lists
 | **With a maximized window** | It hides only while a maximized or full screen window would cover it on its monitor. Windows that take half of the screen do not count. It comes back when the window gets out of the way or when you move the pointer to the edge. |
 | **Automatically** | It hides until you move the pointer to the middle of the chosen edge. |
 
-Only the **Never** mode reserves space. A separate option hides the dock in full screen. You can also turn all animation off. Panels open 10 px away from the bar, on any edge.
+Only the **Never** mode reserves space. A separate option hides the dock in full screen. Panels open 10 px away from the bar, on any edge.
+
+### Movement
+
+What changes on the dock travels to its new place instead of jumping there:
+
+- **Icons and tiles** glide when an app opens or closes, when you reorder the pins or when the player comes, and the bar grows or shrinks with them.
+- **Panels** come from the side of the bar, or from the place of the one that has just closed, and fade away.
+- **The bar** slides towards its edge as it hides. When the theme changes, the old bar fades over the new one.
+- **Covers and lyrics** follow the song in the same way.
+
+These movements are short, one to two tenths of a second, and none of them runs while the dock is at rest. To turn them all off, use **Animations and zoom**, under **Appearance**. The dock also stays still when the animations of GNOME itself are off.
 
 ### Language
 
@@ -416,7 +427,7 @@ A window or tab title can itself be personal. Turn off **Show window and tab tit
 
 ## Install
 
-**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for the symbolic icons. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. The [`.deb` package](#the-deb-package) recommends `libxtst6`, which `apt` installs along with it in its default configuration; to run from the folder, install it separately if it is missing. On Ubuntu 20.04:
+**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for application icons in SVG. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. The [`.deb` package](#the-deb-package) recommends `libxtst6`, which `apt` installs along with it in its default configuration; to run from the folder, install it separately if it is missing. On Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -588,6 +599,8 @@ In this table, "the newest features" are the bouncing icons, the window highligh
 
 **A bounce or a highlight costs only while it lasts.** With an icon bouncing, the dock used about 5% of one core; idle, 0.3%. With a panel of three previews open it was 0.8%, and 1.7% with a window highlighted. These figures are from before 0.2.0, when the picture of the highlight was still read into the dock.
 
+**So do the other movements.** An app that comes to the bar or leaves it, with the player in sight, makes everything glide for 0.2 seconds, which takes 60 to 70 ms of CPU; with animations off, 5 to 8 ms. Opening and closing a panel takes close to 20 ms, against 10 to 12. These are means of 12 repetitions on the nested server, on 30 December 2026. When idle, no difference from 0.3.0 showed.
+
 **Everything else waits for signals.** Counters, trash, themes and windows only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
 
 **Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, in a measurement from before 0.2.0, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
@@ -596,9 +609,11 @@ In this table, "the newest features" are the bouncing icons, the window highligh
 
 **The player holds less memory after covers and lyrics.** Network answers are read in pieces of 64 KiB. Before, on Python 3.8, each reading set aside the largest size accepted at once: 8 MiB for a cover and 1 MiB for lyrics. A cover of more than 1024x1024 pixels in total, or in a format other than PNG and JPEG, is decoded in a separate process, which gives the memory back when it ends and has at most 10 seconds to do it. On the nested server, with simulated players, a local stand-in for the network and one run of each version, the anonymous memory of the dock at the end fell from about 46 to 39 MiB after 30 tracks with remote covers, and from 65 to 40 MiB when one cover in five was a local 3000x3000 PNG. With small local covers it stayed practically the same.
 
+**The symbols of the interface no longer load an SVG library.** Those of the player, the panels and the preferences came from the icon theme, and GTK loaded librsvg to show them. The dock now draws them itself. On the nested server, with a player reporting a track, memory fell from 62 to 54 MiB (RSS), or from 27.9 to 25.7 MiB (PSS), in two runs of each version. An app whose icon only exists as SVG still loads the library.
+
 **The picture of the highlighted window stays in the X server.** Before, it was read into the dock, and painting it made the Cairo library reserve 64 MiB of shared memory addresses; part of them stayed in use until the dock quit. The copy is now made in the X server itself and released when the highlight ends. It is made again once per second: on the nested server, copying a 900x600 window took about 0.5 ms (median), and the picture of a 1400x777 one takes 4.1 MiB in the X server while the highlight lasts. After five highlights in a row of that larger window, the dock was left with about 36 MiB, against 50 to 54 in 0.1.0 (PSS, two runs of each version). Part of the gain comes from giving memory back when the panel closes: with that alone, it was 41 MiB.
 
-None of these three changes was measured on a real desktop.
+None of these four changes was measured on a real desktop.
 
 **Plank is lighter in isolation.** In an old single 5-second run, idle Plank used 17.2 MiB of PSS and Arara Dock 28.8 MiB. In one 20-second reading on a real session with both open, they were in the same range: 21.9 and 22.0 MiB. That is too small a sample to name a winner.
 
@@ -666,8 +681,10 @@ flowchart LR
 | [`lyrics.py`](araradock/lyrics.py) | Optional lyrics from `lrclib.net`, kept in memory only |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Tab queries over D-Bus, native bridge and extensions |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Reading and checking themes, the ten bundled ones, reloading and the system's light or dark mode |
-| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materials, shadows and symbols in Cairo, and GTK styles |
+| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materials, shadows and indicators in Cairo, and GTK styles |
+| [`motion.py`](araradock/motion.py), [`shelf.py`](araradock/shelf.py), [`afterimage.py`](araradock/afterimage.py) | Pace of the movements, without GTK; the bar, which takes what is on it to its new place; and the last picture of a window, which fades after it closes |
 | [`icons.py`](araradock/icons.py), [`lens.py`](araradock/lens.py) | Icons of the dock itself, drawn in Cairo, and the button that shows them; sizes and pace of the zoom, without GTK |
+| [`symbols.py`](araradock/symbols.py) | Symbols of the player, the panels and the preferences, drawn in Cairo |
 | [`settings.py`](araradock/settings.py) | Preferences window and monitor profiles |
 | [`xstrut.py`](araradock/xstrut.py) | Screen space reservation through libX11 |
 | [`integrate.py`](araradock/integrate.py) | Menu, autostart, browser registration and removal |
@@ -676,9 +693,9 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 337 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 343 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 205 tests, about 300 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 222 tests, about 300 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 

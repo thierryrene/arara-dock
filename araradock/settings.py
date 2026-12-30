@@ -1,6 +1,6 @@
 import os
 
-from .widgets import Gtk, Gdk, Gio, Pango, button, column, line, styled
+from .widgets import Gtk, Gdk, Gio, Pango, Search, button, column, line, styled
 from .appgrid import offered
 from .apps import desktop
 from .glass import miniature
@@ -12,6 +12,7 @@ from .integrate import LOGIN, shortcut
 from .registry import WIDGETS
 from .orderlist import OrderList
 from .stacks import FolderList
+from .symbols import symbol
 
 
 def selector(options, value):
@@ -44,9 +45,14 @@ class Settings(Gtk.Window):
         self.pending_monitors = set()
         self.current = saved['monitor']
         prefs = resolve(saved, monitor_id(dock.get_display(), self.current)[1], self.current)
-        header = Gtk.HeaderBar(title='Arara Dock', show_close_button=True)
+        header = Gtk.HeaderBar(title='Arara Dock')
         styled(header, 'arara-header')
         self.set_titlebar(header)
+        close = button('close', tr('Fechar'), lambda *_: self.close(), 14)
+        close.set_valign(Gtk.Align.CENTER)
+        # On the side where the desktop has it: "close,minimize:" or ":minimize,close".
+        left = self.get_settings().get_property('gtk-decoration-layout').partition(':')[0]
+        (header.pack_start if 'close' in left else header.pack_end)(close)
         apply_btn = styled(Gtk.Button(label=tr('Aplicar')), 'apply')
         apply_btn.connect('clicked', self.apply)
         header.pack_end(apply_btn)
@@ -209,7 +215,7 @@ class Settings(Gtk.Window):
             self.fields['follow_system'].bind_property('active', self.fields[target], 'sensitive', flags)
         apps = styled(column(10), 'sheet')
         self.catalog = None  # Load desktop entries only on the first search.
-        self.search = Gtk.SearchEntry(placeholder_text=tr('Buscar aplicativo para fixar…'))
+        self.search = Search(tr('Buscar aplicativo para fixar…'))
         self.search.connect('search-changed', self.pinned_rows)
         self.search.connect('stop-search', lambda entry: entry.set_text(''))
         self.search.connect('activate', self.pin_first)
@@ -366,11 +372,14 @@ class Settings(Gtk.Window):
         for i, key in enumerate(keys):
             row = styled(Gtk.Box(spacing=8), 'app-row')
             app = None if is_separator(key) else desktop(key)
-            icon = (app.get_icon() if app else None) or Gio.ThemedIcon.new(
-                'list-remove-symbolic' if is_separator(key) else 'application-x-executable')
-            image = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.LARGE_TOOLBAR)
-            image.set_pixel_size(26)
-            row.add(image)
+            if is_separator(key):
+                row.add(symbol('remove', 26))
+            else:
+                icon = app.get_icon() if app else None
+                image = Gtk.Image.new_from_gicon(
+                    icon or Gio.ThemedIcon.new('application-x-executable'), Gtk.IconSize.LARGE_TOOLBAR)
+                image.set_pixel_size(26)
+                row.add(image)
             name = app.get_display_name() if app else tr('Separador') if is_separator(key) else key
             label = line(name, width=30)
             label.set_tooltip_text(None if is_separator(key) else key)
@@ -379,14 +388,14 @@ class Settings(Gtk.Window):
                 if key in self.pins:
                     row.add(line(tr('Já fixado'), 'minor'))
                 else:
-                    row.add(button('list-add', tr('Fixar {name}').format(name=name),
+                    row.add(button('add', tr('Fixar {name}').format(name=name),
                                    lambda _, k=key: self.pin(k)))
             else:
-                for symbol, tip, step in [('go-up', tr('Subir {name}'), -1),
-                                          ('go-down', tr('Descer {name}'), 1),
-                                          ('list-remove', tr('Remover {name}') if is_separator(key)
-                                           else tr('Desafixar {name}'), 0)]:
-                    btn = button(symbol, tip.format(name=name),
+                for image, tip, step in [('up', tr('Subir {name}'), -1),
+                                         ('down', tr('Descer {name}'), 1),
+                                         ('remove', tr('Remover {name}') if is_separator(key)
+                                          else tr('Desafixar {name}'), 0)]:
+                    btn = button(image, tip.format(name=name),
                                  lambda _, ix=i, offset=step: self.move_pin(ix, offset))
                     btn.set_sensitive(0 <= i + step < len(self.pins))
                     row.add(btn)

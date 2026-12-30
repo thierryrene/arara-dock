@@ -1,16 +1,18 @@
 """Interactive, transient window/tab list. The pointer alone never requests focus."""
 import os
+from .afterimage import linger
 from .appearance import tone_hint
-from .widgets import Panel, Gdk, Gtk, GLib, Pango, line, column, styled
+from .widgets import Panel, Search, Gdk, Gtk, GLib, Pango, line, column, styled
 from .tabs import Query
-from .core import THUMBNAIL, absence, card_columns
+from .core import CARD, absence, card_columns, thumbnail_box
 from .i18n import tr, trn
 from .glass import bodiless, cross, emblem, glyph, rounded, texture
 from .preview import Camera
+from .symbols import symbol
 from .themes import look_of
 from .peek import SETTLE, Peek
 
-GAP = 8  # between two cards
+GAP = 4  # between two cards
 DELETE = Gdk.KEY_Delete, Gdk.KEY_KP_Delete
 
 
@@ -40,37 +42,46 @@ class Cards(Gtk.FlowBox):
 
 
 class Card(Gtk.FlowBoxChild):
-    """One window: its thumbnail, or its app icon and why there is none, above the title."""
-    def __init__(self, title, active, icon, radius, close, hint):
+    """One window: its app and title above its thumbnail, or why there is none."""
+    def __init__(self, title, active, icon, size, radius, close, hint):
         super().__init__()
-        self.icon, self.radius = icon, radius
+        self.icon, self.size, self.radius = icon, size, radius
         self.shot = self.note = None
         body = column(6)
-        self.area = Gtk.DrawingArea()
-        self.area.set_size_request(*THUMBNAIL)
-        self.area.connect('draw', self.paint)
-        picture = Gtk.Overlay()
-        picture.add(self.area)
+        head = Gtk.Box()
+        head.set_size_request(-1, 22)
+        badge = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
+        badge.set_size_request(18, 18)
+        badge.connect('draw', lambda _, cr: emblem(cr, self.icon, 0, 0, 18))
+        head.pack_start(badge, False, False, 0)
+        label = styled(line(title, 'main' if active else 'normal'), 'title')
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+        label.set_max_width_chars(1)  # A long title must not widen the card.
+        label.set_margin_start(8)
+        label.set_margin_end(4)
+        head.pack_start(label, True, True, 0)
+        # The dot and the button share one place, always there, so that nothing moves.
+        place = Gtk.Overlay(valign=Gtk.Align.CENTER)
+        under = Gtk.Box()
+        under.set_size_request(22, 22)
+        if active:
+            under.set_center_widget(styled(line('●', 'accent'), 'dot'))
+        place.add(under)
         shut = styled(Gtk.Button(has_tooltip=True), 'action', 'shut')
         shut.connect('query-tooltip',
                      lambda _, x, y, keyboard, tip: tip.set_text(hint(self)) or True)
-        shut.add(glyph(cross, 14))
+        shut.add(glyph(cross, 10))
         shut.get_accessible().set_name(tr('Fechar janela'))
         shut.connect('clicked', lambda _: close(self.action))
-        # Reported by the overlay instead, GTK looks up the picture and finds no tooltip there.
+        # Reported by the overlay instead, GTK looks up the box and finds no tooltip there.
         shut.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
-        shut.set_halign(Gtk.Align.END)
-        shut.set_valign(Gtk.Align.START)
-        picture.add_overlay(shut)
-        body.add(picture)
-        foot = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-        label = line(title, 'main' if active else 'normal')
-        label.set_ellipsize(Pango.EllipsizeMode.END)
-        label.set_max_width_chars(24)
-        foot.add(label)
-        if active:
-            foot.add(line('●', 'accent'))
-        body.add(foot)
+        place.add_overlay(shut)
+        head.pack_start(place, False, False, 0)
+        body.add(head)
+        self.area = Gtk.DrawingArea(halign=Gtk.Align.CENTER)
+        self.area.set_size_request(*size)
+        self.area.connect('draw', self.paint)
+        body.add(self.area)
         self.add(styled(body, 'card'))
         self.get_accessible().set_name(title)
 
@@ -82,28 +93,45 @@ class Card(Gtk.FlowBoxChild):
         width, height = area.get_allocated_width(), area.get_allocated_height()
         context = area.get_style_context()
         text = context.get_color(context.get_state())
+        rounded(cr, 0, 0, width, height, self.radius)
+        cr.set_source_rgba(text.red, text.green, text.blue, .07)
+        cr.fill()
+        cr.save()
+        rounded(cr, 0, 0, width, height, self.radius)
+        cr.clip()
         if self.shot:
             scale = self.shot.get_device_scale()[0]
             w, h = self.shot.get_width() / scale, self.shot.get_height() / scale
-            x, y = round((width - w) / 2), round((height - h) / 2)
-            rounded(cr, x, y, w, h, self.radius)
-            cr.set_source_surface(self.shot, x, y)
-            cr.fill()
-            # Without a line, a white window has no edge on a light panel, nor a black one on a dark.
-            rounded(cr, x + .5, y + .5, w - 1, h - 1, self.radius)
-            cr.set_line_width(1)
-            cr.set_source_rgba(text.red, text.green, text.blue, .2)
-            cr.stroke()
-            return
-        rounded(cr, 0, 0, width, height, self.radius)
-        cr.set_source_rgba(text.red, text.green, text.blue, .09)
-        cr.fill()
-        emblem(cr, self.icon, (width - 64) / 2, (height - 84) / 2 if self.note else
-               (height - 64) / 2, 64)
+            # Read for a larger frame, before the application had a second window.
+            ratio = min(1, width / w, height / h)
+            cr.translate(round((width - w * ratio) / 2), round((height - h * ratio) / 2))
+            cr.scale(ratio, ratio)
+            cr.set_source_surface(self.shot, 0, 0)
+            cr.paint()
+        else:
+            self.paint_absence(area, cr, width, height)
+        cr.restore()
+        # Without a line, a white window has no edge on a light panel, nor a black one on a dark.
+        rounded(cr, .5, .5, width - 1, height - 1, self.radius)
+        cr.set_line_width(1)
+        cr.set_source_rgba(text.red, text.green, text.blue, .14)
+        cr.stroke()
+
+    def paint_absence(self, area, cr, width, height):
+        """The icon and the note under it, centred together."""
+        note = area.create_pango_layout(self.note or '')
+        font = area.get_pango_context().get_font_description().copy()
+        font.set_absolute_size(12 * Pango.SCALE)  # As the class "minor".
+        font.set_weight(Pango.Weight.MEDIUM)
+        note.set_font_description(font)
+        w, h = note.get_pixel_size()
+        top = round((height - 48 - (8 + h if self.note else 0)) / 2)
+        emblem(cr, self.icon, round((width - 48) / 2), top, 48)
         if self.note:
-            note = area.create_pango_layout(self.note)
-            w, h = note.get_pixel_size()
-            Gtk.render_layout(context, cr, (width - w) / 2, height - h - 18, note)
+            cr.push_group()
+            Gtk.render_layout(area.get_style_context(), cr, round((width - w) / 2), top + 56, note)
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(.88)
 
 
 class Overview(Panel):
@@ -128,19 +156,23 @@ class Overview(Panel):
         self.spot = None  # position and size of the panel when they were last told
         self.columns = 1
         self.box = column(8)
-        head = Gtk.Box(spacing=10)
-        head.pack_start(line(anchor.display_name, 'heading', 24), True, True, 0)
+        if passive:
+            styled(self.box, 'passive')
+        # A grid, so that the search field can take the place of the name over the cards.
+        self.head = Gtk.Grid(column_spacing=10, row_spacing=8)
+        self.name = line(anchor.display_name, 'heading', 24)
+        self.name.set_hexpand(True)
+        self.head.attach(self.name, 0, 0, 1, 1)
         self.count = line('', 'minor')
-        head.add(self.count)
-        self.box.add(head)
-        self.search = styled(Gtk.SearchEntry(placeholder_text=tr('Buscar nas janelas e guias…')),
-                             'search')
+        self.head.attach(self.count, 1, 0, 1, 1)
+        self.box.add(self.head)
+        self.search = styled(Search(tr('Buscar nas janelas e guias…'), hexpand=True), 'search')
         tone_hint(self.search, look_of(apps.prefs).panel)
         self.search.connect('search-changed', self.searched)
         self.search.connect('stop-search', lambda *_: self.destroy())
         self.search.connect('button-press-event', self.interact)
         self.search.connect('activate', lambda *_: self.run_selected())
-        self.box.add(self.search)
+        self.head.attach(self.search, 0, 1, 2, 1)
         self.text_list = styled(Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE), 'results')
         self.text_list.connect('row-activated', self.run_selected)
         self.cards = styled(Cards(), 'cards')
@@ -211,6 +243,7 @@ class Overview(Panel):
     def interact(self, *_):
         self.stay()
         self.passive = False
+        self.box.get_style_context().remove_class('passive')
         self.set_accept_focus(True)
         self.present()
         target = self.search if self.search.get_visible() else self.listing.get_selected_row()
@@ -246,6 +279,10 @@ class Overview(Panel):
         cards = self.previews and not tabs and not self.awaiting
         if self.digest == (cards, records):
             return
+        if self.moves and self.digest and [row[-1] for row in records] != [
+                row[-1] for row in self.digest[1]]:
+            # One came or went: the old arrangement fades over the new one.
+            linger(self, self.arrival.value)
         self.digest = cards, records
         self.records = records.copy()
         selected = self.listing.get_selected_row()
@@ -266,7 +303,7 @@ class Overview(Panel):
             body.add(line(label, 'minor'))
             body.pack_start(line(title, 'main' if active else 'normal', 31), True, True, 0)
             if audible:
-                body.add(Gtk.Image.new_from_icon_name('audio-volume-high-symbolic', Gtk.IconSize.MENU))
+                body.add(symbol('sound', 16))
             if active:
                 body.add(line('●', 'accent'))
             row.add(body)
@@ -274,7 +311,7 @@ class Overview(Panel):
         self.listing.show_all()
         self.text_list.set_visible(not cards)
         self.cards.set_visible(cards)
-        self.search.set_visible(tabs or len(self.records) > 4 or bool(self.search.get_text()))
+        self.arrange(cards, tabs or len(self.records) > 4 or bool(self.search.get_text()))
         if self.search.get_visible() and not self.passive:
             self.search.grab_focus()
         self.filter_rows(preferred=around)
@@ -286,6 +323,25 @@ class Overview(Panel):
             self.start_capture()
         else:
             self.stop_capture()
+
+    def arrange(self, cards, searching):
+        """Over the cards, which say what they are, there is at most the search and the count."""
+        context = self.box.get_style_context()
+        (context.add_class if cards else context.remove_class)('previews')
+        self.head.child_set_property(self.search, 'top-attach', 0 if cards else 1)
+        self.head.child_set_property(self.search, 'width', 1 if cards else 2)
+        self.name.set_visible(not cards)
+        self.search.set_visible(searching)
+        self.count.set_visible(searching or not cards)
+        edge = 8 if cards else 0  # In line with the thumbnails.
+        self.head.set_margin_top(edge)
+        self.search.set_margin_start(edge)
+        self.count.set_margin_end(edge)
+        self.head.set_visible(searching or not cards)
+        # As wide as the cards, so that the panel holds its size while a search hides some.
+        width = self.columns * CARD + (self.columns - 1) * GAP if cards else -1
+        self.head.set_size_request(width, -1)
+        self.scroll.set_size_request(-1 if cards else 352, -1)
 
     def neighbours(self, selected):
         """What to select, in order of preference, should the selected row go away."""
@@ -301,9 +357,11 @@ class Overview(Panel):
         self.columns = card_columns(len(records), owner.beside_width() - 80)
         self.cards.set_min_children_per_line(self.columns)
         self.cards.set_max_children_per_line(self.columns)
-        radius = min(owner.prefs['corners'], 16)
+        size = thumbnail_box(len(records))
+        radius = 2 if owner.prefs['corners'] == 4 else 5
         for _, title, active, _, xid in records:
-            card = Card(title, active, self.icon, radius, self.close_window, self.close_hint)
+            card = Card(title, active, self.icon, size, radius, self.close_window,
+                        self.close_hint)
             card.action, card.text = xid, title.casefold()
             if xid in self.shots:  # A redraw must not blink back to the placeholder.
                 card.show_shot(*self.shots[xid])
@@ -418,9 +476,7 @@ class Overview(Panel):
         the desktop around the icons.
         """
         dock, corners = self.get_transient_for(), self.anchor.get_toplevel().prefs['corners']
-        _, x, y = self.get_window().get_origin()
-        panel = x, y, self.get_allocated_width(), self.get_allocated_height()
-        panel = panel, min(corners, 16)
+        panel = self.bounds, min(corners, 16)
         if bodiless(dock.prefs['look'].theme, self.get_screen().is_composited()):
             return [panel]
         return [(dock.bounds, min(corners, *(n / 2 for n in dock.bounds[2:]))), panel]
@@ -459,7 +515,7 @@ class Overview(Panel):
         shot = None
         if note is None:
             scale = self.get_scale_factor()
-            shot = self.lens().capture(xid, THUMBNAIL[0] * scale, THUMBNAIL[1] * scale)
+            shot = self.lens().capture(xid, card.size[0] * scale, card.size[1] * scale)
             if shot:
                 shot.set_device_scale(scale, scale)
             else:
@@ -512,7 +568,7 @@ class Overview(Panel):
         row = shown[0].get_preferred_height()[1]
         rows = (len(shown) + self.columns - 1) // self.columns
         room = self.anchor.get_toplevel().workarea().height - 220
-        return max(44, min(rows * (row + 8) - 8, 2 * (row + 8) + 24, room))
+        return max(44, min(rows * (row + GAP) - GAP, 2 * (row + GAP) + 24, room))
 
     def scroll_to_selected(self):
         # Wait until GTK has allocated freshly filtered rows, even if search retains focus.

@@ -6,8 +6,9 @@ toolbars, in an SVG file. The first of those makes GTK load a whole library that
 import math
 import cairo
 from .edges import upright
-from .glass import INK, glint, gradient, icon_spot, own, plaque, rim, rounded
+from .glass import INK, glint, gradient, icon_spot, on_the_way, own, plaque, rim, rounded
 from .lens import eased, largest, slot
+from .motion import ARRIVE, Tween
 from .themes import look_of
 from .widgets import Gdk, Gtk, styled
 
@@ -148,7 +149,8 @@ class IconButton(Gtk.Button):
         self.floating = look_of(prefs).theme.floating
         self.icon_size = self.rest = prefs['size']
         self.limit = largest(prefs)
-        self.motion = None
+        self.motion = self.swelling = None
+        self.animations = prefs['animations']
         self.image = Gtk.DrawingArea()
         along, across = slot(prefs)
         self.image.set_size_request(*((across, along) if upright(self.edge) else (along, across)))
@@ -164,7 +166,18 @@ class IconButton(Gtk.Button):
     def draw_icon(self, area, cr, paint):
         if not self.floating:
             glint(area, cr, self, self.edge)
-        own(cr, paint, *icon_spot(area, self, self.edge))
+        x, y, size = icon_spot(area, self, self.edge)
+        part = on_the_way(self, 'swelling', 1)  # Of the size the lens gives it.
+        own(cr, paint, x + size*(1-part)/2, y + size*(1-part)/2, size*part)
+
+    def swell(self):
+        """The picture changed: it comes up to its size again."""
+        if self.swelling is None:
+            self.swelling = Tween(self.image, lambda _: self.image.queue_draw(),
+                                  lambda: self.animations)
+        if not self.swelling.running:
+            self.swelling.value = .86
+        self.swelling.to(1, ARRIVE)
 
     def crossed(self, _, event, size):
         if event.detail != Gdk.NotifyType.INFERIOR:

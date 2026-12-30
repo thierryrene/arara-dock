@@ -1,6 +1,6 @@
 """Trash tile: empty or not, drop files on it, open or empty it."""
 import threading
-from .widgets import Gtk, Gdk, Gio, GLib, column, popup, styled
+from .widgets import Gtk, Gdk, Gio, GLib, column, popup, styled, warning
 from .i18n import tr, trn
 from .icons import IconButton, trash as can
 from .trashbin import Trash
@@ -15,6 +15,7 @@ class TrashTile(IconButton):
         self.trash = trash or Trash.of_user()
         self.alive = True
         self.count = self.ticket = self.pending = None
+        self.counted = False  # What the first count finds is not a change to show.
         self.monitor = self.target = self.dialog = self.pop = None
         self.present_count(0)
         self.connect('clicked', self.open)
@@ -70,15 +71,19 @@ class TrashTile(IconButton):
         def done(count):
             if ticket is self.ticket:
                 self.present_count(count)
+                self.counted = True
 
         self.background(self.trash.count, done)
 
     def present_count(self, count):
         if count == self.count and self.get_tooltip_text():
             return
-        if bool(count) != bool(self.count):
-            self.image.queue_draw()
+        changed = bool(count) != bool(self.count)
         self.count = count
+        if changed:
+            self.image.queue_draw()
+            if self.counted:
+                self.swell()
         text = (tr('Lixeira indisponível') if count is None else tr('Lixeira vazia') if not count
                 else trn('Lixeira: {count} item', 'Lixeira: {count} itens', count)
                 .format(count=count))
@@ -120,9 +125,7 @@ class TrashTile(IconButton):
         if self.dialog:
             self.dialog.present()
             return
-        self.dialog = Gtk.MessageDialog(transient_for=self.get_toplevel(), modal=True,
-                                        message_type=Gtk.MessageType.WARNING,
-                                        text=tr('Esvaziar a lixeira?'))
+        self.dialog = warning(self.get_toplevel(), tr('Esvaziar a lixeira?'))
         self.dialog.format_secondary_text(
             tr('Todos os itens da lixeira serão apagados para sempre. Não é possível desfazer.'))
         self.dialog.add_button(tr('Cancelar'), Gtk.ResponseType.CANCEL)

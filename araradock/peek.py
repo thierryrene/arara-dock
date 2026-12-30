@@ -9,6 +9,7 @@ import cairo
 from .widgets import Gdk, GLib, Gtk, styled
 from .glass import rounded
 from .i18n import tr
+from .motion import ARRIVE, LEAVE, Tween
 from .veil import bounds, in_sight, logical, outline, stage, veiled
 
 REST = 250  # ms on a card before its window is shown: crossing the panel shows nothing
@@ -25,8 +26,8 @@ def monitors(display):
 
 
 class Veil(Gtk.Window):
-    def __init__(self, screens, flying):
-        """flying paints the icons in the air, in screen coordinates."""
+    def __init__(self, screens, flying, moves):
+        """flying paints the icons in the air, in screen coordinates. moves: may it fade?"""
         # A popup is out of the window manager's hands: never focused, listed or restacked.
         super().__init__(type=Gtk.WindowType.POPUP, accept_focus=False, focus_on_map=False,
                          can_focus=False, title=tr('Arara • Destaque'))
@@ -41,6 +42,8 @@ class Veil(Gtk.Window):
         self.set_size_request(width, height)
         self.realize()
         self.input_shape_combine_region(cairo.Region())  # Clicks reach what is behind.
+        self.presence = Tween(self, self.get_window().set_opacity, lambda: moves)
+        self.presence.apply(0)
 
     def cover(self, spared):
         rects = veiled(self.screens, spared)
@@ -55,6 +58,18 @@ class Veil(Gtk.Window):
         self.drop()
         self.shot, self.place = shot, place
         self.queue_draw()
+
+    def appear(self):
+        self.show()
+        self.presence.to(1, ARRIVE)
+
+    def leave(self):
+        self.flying = lambda _: None  # The panel, which knows them, may be gone before it is.
+        self.presence.to(0, LEAVE, self.close)
+
+    def close(self):
+        self.drop()
+        self.destroy()
 
     def drop(self):
         if self.shot:
@@ -123,8 +138,7 @@ class Peek:
         self.unwatch()
         if self.veil:
             self.panel.apps.bouncer.echo = None
-            self.veil.drop()
-            self.veil.destroy()
+            self.veil.leave()
             self.veil = None
 
     def unwatch(self):
@@ -161,14 +175,13 @@ class Peek:
         shot.set_device_scale(scale, scale)
         old = self.veil if self.veil and self.veil.screens != screens else None
         if old or not self.veil:
-            self.veil = Veil(screens, self.panel.flying)
+            self.veil = Veil(screens, self.panel.flying, self.panel.moves)
             self.panel.apps.bouncer.echo = self.retouch
         self.veil.show_shot(shot, place)
         self.veil.cover(self.panel.spared())
-        self.veil.show()
+        self.veil.appear()
         if old:
-            old.drop()
-            old.destroy()
+            old.leave()
         return True
 
     def retouch(self, x, y, width, height):

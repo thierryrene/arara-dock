@@ -72,6 +72,7 @@ Os itens abaixo só podem ser aceitos numa sessão real. Em 2026-12-27 houve uma
 - [ ] **Painéis nas cores do tema em uso:** painéis claros e escuros em uma sessão real, com janelas claras e escuras por trás. *Observado em 2026-12-29:* só no X aninhado, com dados inventados.
 - [ ] **Memória depois de horas de uso:** medir a 0.2.0 na sessão real, com prévias, destaque, player e mudanças de preferência. *Observado em 2026-12-29:* na sessão real, a 0.1.0 ocupava 87,5 MiB (PSS) 36 minutos depois de aberta, contra 48,3 MiB de uma cópia recém-aberta com as mesmas preferências em um servidor X aninhado, sem janelas de aplicativos; as duas condições não são iguais. O ganho da 0.2.0 só foi medido no X aninhado. *Observado em 2026-12-30:* depois de 32 horas na sessão real, a 0.2.0 ocupava 28,0 MiB (PSS) e mais 7,3 na área de troca, com 4 min 14 s de CPU desde que abriu, 0,2% de um núcleo em média. Não ficou anotado quais painéis foram usados nesse período: falta repetir a leitura com esse registro.
 - [ ] **Ícones do próprio dock em uso:** sobre papéis de parede reais, claros e escuros, nas quatro bordas e em telas de alta densidade. *Observado em 2026-12-30:* só no X aninhado, sobre branco e preto e nos dez temas.
+- [ ] **Movimento e painéis novos em uso:** fluidez com a GPU real, em dois monitores e em telas de alta densidade; painéis com janelas claras e escuras por trás; o gasto quando muitos aplicativos abrem e fecham. *Observado em 2026-12-30:* só no X aninhado, com o Mutter.
 - [ ] **Uso diário:** dois players reais ao mesmo tempo, revelar pela borda superior abaixo da barra do GNOME, ocultação inteligente com janela maximizada no outro monitor. *Observado em 2026-12-28:* um player real apareceu no dock; dois players, só no ensaio com players simulados.
 - [ ] Ampliar a amostra, medir wakeups reais (o benchmark conta trocas de contexto, não wakeups) e repetir a comparação com o Plank depois de uso prolongado. *Observado em 2026-12-27:* 20 s na sessão real, os dois ao mesmo tempo; números e ressalvas em [docs/ESTUDO.md](docs/ESTUDO.md). Não é medida de repouso nem de uso prolongado. *Observado em 2026-12-28:* a comparação de 5 min não terminou porque o Plank foi encerrado no meio; as leituras só do Arara, com player real e uso normal do dock, mostraram um vazamento a cada mudança de preferência, já corrigido (revisão de 2026-12-28 e [docs/ESTUDO.md](docs/ESTUDO.md)). Faltam wakeups reais, uso de horas e a comparação com o Plank.
 
@@ -108,7 +109,7 @@ Verificados só em testes sem tela e no X aninhado. O que depende da sessão rea
 | Letra (`lyrics.py`, `widgets.py:Music`, preferência `lyrics`, desligada por padrão) | Com o painel do player aberto, envia título, artista, álbum e duração a `lrclib.net`, uma vez por faixa. Letra sincronizada acompanha a posição; letra simples rola; instrumental e não encontrada têm aviso. Respostas só em memória. | `tests/test_lyrics.py` (9 testes, com servidor simulado), `test_lyrics_follow_the_player`. | Player real e respostas reais do LRCLIB durante o uso. |
 | Espaçamento (`dock.py`, `widgets.py:Panel`) | Janelas maximizadas param a 6 px da barra; painéis abrem a 10 px dela, nas duas bordas. | Ensaio gráfico com Mutter: posição da barra, área útil e distância do painel do player, com o dock em cima. | Conferir nas duas bordas, com janelas reais. |
 
-Suítes ao fim desses recursos: 76 testes de unidade, 44 de componentes (cerca de 40 s, com limite de 90 s), a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Versão 0.3.0](#versão-030-de-2026-12-30). Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma foi corrigida, passando a esperar os timers com precisão de um segundo; as outras duas estão em observação.
+Suítes ao fim desses recursos: 76 testes de unidade, 44 de componentes (cerca de 40 s, com limite de 90 s), a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Movimento, painéis e símbolos](#movimento-painéis-e-símbolos-de-2026-12-30). Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma foi corrigida, passando a esperar os timers com precisão de um segundo; as outras duas estão em observação.
 
 ## Recursos da barra de 2026-12-28
 
@@ -131,7 +132,7 @@ Inspirados no comportamento do Plank Reloaded e escritos do zero, sem copiar có
 | Rede em bits e outras interfaces (`core.py`, preferências `netunit` e `netscope`) | Bits em base 1000; contar todas as interfaces menos loopback. Trocar o conjunto começa uma nova referência, sem apagar os totais. | `tests/test_network_units.py` (12 testes), `test_network_tile_in_bits`, `test_network_panel_in_bits`, `test_network_preferences_switch_while_running`. | Comparar com outra ferramenta. |
 | Versão e pacote (`tools/build-deb.sh`) | `.deb` reproduzível, sem root. Os atalhos apontam para o comando instalado. | `tests/test_packaging.py` (20 testes); duas montagens idênticas; `tools/test-deb.sh` na integração contínua, com o `apt` em contêineres limpos. | Um computador em uso; atualizar a versão do Ubuntu com o pacote instalado. |
 
-Suítes ao fim desses recursos: 208 testes de unidade, 105 de componentes, a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Versão 0.3.0](#versão-030-de-2026-12-30).
+Suítes ao fim desses recursos: 208 testes de unidade, 105 de componentes, a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Movimento, painéis e símbolos](#movimento-painéis-e-símbolos-de-2026-12-30).
 
 ## Saltos, destaque, bordas e idioma de 2026-12-28
 
@@ -196,6 +197,19 @@ Suítes na 0.2.0: 334 testes de unidade, 201 de componentes (cerca de 280 s, com
 | Dicas (`tips.py`, `widgets.py`, `apps.py`, [#104](https://github.com/thierryrene/arara-dock/issues/104)) | Abrem fora da barra nas quatro bordas. Antes, com o dock embaixo, cobriam o ícone e saíam da tela. A dica de um ícone some enquanto o painel dele está aberto, também a de um aplicativo com várias janelas. | `test_tooltips_open_clear_of_the_bar`, `test_tooltips_keep_off_the_panel_of_their_tile`: nas quatro bordas. | Uso diário. |
 
 Suítes na 0.3.0: 337 testes de unidade, 205 de componentes (cerca de 300 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. `test_highlight_leaves_no_memory_behind` falhou uma vez na suíte completa: a coleta de lixo do Python liberava, no meio da medição, pixmaps deixados pelos testes anteriores. Agora a medição só começa depois dessa coleta.
+
+## Movimento, painéis e símbolos de 2026-12-30
+
+Depois da 0.3.0 e ainda sem versão. Verificado só em testes sem tela e no X aninhado; o que depende da sessão real está em aberto em P0. Custo medido em [Movimento, painéis e símbolos](docs/ESTUDO.md#movimento-painéis-e-símbolos--2026-12-30).
+
+| Recurso | Comportamento | Verificado | Falta na sessão real |
+| --- | --- | --- | --- |
+| Movimento (`motion.py`, `shelf.py`, `afterimage.py`, `dock.py`, `apps.py`) | O que está na barra desliza até o lugar novo quando algo entra, sai ou muda de ordem, e a barra cresce ou encolhe junto. Painéis, destaque e a própria barra aparecem e somem aos poucos; trocar de tema passa de uma barra para a outra. De 100 a 200 ms, e nada em repouso. Desligado por **Animações e ampliação** ou pela opção do GNOME. | `tests/moving_icons.py` e `tests/moving_panels.py` (testes de componentes), filme da barra e dos painéis com o Mutter. | Fluidez com a GPU real, em dois monitores e em telas de alta densidade. |
+| Painel de janelas (`overview.py`, `theme.css`) | Ícone e título acima da miniatura; um ponto na janela em uso, no lugar onde o × aparece no cartão sob o ponteiro ou escolhido com o teclado; miniatura maior quando há uma só janela; busca e contagem em uma linha. Com um painel aberto, o do ícone vizinho abre em 90 ms. | `test_preview_cards` e os testes de destaque e de fechar janelas; contraste do texto medido nos dez temas, no mínimo 4,6:1. | Uso diário. |
+| Fundo dos painéis (`glass.py`, `widgets.py`) | Um tom só, sem os reflexos da barra, com uma linha fina e sombra própria, onde o clique passa. No tema Transparente, carvão em vez de preto. | `tests/themed_panels.py`. | Sobre janelas claras e escuras reais. |
+| Símbolos (`symbols.py`, `widgets.py`, `batterytile.py`) | Player, busca, bateria, avisos e preferências desenhados em Cairo. Nada da interface carrega mais a librsvg; um ícone de aplicativo em SVG ainda carrega. | Mapa de memória do processo com cada painel e cada aba aberta: sem a biblioteca. | — |
+
+Suítes: 343 testes de unidade e 222 de componentes, estes rodados em partes, sem repetir os que já tinham passado; a suíte gráfica no X aninhado; o teste de protocolo do navegador não mudou.
 
 ## Revisão de uso e design · X11
 

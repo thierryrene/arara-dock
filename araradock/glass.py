@@ -32,25 +32,25 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     theme = find(theme)
     top, low, tint = theme.body, theme.rim, theme.reflection
     white = (255, 255, 255)
-    radius = min(corners, 16 if panel else height / 2)
-    alpha = 1 if panel else body_alpha(theme, opacity, composited)
-    glow = .5 if panel else 1  # The headings of a panel start where the light is strongest.
-    if not composited:
-        radius = 0
+    radius = 0 if not composited else min(corners, 16 if panel else height / 2)
     rounded(cr, 0, 0, width, height, radius)
     cr.clip()
+    if panel:
+        sheet(cr, width, height, theme, radius)
+        cr.restore()
+        return
+    alpha = body_alpha(theme, opacity, composited)
     cr.set_source(gradient(0, height, [(0, top, alpha), (.68, low, alpha), (1, top, alpha)]))
     cr.paint()
-    cr.set_source(gradient(0, height, [(0, white, .19*glow), (.11, tint, .07*glow),
-                                       (.5, tint, .01*glow), (.89, white, .025*glow),
-                                       (1, white, .13*glow)]))
+    cr.set_source(gradient(0, height, [(0, white, .19), (.11, tint, .07), (.5, tint, .01),
+                                       (.89, white, .025), (1, white, .13)]))
     cr.paint()
     # A broad, asymmetric reflection. No timer or animated noise.
-    cr.set_source(gradient(width, height * .25, [(0, tint, .12*glow), (.27, tint, .015*glow),
-                                                  (.7, white, .00), (1, tint, .105*glow)]))
+    cr.set_source(gradient(width, height * .25, [(0, tint, .12), (.27, tint, .015),
+                                                  (.7, white, .00), (1, tint, .105)]))
     cr.paint()
     # Light catches the convex edge at each end of the glass.
-    if not panel and composited:
+    if composited:
         for x, y in ((radius, 0), (width-radius, height)):
             shine = cairo.RadialGradient(x, y, 0, x, y, height*1.25)
             shine.add_color_stop_rgba(0, .84, .95, 1, theme.shine)
@@ -64,13 +64,27 @@ def material(cr, width, height, theme, opacity, composited=True, panel=False,
     cr.stroke()
     rounded(cr, .6, .6, width-1.2, height-1.2, max(0, radius-.6))
     cr.set_line_width(1)
-    if panel and theme.mode == 'light':  # White is no edge for it over a white window.
-        cr.set_source_rgba(*(n / 255 for n in theme.text), .35)
-    else:
-        cr.set_source(gradient(width*.28, height, [
-            (0, white, .76), (.24, white, .35), (.57, tint, .24), (.84, white, .55), (1, white, .31)]))
+    cr.set_source(gradient(width*.28, height, [
+        (0, white, .76), (.24, white, .35), (.57, tint, .24), (.84, white, .55), (1, white, .31)]))
     cr.stroke()
     cr.restore()
+
+
+def sheet(cr, width, height, theme, radius):
+    """A panel is quieter than the bar: solid, lit from above, inside a line of one pixel."""
+    white = (255, 255, 255)
+    cr.set_source(gradient(0, height, [(0, theme.body, 1), (1, theme.rim, 1)]))
+    cr.paint()
+    # All of it stands above the desktop, so not even the lower end of a black theme is black.
+    cr.set_source(gradient(0, height, [(0, white, .055), (1, white, .04)]))
+    cr.paint()
+    rounded(cr, .5, .5, width-1, height-1, max(0, radius-.5))
+    cr.set_line_width(1)
+    # White is no edge for a light panel over a white window.
+    light = theme.mode == 'light'
+    cr.set_source(gradient(0, height, [(0, theme.text if light else white, .24 if light else .2),
+                                       (1, theme.text if light else white, .24 if light else .09)]))
+    cr.stroke()
 
 
 def bodiless(theme, composited):
@@ -96,13 +110,37 @@ def shadow(cr, x, y, width, height, corners):
     cr.restore()
 
 
+DEPTH = 22  # the same around a panel, which stands further from the desktop
+
+
+def cast(cr, x, y, width, height, corners):
+    """The shadow of a panel, fainter with the distance and a little lower than the panel."""
+    left, top, right, bottom = cr.clip_extents()
+    if x <= left and y <= top and right <= x + width and bottom <= y + height:
+        return  # Only something on the panel is being painted again.
+    fall, reach = 4, DEPTH - 4
+    cr.save()
+    cr.rectangle(x-DEPTH, y-DEPTH, width+2*DEPTH, height+2*DEPTH)
+    rounded(cr, x, y, width, height, corners)
+    cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    cr.clip()
+    for n in range(1, reach):
+        rounded(cr, x-n, y+fall-n, width+2*n, height+2*n, corners+n)
+        cr.set_source_rgba(0, .01, .04, .05*(1 - n/reach))
+        cr.fill()
+    cr.restore()
+
+
 def surface(widget, prefs, panel=False):
     look = look_of(prefs)
     theme = look.panel if panel else look.theme
     column = not panel and upright(prefs['edge'])
     cache = {}  # one rendered material: zoom frames repaint the bar behind the icons
     def draw(box, cr):
+        x, y = 0, 0
         width, height = box.get_allocated_width(), box.get_allocated_height()
+        if not panel:  # Which may be on its way to another length.
+            x, y, width, height = box.body()
         if min(width, height) < 8:
             return False
         composited = box.get_screen().is_composited()
@@ -120,7 +158,7 @@ def surface(widget, prefs, panel=False):
             cache.clear()
             cache[key] = image
         cr.save()
-        cr.set_source_surface(cache[key], 0, 0)
+        cr.set_source_surface(cache[key], x, y)
         cr.paint()
         cr.restore()
         return False
@@ -185,7 +223,13 @@ def progress_bar(cr, x, y, size, fraction, fill):
     cr.restore()
 
 
-def count_badge(cr, limit, x, y, size, text):
+def on_the_way(owner, name, rest):
+    """The value of one of owner's movements while it runs; otherwise what its state says."""
+    tween = getattr(owner, name, None)
+    return tween.value if tween and tween.running else rest
+
+
+def count_badge(cr, limit, x, y, size, text, scale=1):
     """A pill on the upper right corner, kept inside the tile at rest and under the lens."""
     height = max(12, size * .38)
     cr.save()
@@ -195,6 +239,11 @@ def count_badge(cr, limit, x, y, size, text):
     width = max(height, ink.x_advance + height*.5)
     left = min(limit - width - 1, x + size + 3 - width)
     top = max(1, y - 3)
+    if scale != 1:  # About its middle.
+        middle = left + width/2, top + height/2
+        cr.translate(*middle)
+        cr.scale(scale, scale)
+        cr.translate(-middle[0], -middle[1])
     rounded(cr, left-1, top-.2, width+2, height+2, height/2+1)  # soft drop on light themes
     cr.set_source_rgba(.03, .07, .14, .35)
     cr.fill()
@@ -241,7 +290,8 @@ def paint_art(area, cr, btn, edge, fill=MARK):
         if mark.progress is not None:
             progress_bar(cr, x, y, size, mark.progress / 100, fill)
         if mark.count:
-            count_badge(cr, area.get_allocated_width(), x, y, size, mark.count)
+            count_badge(cr, area.get_allocated_width(), x, y, size, mark.count,
+                        1.25 - .25*on_the_way(btn, 'popped', 1))
 
 
 def glint(area, cr, btn, edge):
@@ -273,22 +323,40 @@ def paint_icon(area, cr, btn, tint, edge, fill=MARK, floating=False):
     if not floating:
         glint(area, cr, btn, edge)
     if getattr(btn, 'rise', None) is None:  # In the air, the dock window draws it instead.
-        paint_art(area, cr, btn, edge, fill)
-    if btn.xids:
-        active = btn.get_style_context().has_class('focused')
+        arrival = on_the_way(btn, 'arrival', 1)
+        if arrival < 1:  # New on the bar: it grows out of its middle as it appears.
+            x, y, size = icon_spot(area, btn, edge)
+            cr.save()
+            cr.push_group()
+            cr.translate(x + size/2, y + size/2)
+            cr.scale(.6 + .4*arrival, .6 + .4*arrival)
+            cr.translate(-x - size/2, -y - size/2)
+            paint_art(area, cr, btn, edge, fill)
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(arrival)
+            cr.restore()
+        else:
+            paint_art(area, cr, btn, edge, fill)
+    # opened goes from no mark to a mark, stretched from the dot to the dash of the active one.
+    opened = on_the_way(btn, 'opened', 1 if btn.xids else 0)
+    if opened:
+        stretched = on_the_way(btn, 'stretched',
+                               1 if btn.get_style_context().has_class('focused') else 0)
         along, across = (h, w) if upright(edge) else (w, h)
         middle = 3.5 if leading(edge) else across - 3.5  # On the side of the screen edge.
-        if active:
-            dash = along/2 - 6, middle - 1.5, 12, 3
-            rounded(cr, *(flip(dash) if upright(edge) else dash), 1.5)
+        if stretched or opened < 1:  # At 0 this is the dot, at 1 the dash.
+            length = (3.8 + 8.2*stretched) * opened
+            depth = (3.8 - .8*stretched) * opened
+            dash = along/2 - length/2, middle - depth/2, length, depth
+            rounded(cr, *(flip(dash) if upright(edge) else dash), depth/2)
         else:
             dot = along/2, middle
             cr.arc(*(dot[::-1] if upright(edge) else dot), 1.9, 0, math.tau)
         if floating:
             cr.set_source_rgba(*(n / 255 for n in ink(tint)), .8)
-            cr.set_line_width(2.6)
+            cr.set_line_width(2.6 * opened)
             cr.stroke_preserve()
-        cr.set_source_rgba(*(n / 255 for n in tint), 1 if active or floating else .72)
+        cr.set_source_rgba(*(n / 255 for n in tint), 1 if floating else .72 + .28*stretched)
         cr.fill()
 
 
@@ -300,19 +368,28 @@ def glyph(paint, size):
     """
     area = Gtk.DrawingArea(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
     area.set_size_request(size, size)
+    area.get_style_context().add_class('symbol')
 
     def draw(area, cr):
         context = area.get_style_context()
         Gdk.cairo_set_source_rgba(cr, context.get_color(context.get_state()))
-        cr.translate((area.get_allocated_width() - size) / 2,
-                     (area.get_allocated_height() - size) / 2)
-        cr.scale(size/16, size/16)
-        cr.set_line_cap(cairo.LINE_CAP_ROUND)
-        cr.set_line_join(cairo.LINE_JOIN_ROUND)
-        paint(cr)
+        engrave(cr, paint, (area.get_allocated_width() - size) / 2,
+                (area.get_allocated_height() - size) / 2, size)
 
     area.connect('draw', draw)
     return area
+
+
+def engrave(cr, paint, x, y, size):
+    """The same anywhere, in the colour set before."""
+    cr.save()
+    cr.new_path()
+    cr.translate(x, y)
+    cr.scale(size/16, size/16)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    paint(cr)
+    cr.restore()
 
 
 def cross(cr):

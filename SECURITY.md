@@ -25,20 +25,23 @@ traffic history, counters from applications, dropped items, the trash, the appli
 pinned folders and theme files when you add them. Off by default: the clipboard history, the browser tab
 bridge, cover art and lyrics. Only the last two make outbound connections.
 
+With animations on, a panel that closes or is arranged again fades for a tenth of a second. Meanwhile the X server
+keeps a picture of it, with the thumbnails, names or texts it showed, and releases it right after.
+
 ### Window previews
 
 - To draw thumbnails, the dock **reads the contents of other windows**: those of the app whose
   panel is open, and only while it is open. It reads once when the panel opens, then once per
   second, and again if the list of windows changes.
-- Each reading is scaled down at once. Only the small copy (at most 220x140 logical pixels) is
-  kept, in memory, and it is dropped when the panel closes. Nothing is written to disk or sent
-  anywhere.
+- Each reading is scaled down at once. Only the small copy (at most 224x140 logical pixels, or 288x180
+  when the app has a single window) is kept, in memory, and it is dropped when the panel closes. Nothing
+  is written to disk or sent anywhere.
 - Minimized windows and windows on another workspace are not read.
 - **While a card is highlighted, a copy of its window at full size is kept in the memory of the X
   server**, title bar included, and only of that window. The highlight does not bring its pixels into the
   dock. It is read when the highlight starts, once per second while it lasts and again shortly after the
   window moves or changes size. Each reading replaces the one before, and the last one is released when the
-  highlight ends or the panel closes.
+  highlight has faded, a tenth of a second after it ends or the panel closes.
 - The layer that shows the highlight receives no clicks, keyboard or focus. Whoever sees your screen
   sees the whole window, even if it was behind others.
 - **Private browser windows appear like any other window**: X11 does not tell them apart.

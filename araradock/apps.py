@@ -11,6 +11,7 @@ from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
                    openable)
 from .glass import paint_icon, texture
+from .motion import ARRIVE, Tween
 from .stacks import pin_dropped
 from .themes import indicator, look_of, progress
 from .bar import rule
@@ -43,6 +44,7 @@ def initial_pins():
 
 
 PIN_TARGET = 'application/x-arara-pin'
+NEXT = 90  # ms on an icon while the panel of another is open
 # The corner of a launcher and the one of its menu that meet, for each edge of the screen.
 MENU = dict(top=(Gdk.Gravity.SOUTH, Gdk.Gravity.NORTH),
             bottom=(Gdk.Gravity.NORTH, Gdk.Gravity.SOUTH),
@@ -303,6 +305,7 @@ class Apps(Gtk.Box):
             focused = xid in button.xids
             if focused != button.get_style_context().has_class('focused'):
                 toggle(button, 'focused', focused)
+                self.play(button, 'stretched', not focused, focused)
                 button.image.queue_draw()
 
     def schedule(self, screen, window):
@@ -316,6 +319,11 @@ class Apps(Gtk.Box):
         # Launcher widgets outlive window changes: their icon, zoom, hover and panel stay.
         before = self.get_children()
         existing = {btn.group_key: btn for btn in self.get_children()}
+        known = set(existing)
+        # On a bar already on the screen, what changes place glides there.
+        shelf = (getattr(self.get_toplevel(), 'shelf', None)
+                 if self.prefs['animations'] and self.get_mapped() else None)
+        places = shelf and shelf.places()
         installed, catalog, ambiguous = self.catalog()
         groups = {}  # key -> (pinned entry, entry that names the tile, windows)
         for key in self.prefs['pins']:
@@ -370,12 +378,37 @@ class Apps(Gtk.Box):
                         self.overview.destroy()
             self.reorder_child(btn, index)
         for obsolete in existing.values():
+            if shelf and not is_separator(obsolete.group_key):
+                shelf.part(obsolete, self.prefs['edge'])
             self.discard(obsolete)
         self.show_marks()
         self.show_all()
+        if shelf and self.get_children() != before:
+            shelf.glide(places)
+            for btn in self.launchers():
+                if btn.group_key not in known:
+                    self.enter_bar(btn)
         self.mark_urgency()
         if self.hovered and self.get_mapped() and self.get_children() != before:
             self.zoom(self.hovered)
+
+    def play(self, btn, name, start, goal):
+        """Move one of the things painted on a tile; glass.py reads it by that name."""
+        tween = getattr(btn, name, None)
+        if tween is None:
+            tween = Tween(btn.image, lambda _, image=btn.image: image.queue_draw(),
+                          lambda: self.prefs['animations'])
+            setattr(btn, name, tween)
+        if not tween.running:  # One on its way goes on from where it is.
+            tween.value = start
+        tween.to(goal, ARRIVE)
+
+    def enter_bar(self, btn):
+        self.play(btn, 'arrival', 0, 1)
+        if btn.xids:
+            self.play(btn, 'opened', 0, 1)
+        if btn.get_style_context().has_class('focused'):
+            self.play(btn, 'stretched', 0, 1)
 
     def answer_launches(self, away, named):
         """A window that opens where a filter hides it is still the one its launch waits for."""
@@ -407,6 +440,9 @@ class Apps(Gtk.Box):
                 if asks_again(btn.mark, value):
                     self.flagged.discard(btn.group_key)
                     self.answered.discard(btn.group_key)
+                count = value.count if value else ''
+                if count and count != (btn.mark.count if btn.mark else ''):
+                    self.play(btn, 'popped', 0, 1)
                 btn.mark = value
                 btn.get_accessible().set_description(describe(value))
                 btn.image.queue_draw()
@@ -484,10 +520,15 @@ class Apps(Gtk.Box):
         # Wnck owns window lifetimes. Never hold wrappers in closures after close.
         xids = tuple(w.get_xid() for w in windows)
         focused = any(w.is_active() for w in windows)
-        redraw = xids != btn.xids or focused != btn.get_style_context().has_class('focused')
+        ran, was = bool(btn.xids), btn.get_style_context().has_class('focused')
+        redraw = xids != btn.xids or focused != was
         btn.xids = xids
         toggle(btn, 'running', bool(windows))
         toggle(btn, 'focused', focused)
+        if ran != bool(windows):
+            self.play(btn, 'opened', ran, bool(windows))
+        if was != focused:
+            self.play(btn, 'stretched', was, focused)
         btn.set_has_tooltip(not (windows and self.prefs['hover']))
         if new_art:
             self.load_icon(btn)
@@ -791,7 +832,9 @@ class Apps(Gtk.Box):
         if self.overview and self.overview.anchor == btn:
             self.overview.stay()
         elif self.prefs['hover'] and btn.xids:
-            self.hover_timer = GLib.timeout_add(self.prefs['delay'], self.hover_ready, btn)
+            # With one panel open, that of the neighbour takes over almost at once.
+            wait = min(NEXT, self.prefs['delay']) if self.overview else self.prefs['delay']
+            self.hover_timer = GLib.timeout_add(wait, self.hover_ready, btn)
 
     def hover_ready(self, btn):
         self.hover_timer = None

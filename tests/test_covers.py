@@ -51,8 +51,11 @@ from gi.repository import GLib
 from araradock import covers
 from araradock.widgets import Music
 loop = GLib.MainLoop()
-music = Fake(queue_draw=lambda: None, pop=None, loading=None, loader=None, remote=True,
-             cover=Fake(queue_draw=loop.quit))
+def change(pixbuf):
+    music.pixbuf = pixbuf
+    if pixbuf:
+        loop.quit()
+music = Fake(change_cover=change, loading=None, loader=None, remote=True)
 GLib.timeout_add_seconds(50, lambda: sys.exit('no cover'))
 def load(url):
     Music.load_cover(music, url)
