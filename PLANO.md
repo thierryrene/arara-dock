@@ -12,13 +12,14 @@ A inspiração no vidro aparece na luz das bordas, na transparência e na profun
 
 ## Entrega atual · X11
 
-O projeto é público desde 2026-12-28, com [licença MIT](LICENSE), em [github.com/thierryrene/arara-dock](https://github.com/thierryrene/arara-dock). O histórico de mudanças está nos pull requests e nas issues do repositório. A primeira versão, a 0.1.0, é de 2026-12-29, e a atual, a 0.2.0, é do mesmo dia. As duas estão na [página de releases](https://github.com/thierryrene/arara-dock/releases). As pendências estão em aberto neste plano; parte delas tem uma [issue](https://github.com/thierryrene/arara-dock/issues), nos marcos [First public release](https://github.com/thierryrene/arara-dock/milestone/5) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6).
+O projeto é público desde 2026-12-28, com [licença MIT](LICENSE), em [github.com/thierryrene/arara-dock](https://github.com/thierryrene/arara-dock). O histórico de mudanças está nos pull requests e nas issues do repositório. As versões 0.1.0 e 0.2.0 são de 2026-12-29, e a atual, a 0.3.0, é de 2026-12-30. As três estão na [página de releases](https://github.com/thierryrene/arara-dock/releases). As pendências estão em aberto neste plano; parte delas tem uma [issue](https://github.com/thierryrene/arara-dock/issues), nos marcos [First public release](https://github.com/thierryrene/arara-dock/milestone/5) e [Wayland](https://github.com/thierryrene/arara-dock/milestone/6).
 
 - [x] Janela de preferências com quatro abas, temas, transparência, perfis por monitor, hover, arraste e privacidade.
 - [x] Menu do botão direito, rolagem e clique do meio nos ícones, avisos de atenção, contadores e progresso; arrastar para fixar e para abrir, separadores e trava; [o que foi verificado e o que falta](#recursos-da-barra-de-2026-12-28).
 - [x] Registro interno de blocos da barra, com ordem e liga e desliga; lixeira, relógio, bateria, espaços de trabalho, área de trabalho, pastas fixadas e histórico opcional da área de transferência; [verificação](#recursos-da-barra-de-2026-12-28).
 - [x] Temas em arquivo, dez incluídos, claro ou escuro conforme o sistema e cor de destaque; ocultação com janela maximizada e filtro de janelas por monitor; [verificação](#recursos-da-barra-de-2026-12-28).
-- [x] Tema Transparente, sem o corpo, a borda e a sombra da barra e com uma placa atrás de cada bloco, menos as pastas fixadas; [verificação](#tema-transparente-e-primeira-versão-de-2026-12-29).
+- [x] Tema Transparente, sem o corpo, a borda e a sombra da barra e com uma placa atrás de cada bloco, menos as pastas fixadas e os botões do próprio dock; [verificação](#tema-transparente-e-primeira-versão-de-2026-12-29).
+- [x] Ícones próprios, em cores e do tamanho dos aplicativos, para os botões do dock, e dicas que abrem fora da barra nas quatro bordas; [verificação](#versão-030-de-2026-12-30).
 - [x] Botão da grade de aplicativos do GNOME, no início da barra ou entre os widgets; [verificação](#versão-020-de-2026-12-29).
 - [x] Painéis opacos e nas cores do tema escolhido; [verificação](#versão-020-de-2026-12-29).
 - [x] Menos memória retida depois de usar as prévias, o destaque e o player e de reconstruir a barra; [verificação](#versão-020-de-2026-12-29).
@@ -69,7 +70,8 @@ Os itens abaixo só podem ser aceitos numa sessão real. Em 2026-12-27 houve uma
 - [ ] **Tema Transparente em uso:** ícones, marcas e placas sobre papéis de parede reais, claros e escuros, nas quatro bordas e com janelas por trás. *Observado em 2026-12-29:* só no X aninhado, sobre fundos branco, preto e listrado e sobre desenhos.
 - [ ] **Grade de aplicativos no GNOME Shell real:** um clique abre a grade no Ubuntu 20.04, 22.04 e 24.04, em sessão X11; com outro atalho configurado e com ele desativado, quando deve abrir a visão geral; layouts de teclado não latinos; o primeiro clique depois do login; um menu, uma máquina virtual ou uma área de trabalho remota segurando o teclado; a volta do dock ao fechar a visão geral, em cada modo de ocultação; o botão ausente no KDE, no XFCE e no Budgie. *Observado em 2026-12-29:* só no X aninhado, com um substituto do GNOME Shell que aceita ou recusa o pedido e o Mutter recebendo o atalho.
 - [ ] **Painéis nas cores do tema em uso:** painéis claros e escuros em uma sessão real, com janelas claras e escuras por trás. *Observado em 2026-12-29:* só no X aninhado, com dados inventados.
-- [ ] **Memória depois de horas de uso:** medir a 0.2.0 na sessão real, com prévias, destaque, player e mudanças de preferência. *Observado em 2026-12-29:* na sessão real, a 0.1.0 ocupava 87,5 MiB (PSS) 36 minutos depois de aberta, contra 48,3 MiB de uma cópia recém-aberta com as mesmas preferências em um servidor X aninhado, sem janelas de aplicativos; as duas condições não são iguais. O ganho da 0.2.0 só foi medido no X aninhado.
+- [ ] **Memória depois de horas de uso:** medir a 0.2.0 na sessão real, com prévias, destaque, player e mudanças de preferência. *Observado em 2026-12-29:* na sessão real, a 0.1.0 ocupava 87,5 MiB (PSS) 36 minutos depois de aberta, contra 48,3 MiB de uma cópia recém-aberta com as mesmas preferências em um servidor X aninhado, sem janelas de aplicativos; as duas condições não são iguais. O ganho da 0.2.0 só foi medido no X aninhado. *Observado em 2026-12-30:* depois de 32 horas na sessão real, a 0.2.0 ocupava 28,0 MiB (PSS) e mais 7,3 na área de troca, com 4 min 14 s de CPU desde que abriu, 0,2% de um núcleo em média. Não ficou anotado quais painéis foram usados nesse período: falta repetir a leitura com esse registro.
+- [ ] **Ícones do próprio dock em uso:** sobre papéis de parede reais, claros e escuros, nas quatro bordas e em telas de alta densidade. *Observado em 2026-12-30:* só no X aninhado, sobre branco e preto e nos dez temas.
 - [ ] **Uso diário:** dois players reais ao mesmo tempo, revelar pela borda superior abaixo da barra do GNOME, ocultação inteligente com janela maximizada no outro monitor. *Observado em 2026-12-28:* um player real apareceu no dock; dois players, só no ensaio com players simulados.
 - [ ] Ampliar a amostra, medir wakeups reais (o benchmark conta trocas de contexto, não wakeups) e repetir a comparação com o Plank depois de uso prolongado. *Observado em 2026-12-27:* 20 s na sessão real, os dois ao mesmo tempo; números e ressalvas em [docs/ESTUDO.md](docs/ESTUDO.md). Não é medida de repouso nem de uso prolongado. *Observado em 2026-12-28:* a comparação de 5 min não terminou porque o Plank foi encerrado no meio; as leituras só do Arara, com player real e uso normal do dock, mostraram um vazamento a cada mudança de preferência, já corrigido (revisão de 2026-12-28 e [docs/ESTUDO.md](docs/ESTUDO.md)). Faltam wakeups reais, uso de horas e a comparação com o Plank.
 
@@ -106,7 +108,7 @@ Verificados só em testes sem tela e no X aninhado. O que depende da sessão rea
 | Letra (`lyrics.py`, `widgets.py:Music`, preferência `lyrics`, desligada por padrão) | Com o painel do player aberto, envia título, artista, álbum e duração a `lrclib.net`, uma vez por faixa. Letra sincronizada acompanha a posição; letra simples rola; instrumental e não encontrada têm aviso. Respostas só em memória. | `tests/test_lyrics.py` (9 testes, com servidor simulado), `test_lyrics_follow_the_player`. | Player real e respostas reais do LRCLIB durante o uso. |
 | Espaçamento (`dock.py`, `widgets.py:Panel`) | Janelas maximizadas param a 6 px da barra; painéis abrem a 10 px dela, nas duas bordas. | Ensaio gráfico com Mutter: posição da barra, área útil e distância do painel do player, com o dock em cima. | Conferir nas duas bordas, com janelas reais. |
 
-Suítes ao fim desses recursos: 76 testes de unidade, 44 de componentes (cerca de 40 s, com limite de 90 s), a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Versão 0.2.0](#versão-020-de-2026-12-29). Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma foi corrigida, passando a esperar os timers com precisão de um segundo; as outras duas estão em observação.
+Suítes ao fim desses recursos: 76 testes de unidade, 44 de componentes (cerca de 40 s, com limite de 90 s), a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Versão 0.3.0](#versão-030-de-2026-12-30). Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma foi corrigida, passando a esperar os timers com precisão de um segundo; as outras duas estão em observação.
 
 ## Recursos da barra de 2026-12-28
 
@@ -129,7 +131,7 @@ Inspirados no comportamento do Plank Reloaded e escritos do zero, sem copiar có
 | Rede em bits e outras interfaces (`core.py`, preferências `netunit` e `netscope`) | Bits em base 1000; contar todas as interfaces menos loopback. Trocar o conjunto começa uma nova referência, sem apagar os totais. | `tests/test_network_units.py` (12 testes), `test_network_tile_in_bits`, `test_network_panel_in_bits`, `test_network_preferences_switch_while_running`. | Comparar com outra ferramenta. |
 | Versão e pacote (`tools/build-deb.sh`) | `.deb` reproduzível, sem root. Os atalhos apontam para o comando instalado. | `tests/test_packaging.py` (20 testes); duas montagens idênticas; `tools/test-deb.sh` na integração contínua, com o `apt` em contêineres limpos. | Um computador em uso; atualizar a versão do Ubuntu com o pacote instalado. |
 
-Suítes ao fim desses recursos: 208 testes de unidade, 105 de componentes, a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Versão 0.2.0](#versão-020-de-2026-12-29).
+Suítes ao fim desses recursos: 208 testes de unidade, 105 de componentes, a suíte gráfica no X aninhado e o teste de protocolo do navegador. Os números atuais estão em [Versão 0.3.0](#versão-030-de-2026-12-30).
 
 ## Saltos, destaque, bordas e idioma de 2026-12-28
 
@@ -165,7 +167,7 @@ Mudanças posteriores à 0.1.0, das issues [#95](https://github.com/thierryrene/
 | --- | --- | --- | --- |
 | Pacotes (`tools/build-deb.sh`, `tools/package.py`) | Em um clone do git, só entram os arquivos que o git acompanha, com o conteúdo que têm no disco. Sem o git, como no zip extraído, a lista vem da própria pasta. Se o git não consegue ler o clone, a montagem para. O zip passa a se chamar `arara-dock-<versão>-x11.zip`; a pasta dentro dele continua `arara-dock`. | `tests/test_packaging.py`: os dois pacotes saem idênticos com e sem arquivos soltos na pasta. | — |
 | Integração contínua (`ci.yml`) | O zip é montado duas vezes e comparado, como o `.deb`. As ações rodam em Node.js 24. | O pull request exercita a montagem, o envio e o download dos pacotes. | — |
-| Publicação (`release.yml`, `tools/check-release.sh`) | Antes de publicar, confere se a tag ainda aponta para o commit da execução e para se ela mudou. Um argumento vazio no `tools/check-release.sh` mostra o modo de uso. | `tests/test_packaging.py` testa o `tools/check-release.sh`. | A conferência da tag só roda em uma publicação: observá-la na próxima versão. |
+| Publicação (`release.yml`, `tools/check-release.sh`) | Antes de publicar, confere se a tag ainda aponta para o commit da execução e para se ela mudou. Um argumento vazio no `tools/check-release.sh` mostra o modo de uso. | `tests/test_packaging.py` testa o `tools/check-release.sh`. | A conferência da tag só roda em uma publicação. Rodou na da 0.2.0, com a tag no lugar; uma tag que mudou nunca aconteceu em uma publicação. |
 
 A suíte de unidade passou a 290 testes. As outras não mudaram.
 
@@ -184,16 +186,16 @@ Um botão para a grade de aplicativos do GNOME, painéis que seguem o tema e men
 
 Suítes na 0.2.0: 334 testes de unidade, 201 de componentes (cerca de 280 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador.
 
-## Ícones do próprio dock e dicas de 2026-12-30
+## Versão 0.3.0 de 2026-12-30
 
-Mudanças posteriores à 0.2.0. Verificadas só em testes sem tela e no X aninhado.
+Ícones próprios para os botões do dock e dicas que abrem fora da barra. Verificado só em testes sem tela e no X aninhado; o que depende da sessão real está em aberto em P0.
 
 | Recurso | Comportamento | Verificado | Falta na sessão real |
 | --- | --- | --- | --- |
 | Ícones do próprio dock (`icons.py`, `lens.py`, `glass.py`) | Grade, área de trabalho, histórico, lixeira e preferências são desenhados em Cairo, em cores, no tamanho dos aplicativos, na mesma linha e com o mesmo zoom. A lixeira cheia mostra papéis. Em um tema sem barra, ficam sem placa. Nada roda em repouso, e nenhum deles usa mais o tema de ícones, que fazia o GTK carregar a librsvg. | `tests/test_lens.py` (3 testes), `tests/own_icons.py` (5 testes de componentes): nas quatro bordas e nos três tamanhos, sobre branco e preto; `test_every_tile_shows_on_every_theme`: nos dez temas. | Papéis de parede reais. |
 | Dicas (`tips.py`, `widgets.py`, `apps.py`, [#104](https://github.com/thierryrene/arara-dock/issues/104)) | Abrem fora da barra nas quatro bordas. Antes, com o dock embaixo, cobriam o ícone e saíam da tela. A dica de um ícone some enquanto o painel dele está aberto, também a de um aplicativo com várias janelas. | `test_tooltips_open_clear_of_the_bar`, `test_tooltips_keep_off_the_panel_of_their_tile`: nas quatro bordas. | Uso diário. |
 
-Suítes nesta data: 337 testes de unidade, 205 de componentes (cerca de 300 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. `test_highlight_leaves_no_memory_behind` falhou uma vez na suíte completa: a coleta de lixo do Python liberava, no meio da medição, pixmaps deixados pelos testes anteriores. Agora a medição só começa depois dessa coleta.
+Suítes na 0.3.0: 337 testes de unidade, 205 de componentes (cerca de 300 s, com limite de 480 s), a suíte gráfica no X aninhado (cerca de 70 s, com limite de 120 s) e o teste de protocolo do navegador. `test_highlight_leaves_no_memory_behind` falhou uma vez na suíte completa: a coleta de lixo do Python liberava, no meio da medição, pixmaps deixados pelos testes anteriores. Agora a medição só começa depois dessa coleta.
 
 ## Revisão de uso e design · X11
 
