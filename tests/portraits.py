@@ -1,5 +1,6 @@
 """Component tests of the picture of a highlighted window, which never leaves the X server."""
 import ctypes
+import gc
 from unittest.mock import patch
 import cairo
 
@@ -106,6 +107,14 @@ class Portraits:
             self.skipTest('The X server does not count resources')
         return found.value
 
+    def held_so_far(self):
+        """The same, without what the tests before this one left for the collector to free.
+
+        Python frees it at its next full collection, which may come in the middle of a measure.
+        """
+        gc.collect()
+        return self.pixmap_bytes()
+
     def test_portrait_has_the_pixels_of_the_window(self):
         def translucent(window):
             window.set_visual(window.get_screen().get_rgba_visual())
@@ -175,7 +184,7 @@ class Portraits:
     def test_window_that_closes_during_the_copy(self):
         camera, window = Camera(), self.sketched(500, 300)
         xid = window.get_window().get_xid()
-        held = self.pixmap_bytes()
+        held = self.held_so_far()
 
         class Late:
             """libX11, with the window gone just before its pixels are asked for."""
@@ -195,7 +204,7 @@ class Portraits:
         """No X error comes of it, but part of the pixels may be undefined."""
         camera, window = Camera(), self.sketched(500, 300)
         xid = window.get_window().get_xid()
-        held, x11 = self.pixmap_bytes(), camera.x11
+        held, x11 = self.held_so_far(), camera.x11
 
         class Changed:
             """libX11, with the window in another state from the moment its pixels are copied."""
@@ -239,7 +248,7 @@ class Portraits:
         portraits.side_effect = lambda number: portrait(
             camera, windows[number - 1].get_window().get_xid())
         pause(1200)  # The panel and its thumbnails are complete.
-        closed = self.pixmap_bytes()
+        closed = self.held_so_far()
 
         def shown(number, reads):
             self.aim(view, number)
