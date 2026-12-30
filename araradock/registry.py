@@ -66,28 +66,24 @@ def workspaces(dock):
 
 def desktop(dock):
     from .showdesktop import ShowDesktop
-    return ShowDesktop()
+    return ShowDesktop(dock.prefs)
 
 
 def appgrid(dock):
     from .appgrid import offered
     from .gridtile import GridTile
-    if not offered(os.environ):
-        return None
-    # Beside the largest launchers, and nothing else, the dots of the other tiles look lost.
-    large = dock.prefs['appgrid_place'] == 'start' and dock.prefs['size'] == 52
-    return GridTile(dock.error, 30 if large else 24)
+    return GridTile(dock.error, dock.prefs) if offered(os.environ) else None
 
 
 def clipboard(dock):
     from .clipboard import ClipboardTile, service
     dock.clipboard = service(dock.clipboard, True)  # The same watcher across rebuilds.
-    return ClipboardTile(dock.clipboard)
+    return ClipboardTile(dock.clipboard, dock.prefs)
 
 
 def trash(dock):
     from .trashtile import TrashTile
-    return TrashTile(dock.error)
+    return TrashTile(dock.error, dock.prefs)
 
 
 # In the default order on the bar.

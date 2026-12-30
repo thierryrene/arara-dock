@@ -545,21 +545,36 @@ class SideEdges:
         return next((w for w in Gtk.Window.list_toplevels()
                      if type(w).__name__ == 'GtkTooltipWindow' and w.get_mapped()), None)
 
-    def test_side_tooltips_keep_off_the_panel_of_their_tile(self):
+    def centred(self, edge):
+        """The bar before this one has given its space back: until then, this one is off centre."""
+        dock, side, root = self.dock, edge in SIDES, Gdk.get_default_root_window()
+        span = root.get_height() if side else root.get_width()
+        self.until(lambda: abs(2 * dock.bounds[side] + dock.bounds[2 + side] - span) <= 1)
+
+    def test_tooltips_keep_off_the_panel_of_their_tile(self):
         dock = self.dock
         pointer = dock.get_display().get_default_seat().get_pointer()
-        for edge in SIDES:
-            self.column(edge)
+        for edge in (*SIDES, 'top', 'bottom'):
+            self.column(edge, hover=False)  # With it, launchers with windows have no tooltip.
+            self.centred(edge)
             folder, tray = dock.widgets['stacks'].get_children()[0], dock.widgets
-            for tile, owner, show in (
-                    (tray['media'].anchor, tray['media'], tray['media'].expand),
-                    (tray['metrics'],) * 2 + (tray['metrics'].expand,),
-                    (tray['network'],) * 2 + (tray['network'].expand,),
-                    (tray['clipboard'],) * 2 + (tray['clipboard'].expand,),
-                    (folder, folder, folder.expand),
-                    (tray['trash'], tray['trash'], tray['trash'].menu)):
-                with self.subTest(edge=edge, owner=type(owner).__name__):
-                    pointer.warp(dock.get_screen(), 700, 1100)
+            apps = dock.apps
+            launcher = apps.launchers()[0]
+            windows = patch.multiple(  # The real list, read again, would close the panel of these.
+                apps, live=lambda btn: self.fake_windows(3),
+                reload=lambda: setattr(apps, 'pending', None))
+            windows.start()
+            self.addCleanup(windows.stop)
+            for tile, show, panel in (
+                    (tray['media'].anchor, tray['media'].expand, lambda: tray['media'].pop),
+                    (tray['metrics'], tray['metrics'].expand, lambda: tray['metrics'].pop),
+                    (tray['network'], tray['network'].expand, lambda: tray['network'].pop),
+                    (tray['clipboard'], tray['clipboard'].expand, lambda: tray['clipboard'].pop),
+                    (folder, folder.expand, lambda: folder.pop),
+                    (tray['trash'], tray['trash'].menu, lambda: tray['trash'].pop),
+                    (launcher, lambda: apps.clicked(launcher, None, ''), lambda: apps.overview)):
+                with self.subTest(edge=edge, tile=tile.get_accessible().get_name()):
+                    pointer.warp(dock.get_screen(), 700, 500)
                     self.until(lambda: self.tooltip() is None)
                     x, y = tile.translate_coordinates(dock, tile.get_allocated_width() // 2,
                                                       tile.get_allocated_height() // 2)
@@ -569,7 +584,7 @@ class SideEdges:
                     pointer.warp(dock.get_screen(), x, y)
                     self.until(self.tooltip)
                     show()
-                    self.opened(tile, owner.pop)
+                    self.opened(tile, panel())
                     self.until(lambda: self.tooltip() is None)  # The one already there goes.
                     for step in (1, 2, 1, 0):
                         count = len(asked)
@@ -578,19 +593,19 @@ class SideEdges:
                         pointer.warp(dock.get_screen(), x + step, y)
                         self.until(lambda: len(asked) > count)
                         self.assertIsNone(self.tooltip())
-                    owner.pop.destroy()
+                    panel().destroy()
                     pointer.warp(dock.get_screen(), x + 1, y)
                     self.until(self.tooltip)  # Back once the panel is closed.
                     tile.disconnect(handler)
+            windows.stop()
 
-    def test_side_tooltips_open_beside_the_bar(self):
+    def test_tooltips_open_clear_of_the_bar(self):
         dock = self.dock
-        self.assertIsNone(dock.tips)  # GTK's own place is right along the top and the bottom.
         pointer = dock.get_display().get_default_seat().get_pointer()
         tooltip = self.tooltip
-        for edge in SIDES:
+        for edge in (*SIDES, 'top', 'bottom'):
             self.column(edge)
-            tips = dock.tips
+            self.centred(edge)
             for tile in (dock.apps.launchers()[1], dock.widgets['trash']):
                 with self.subTest(edge=edge, tile=type(tile).__name__):
                     pointer.warp(dock.get_screen(), 700, 500)
@@ -604,14 +619,12 @@ class SideEdges:
                     _, tip_x, tip_y = window.get_window().get_origin()
                     width, height = window.get_size()
                     bar = dock.bounds
-                    self.assertEqual(tip_x - bar[0] - bar[2] if edge == 'left'
-                                     else bar[0] - tip_x - width, 6)
-                    self.assertLessEqual(abs(tip_y + height / 2 - top - y), 1)
+                    self.assertEqual({'left': tip_x - bar[0] - bar[2], 'top': tip_y - bar[1] - bar[3],
+                                      'right': bar[0] - tip_x - width,
+                                      'bottom': bar[1] - tip_y - height}[edge], 6)
+                    self.assertLessEqual(abs(tip_y + height / 2 - top - y if edge in SIDES
+                                             else tip_x + width / 2 - left - x), 1)
         pointer.warp(dock.get_screen(), 700, 500)
-        dock.saved = dict(self.prefs)
-        dock.build()
-        self.assertIsNone(dock.tips)
-        self.assertIsNone(tips.window)
 
     def test_side_position_in_the_preferences(self):
         dock = self.dock

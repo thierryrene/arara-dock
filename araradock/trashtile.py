@@ -1,25 +1,21 @@
 """Trash tile: empty or not, drop files on it, open or empty it."""
 import threading
 from .widgets import Gtk, Gdk, Gio, GLib, column, popup, styled
-from .glass import glyph, trash_can
 from .i18n import tr, trn
+from .icons import IconButton, trash as can
 from .trashbin import Trash
 
 SETTLE = 200  # ms: a large move or deletion is one recount, not thousands.
 
 
-class TrashTile(Gtk.Button):
-    def __init__(self, error, trash=None):
-        super().__init__(valign=Gtk.Align.CENTER)
-        styled(self, 'tile', 'trash')
+class TrashTile(IconButton):
+    def __init__(self, error, prefs, trash=None):
+        super().__init__(lambda cr: can(cr, bool(self.count)), prefs, '')
         self.error = error
         self.trash = trash or Trash.of_user()
         self.alive = True
         self.count = self.ticket = self.pending = None
         self.monitor = self.target = self.dialog = self.pop = None
-        self.image = glyph(lambda cr: trash_can(cr, bool(self.count)), 24)
-        self.image.set_size_request(30, 30)
-        self.add(self.image)
         self.present_count(0)
         self.connect('clicked', self.open)
         self.connect('button-press-event', self.pressed)

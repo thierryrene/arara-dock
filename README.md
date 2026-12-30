@@ -224,13 +224,15 @@ Na aba **Widgets** você liga, desliga e põe em ordem cada bloco da barra. Um b
 | **Histórico da área de transferência** | Desligado | Guarda [os últimos textos copiados](#histórico-da-área-de-transferência). |
 | **Lixeira** | Ligado | Mostra se há itens, e a dica diz quantos. |
 
+A grade, a área de trabalho, o histórico, a lixeira e as preferências têm ícones próprios, do tamanho dos aplicativos e com o mesmo zoom sob o ponteiro. A lixeira cheia mostra papéis.
+
 Clique na **Lixeira** para abri-la, ou solte nela arquivos deste computador. No botão direito, **Esvaziar a lixeira…** sempre pede confirmação.
 
 Se a tela for estreita demais para tudo, ou baixa demais com o dock na lateral, a lista de aplicativos encolhe primeiro e passa a rolar, sempre com espaço para três. Se ainda faltar lugar, os blocos também rolam. O botão de preferências continua sempre visível, assim como o da grade quando está no início da barra.
 
 ### Grade de aplicativos
 
-O botão de nove pontos, no início da barra, abre a grade de aplicativos do próprio GNOME, a mesma do atalho Super+A. Para mudá-lo de lugar, abra a aba **Widgets** e escolha **Entre os widgets** em **Grade: posição do botão**: ele passa a seguir a lista **Ordem na barra**, no fim da mesma página. Para removê-lo, desligue **Grade de aplicativos do GNOME**.
+O botão de nove quadrados coloridos, no início da barra, abre a grade de aplicativos do próprio GNOME, a mesma do atalho Super+A. Para mudá-lo de lugar, abra a aba **Widgets** e escolha **Entre os widgets** em **Grade: posição do botão**: ele passa a seguir a lista **Ordem na barra**, no fim da mesma página. Para removê-lo, desligue **Grade de aplicativos do GNOME**.
 
 O caminho até a grade depende da versão do GNOME Shell:
 
@@ -286,9 +288,9 @@ Os painéis (desempenho, rede, música, janelas, pastas, lixeira e área de tran
 
 ![Arara Dock no tema Vidro sobre uma paisagem ilustrada, com o botão da grade de aplicativos no início da barra](docs/vidro.png)
 
-**Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e o botão de preferências ficam sem placa, como os ícones.
+**Transparente** tira o corpo, a borda e a sombra da barra: os ícones ficam direto sobre a área de trabalho, só com a sombra suave deles. Cada bloco, como a música, a rede ou o relógio, tem a própria placa escura, para o texto continuar legível sobre fundos claros e escuros. As pastas fixadas e os botões do próprio dock (grade, área de trabalho, histórico, lixeira e preferências) ficam sem placa, como os aplicativos.
 
-![A barra no tema Transparente sobre a mesma paisagem: cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; a grade de aplicativos, o player, CPU e RAM, rede, relógio e lixeira têm cada um a sua placa escura; e o botão de preferências, à direita, também fica sem placa](docs/transparente.png)
+![A barra no tema Transparente sobre a mesma paisagem: a grade de aplicativos e cinco aplicativos flutuam sem fundo, um deles com contador e barra de progresso; o player, CPU e RAM, rede e relógio têm cada um a sua placa escura; a lixeira e o botão de preferências, à direita, também ficam sem placa](docs/transparente.png)
 
 - **As marcas ganham uma linha escura em volta:** assim, o ponto do aplicativo aberto, o traço do ativo e o contorno âmbar de atenção aparecem sobre fundos claros e escuros.
 - **Opacidade do fundo** e **Cantos da barra** valem para as placas. Com a opacidade em 65%, elas ficam com 70% de opacidade real; em 98%, com cerca de 90%. Com o dock na lateral, os cantos da placa do player não mudam.
@@ -332,7 +334,7 @@ Um tema é um arquivo `.json` em `~/.config/arara-dock/themes/`. Ele aparece na 
 | `panel` | ID de outro tema do mesmo modo, claro ou escuro, para os painéis usarem as cores dele | O próprio tema |
 | `transparency` | 0 a 0,35: parte da opacidade escolhida que o tema retira; com `floating`, reduz a opacidade máxima das placas | 0 |
 | `shine` | 0 a 0,4: força do brilho | 0,12 |
-| `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco, menos as pastas fixadas | `false` |
+| `floating` | `true` ou `false`: sem barra, com uma placa na cor de `body` atrás de cada bloco, menos as pastas fixadas e os botões do próprio dock | `false` |
 
 Um valor inválido volta ao padrão e não impede o dock de abrir. Os problemas são escritos só no terminal, então rode `./arara-dock` por lá enquanto edita.
 
@@ -649,7 +651,7 @@ flowchart LR
 | [`peek.py`](araradock/peek.py), [`veil.py`](araradock/veil.py) | Destaque na tela da janela escolhida no painel, e a geometria dele, sem GTK |
 | [`memory.py`](araradock/memory.py) | Devolução ao sistema da memória que as imagens grandes deixam livre, uma vez ao fechar os painéis e uma vez ao abrir o dock |
 | [`bounce.py`](araradock/bounce.py), [`bouncer.py`](araradock/bouncer.py) | Regras do salto dos ícones, sem GTK, e a animação, que só existe enquanto há um ícone no ar |
-| [`edges.py`](araradock/edges.py), [`tips.py`](araradock/tips.py) | Geometria das quatro bordas, sem GTK, e dicas ao lado da barra nas laterais |
+| [`edges.py`](araradock/edges.py), [`tips.py`](araradock/tips.py) | Geometria das quatro bordas, sem GTK, e dicas que abrem fora da barra em todas elas |
 | [`i18n.py`](araradock/i18n.py), [`locale/`](araradock/locale) | Idioma da interface e catálogos de tradução |
 | [`registry.py`](araradock/registry.py), [`bar.py`](araradock/bar.py), [`orderlist.py`](araradock/orderlist.py) | Registro dos blocos, montagem na barra e ordem nas preferências |
 | [`widgets.py`](araradock/widgets.py) | Widgets de música, desempenho e rede e seus painéis |
@@ -663,7 +665,8 @@ flowchart LR
 | [`lyrics.py`](araradock/lyrics.py) | Letra opcional de `lrclib.net`, mantida só em memória |
 | [`tabs.py`](araradock/tabs.py), [`browser/`](browser) | Consulta de guias por D-Bus, ponte nativa e extensões |
 | [`themes.py`](araradock/themes.py), [`palettes/`](araradock/palettes), [`appearance.py`](araradock/appearance.py) | Leitura e validação dos temas, os dez incluídos, recarga e modo claro ou escuro do sistema |
-| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materiais, sombra e ícones em Cairo, e estilos GTK |
+| [`glass.py`](araradock/glass.py), [`theme.css`](araradock/theme.css) | Materiais, sombras e símbolos em Cairo, e estilos GTK |
+| [`icons.py`](araradock/icons.py), [`lens.py`](araradock/lens.py) | Ícones do próprio dock, desenhados em Cairo, e o botão que os mostra; tamanhos e ritmo do zoom, sem GTK |
 | [`settings.py`](araradock/settings.py) | Janela de preferências e perfis por monitor |
 | [`xstrut.py`](araradock/xstrut.py) | Reserva de espaço na tela pela libX11 |
 | [`integrate.py`](araradock/integrate.py) | Menu, inicialização, registro do navegador e remoção |
@@ -672,17 +675,17 @@ flowchart LR
 
 | Suíte | Comando | Precisa de |
 | --- | --- | --- |
-| Unidade, 334 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
+| Unidade, 337 testes | `/usr/bin/python3 -m unittest -v` | Nenhuma tela |
 | Protocolo da extensão | `node tests/browser-unit.js` | Node.js |
-| Componentes, 201 testes, cerca de 280 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
+| Componentes, 205 testes, cerca de 300 segundos | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Servidor X isolado |
 | Gráfica | `./tests/check-ui.sh` | Servidor X isolado; Mutter para o ensaio completo |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Servidor X isolado |
 
 O [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) roda os testes de unidade, o teste de protocolo da extensão e uma compilação para bytecode a cada pull request e a cada push no `main`. Também monta o pacote `.deb` e o zip duas vezes cada, confere que as cópias são idênticas, [instala, atualiza e remove](#pacote-deb) o `.deb` em contêineres limpos e guarda os pacotes como artefato. As suítes de componentes e gráfica só rodam à mão.
 
-As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 360 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=600`.
+As suítes de componentes e gráfica não tocam na sua área de trabalho. Usam uma pasta pessoal temporária, um D-Bus privado e um servidor X isolado: `xvfb-run`, se instalado; depois o servidor aninhado indicado em `ARARA_DISPLAY`; por fim, uma janela própria do Xephyr. Rode uma por vez em cada display. A de componentes tem limite de 480 segundos; em uma máquina lenta, use `ARARA_TIMEOUT=800`.
 
-Contagens de 29 de dezembro de 2026. Três verificações sensíveis a tempo falharam uma vez cada em muitas execuções. Uma já foi corrigida, e as outras duas estão em observação. Uma execução da suíte de componentes também parou no meio, sem causa conhecida. Se algo assim acontecer aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
+Contagens de 30 de dezembro de 2026. Quatro verificações que dependem do tempo já falharam de vez em quando, em muitas execuções. Duas foram corrigidas, e as outras duas estão em observação. Uma execução da suíte de componentes também parou no meio, sem causa conhecida. Se algo assim acontecer aí, rode a suíte de novo e conte qual foi nas [issues](https://github.com/thierryrene/arara-dock/issues).
 
 `tools/build-deb.sh` gera o [pacote `.deb`](#pacote-deb), e `/usr/bin/python3 tools/package.py`, um pacote portátil em `dist/arara-dock-<versão>-x11.zip`. Em um clone do git, só entram nos dois os arquivos que o git acompanha. Nenhum dos dois inclui preferências pessoais.
 

@@ -5,9 +5,10 @@ GTK hands a text over only when all of it has arrived. An owner that says how lo
 copy still passes through the memory of the dock once before it is dropped.
 """
 import struct
-from .widgets import Gtk, Gdk, Panel, column, icon, line, styled
+from .widgets import Gtk, Gdk, Panel, column, line, styled
 from .history import MAX_BYTES, History, secret, shorten, wanted
 from .i18n import tr
+from .icons import IconButton, clipboard as board
 
 LONG = struct.calcsize('l')  # what a 32 bit item of a selection takes in memory
 EXCERPT = 500  # characters of a text in the tooltip of its row
@@ -157,12 +158,9 @@ class HistoryPanel(Panel):
         self.destroy()
 
 
-class ClipboardTile(Gtk.Button):
-    def __init__(self, watch):
-        super().__init__(image=icon('edit-paste', 24), tooltip_text=tr('Área de transferência'))
-        styled(self, 'tile')
-        self.set_valign(Gtk.Align.CENTER)
-        self.get_accessible().set_name(tr('Área de transferência'))
+class ClipboardTile(IconButton):
+    def __init__(self, watch, prefs):
+        super().__init__(board, prefs, tr('Área de transferência'))
         self.watch, self.pop = watch, None
         self.connect('clicked', self.expand)
 

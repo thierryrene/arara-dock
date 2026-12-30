@@ -104,10 +104,8 @@ class Floating:
                 capture(dock, 'floating-' + edge)
                 # Pointed at or pressed, a tile keeps its plate under the highlight.
                 tiles = {key: tile for key, tile in dock.widgets.items()
-                         if isinstance(tile, Gtk.Button)}
-                self.assertEqual(set(tiles),
-                                 {'appgrid', 'metrics', 'network', 'desktop', 'clipboard',
-                                  'trash'})
+                         if isinstance(tile, Gtk.Button) and self.plated(tile)}
+                self.assertEqual(set(tiles), {'metrics', 'network'})  # The others are icons.
                 for row, (state, flags) in enumerate((('hover', HOVER), ('pressed', PRESSED))):
                     last = [self.seen(backdrop)(dock) for backdrop in (black, white)]
                     for tile in tiles.values():
@@ -126,9 +124,13 @@ class Floating:
             print('without a bar, opacity %d, %s, over %s: %s at least %.1f:1' % (
                 opacity, state, over, name, ratio))
 
+    @staticmethod
+    def plated(widget):
+        return widget.get_style_context().has_class('plate')
+
     def parts(self, widgets):
         """The words and symbols on the plates."""
-        return [part for key, widget in widgets.items() if key != 'stacks'
+        return [part for widget in widgets.values() if self.plated(widget)
                 for part in inside(widget, (Gtk.Label, Gtk.Image, Gtk.DrawingArea))
                 if part is not self.dock.music.cover
                 and not getattr(part, 'get_text', lambda: 'icon')() == '']

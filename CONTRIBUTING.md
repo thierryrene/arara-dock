@@ -30,17 +30,18 @@ These are what [CI](https://github.com/thierryrene/arara-dock/actions/workflows/
 of every module, on Ubuntu 24.04 with its own Python (3.12). Check that it passes on your pull request. The
 code also has to keep working on Python 3.8. A second job builds the `.deb` and the zip
 twice each and compares the copies, and a third installs, starts, upgrades and removes the `.deb` in clean
-containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 334 tests on 29 December 2026. One of them needs
+containers of Ubuntu 20.04, 22.04 and 24.04. The unit suite had 337 tests on 30 December 2026. One of them needs
 `fakeroot` and two, of the covers in the player, need `python3-cairo`; each is skipped without it. CI does not
 have `python3-cairo`, so run those two on your machine.
 
 ### Component and graphical suites (nested X server only)
 
-    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 201 tests, about 280 s
+    ARARA_COMPONENTS=yes ./tests/check-ui.sh   # GTK widgets, 205 tests, about 300 s
     ./tests/check-ui.sh                         # end-to-end smoke test, about 70 s
 
-Three timing sensitive checks have failed once each across many runs. One has since been fixed:
-it did not allow for GLib timers with a granularity of one second. One run of the component suite also
+Four checks that depend on timing have failed now and then across many runs. Two have since been fixed: one did
+not allow for GLib timers with a granularity of one second, and the other measured the memory of the X server
+while Python was still freeing what earlier tests had left. One run of the component suite also
 stopped halfway until its time limit, for a reason not found yet. If one fails, run the suite again, and mention it in the pull request even if it then passes.
 
 **Never run GUI tests against your session display.** The script chooses a display in this order:

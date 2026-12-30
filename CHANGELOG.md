@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 The development milestones at the end were reconstructed from the project notes; their
 dates are the days the work was recorded, not release dates.
 
+## [Unreleased]
+
+### Changed
+
+- New icons, in color, for the buttons of the dock itself: the applications grid, show desktop, the clipboard
+  history, the trash and the preferences. They are as large as the launchers, stand in line with them and grow
+  under the pointer in the same way, so the bar gets a little longer. Before, all but the one of the preferences
+  were small symbols of a single color. A full trash shows papers.
+- In a theme without a bar, these buttons have no plate behind them, like the launchers.
+- With the clipboard history and show desktop on, the dock takes less memory: 47.5 MiB instead of 52.0 (PSS, one
+  run of each version on a nested X server). Their icons came from the icon theme, and showing them made GTK load
+  an SVG library.
+
+### Fixed
+
+- With the bar at the bottom, a tooltip covered the icon under the pointer and ran off the screen. Tooltips now
+  open clear of the bar on every edge, as they already did on the side edges.
+- With **Show panel on hover** off, the tooltip of a launcher with several windows could stay over the panel that
+  lists them.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

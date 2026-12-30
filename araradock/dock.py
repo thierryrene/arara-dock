@@ -6,7 +6,8 @@ from pathlib import Path
 import cairo
 from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel, PANEL_GAP
 from .bar import Strip, populate, rule
-from .glass import bodiless, surface, symbol, shadow, SHADOW
+from .glass import bodiless, controls, surface, shadow, SHADOW
+from .icons import IconButton
 from .xstrut import Strut
 from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
@@ -95,7 +96,7 @@ class Dock(Gtk.ApplicationWindow):
         self.traffic = None  # Created only while the network tile is enabled.
         self.entries = None  # The LauncherEntry subscription, while badges are enabled.
         self.clipboard = None  # Only while its tile is on; it outlives rebuilds to keep the history.
-        self.tips = None  # Only on a side edge, where GTK's own place for tooltips is taken.
+        self.tips = Tips(self)
         self.panel = None
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_skip_taskbar_hint(True)
@@ -207,8 +208,7 @@ class Dock(Gtk.ApplicationWindow):
         self.strut.close()
         if self.entries:
             self.entries.close()
-        if self.tips:
-            self.tips.close()
+        self.tips.close()
         self.themes.close()
         self.wnck.disconnect(self.focus_handler)
         self.unfollow()
@@ -529,11 +529,6 @@ class Dock(Gtk.ApplicationWindow):
         area = self.workarea()
         shelf = Column(area.height) if column else Shelf(area.width)
         dress(styled(shelf, 'shelf', *(['side'] if column else [])), self.prefs['look'])
-        if column:
-            self.tips = self.tips or Tips(self)
-        elif self.tips:
-            self.tips.close()
-            self.tips = None
         if self.prefs['animations']:
             styled(shelf, 'motion')
         surface(shelf, self.prefs)
@@ -568,14 +563,7 @@ class Dock(Gtk.ApplicationWindow):
         if not self.prefs['clipboard']:
             self.clipboard = clipboard_service(self.clipboard, False)
         shelf.add(rule(column))
-        config = styled(Gtk.Button(tooltip_text=tr('Preferências do Arara')), 'config')
-        config.get_accessible().set_name(tr('Preferências do Arara'))
-        if column:
-            config.set_halign(Gtk.Align.CENTER)
-        glyph = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
-        glyph.set_size_request(38, 38)
-        glyph.connect('draw', symbol)
-        config.add(glyph)
+        config = IconButton(controls, self.prefs, tr('Preferências do Arara'))
         config.connect('clicked', self.settings)
         shelf.add(config)
         self.hidden = False

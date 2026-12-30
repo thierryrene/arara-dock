@@ -81,8 +81,7 @@ class Panel(Gtk.Window):
         if self.get_screen().get_rgba_visual():
             self.set_visual(self.get_screen().get_rgba_visual())
         self.add(box)
-        side = upright(parent.prefs['edge'])
-        if narrow and side:
+        if narrow and upright(parent.prefs['edge']):
             box.show_all()  # What is hidden has no width.
             missing = self.get_preferred_width()[1] - parent.beside_width()
             if missing > 0:
@@ -92,17 +91,16 @@ class Panel(Gtk.Window):
         self.connect('key-press-event', self.key)
         self.handler = anchor.connect('destroy', lambda *_: self.destroy())
         # Beside the bar and centred on the tile, as its tooltip: that would cover the panel.
-        self.hush = anchor.connect('query-tooltip', untold) if side else None
+        self.hush = anchor.connect('query-tooltip', untold)
         self.connect('destroy', self.cleanup)
         self.show_all()
-        if side:
-            anchor.trigger_tooltip_query()  # One may be there already.
+        anchor.trigger_tooltip_query()  # One may be there already.
         if not passive:
             self.present()
 
     def cleanup(self, *_):
         for handler in (self.handler, self.hush):
-            if handler and self.anchor.handler_is_connected(handler):
+            if self.anchor.handler_is_connected(handler):
                 self.anchor.disconnect(handler)
         # From one icon to the next, a panel opens as another closes: only the last one counts.
         release_soon(busy=panel_open)
