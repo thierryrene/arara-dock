@@ -114,8 +114,8 @@ class Offers(unittest.TestCase):
 
 class Offered(unittest.TestCase):
     def test_no_schema_or_no_key_means_no_button(self):
-        from araradock import quiettile
-        with patch.object(quiettile.Gio.SettingsSchemaSource, 'get_default') as source:
+        from araradock import gsettings, quiettile
+        with patch.object(gsettings.Gio.SettingsSchemaSource, 'get_default') as source:
             source.return_value.lookup.return_value = None
             self.assertFalse(quiettile.offered())
             source.return_value.lookup.return_value = Mock(**{'has_key.return_value': False})

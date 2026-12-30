@@ -5,6 +5,7 @@ never started from here.
 """
 from gi.repository import Gio, GLib
 
+from .gsettings import stored
 from .i18n import tr
 
 SCHEMA = 'org.gnome.settings-daemon.plugins.color'
@@ -37,13 +38,6 @@ def schedule(automatic, start, end):
     if automatic:
         return tr('Do pôr ao nascer do sol')
     return tr('Das {start} às {end}').format(start=clock(start), end=clock(end))
-
-
-def night_schema():
-    """None where there is no night light: to open an unknown schema ends the process."""
-    source = Gio.SettingsSchemaSource.get_default()
-    schema = source and source.lookup(SCHEMA, True)
-    return schema if schema and schema.has_key(KEY) else None
 
 
 class Writer:
@@ -134,8 +128,7 @@ class Screen:
         self.writer = Writer(self.send)
         self.power = Service(*POWER, self.notify)
         self.color = Service(*COLOR, self.notify)
-        schema = night_schema()
-        self.settings = Gio.Settings.new_full(schema, None, None) if schema else None
+        self.settings = stored(SCHEMA, KEY)  # None where there is no night light.
         self.handler = None
         if self.settings:
             self.handler = self.settings.connect('changed', lambda *_: self.notify())

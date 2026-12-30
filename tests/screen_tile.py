@@ -325,7 +325,7 @@ class ScreenTiles:
         from araradock.screentile import offered
         nothing = Path(os.environ['HOME']) / 'sem-backlight'
         self.assertTrue(offered(nothing))  # The night light of this machine's schema.
-        with patch('araradock.screentile.night_schema', return_value=None):
+        with patch('araradock.screentile.stored', return_value=None):
             self.assertFalse(offered(nothing))
             self.assertTrue(offered(Path('araradock')))
 

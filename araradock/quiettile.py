@@ -1,5 +1,5 @@
 """Do Not Disturb tile: the banners of GNOME, the same switch as that of the Shell."""
-from .widgets import Gio
+from .gsettings import stored
 from .i18n import tr
 from .icons import IconButton, bell
 
@@ -8,16 +8,13 @@ KEY = 'show-banners'
 
 
 def offered():
-    """Asked of the schemas first: an unknown one would end the process."""
-    source = Gio.SettingsSchemaSource.get_default()
-    schema = source and source.lookup(SCHEMA, True)
-    return bool(schema and schema.has_key(KEY))
+    return stored(SCHEMA, KEY) is not None
 
 
 class QuietTile(IconButton):
     def __init__(self, prefs, settings=None):
         super().__init__(self.paint, prefs, '')
-        self.settings = settings or Gio.Settings.new(SCHEMA)
+        self.settings = settings or stored(SCHEMA, KEY)
         self.hushed = None
         self.handlers = [self.settings.connect(signal + '::' + KEY, self.present_state)
                          for signal in ('changed', 'writable-changed')]

@@ -1,7 +1,8 @@
 """Brightness and night light: a tile that tells them, and its panel."""
 from pathlib import Path
 from .widgets import Gtk, Gdk, Gio, GLib, Panel, column, line, styled
-from .brightness import KEY, LOWEST, Screen, night_schema
+from .brightness import KEY, LOWEST, SCHEMA, Screen
+from .gsettings import stored
 from .i18n import tr
 from .icons import IconButton, sunlight
 from .slider import Slider, notch
@@ -13,7 +14,7 @@ DISPLAY_SETTINGS = 'gnome-display-panel.desktop'
 
 def offered(backlights=BACKLIGHTS):
     """Is there a night light, or a backlight to dim?"""
-    if night_schema():
+    if stored(SCHEMA, KEY):
         return True
     try:
         return any(backlights.iterdir())
