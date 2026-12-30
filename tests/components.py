@@ -46,6 +46,7 @@ from .render import capture, glass_preview
 from .apps_grid import AppsGrid
 from .floating import Floating
 from .languages import Languages
+from .own_icons import OwnIcons
 from .portraits import Portraits, pixels
 from .side_edges import SideEdges
 from .themed_panels import ThemedPanels
@@ -57,7 +58,8 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(AppsGrid, Floating, Languages, Portraits, SideEdges, ThemedPanels, unittest.TestCase):
+class Components(AppsGrid, Floating, Languages, OwnIcons, Portraits, SideEdges, ThemedPanels,
+                 unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -2519,7 +2521,8 @@ class Components(AppsGrid, Floating, Languages, Portraits, SideEdges, ThemedPane
             return tile.count, tile.get_tooltip_text()
 
         def drawn():
-            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, 30, 30)
+            canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, tile.image.get_allocated_width(),
+                                        tile.image.get_allocated_height())
             tile.image.draw(cairo.Context(canvas))
             canvas.flush()
             return bytes(canvas.get_data())
@@ -2644,7 +2647,7 @@ class Components(AppsGrid, Floating, Languages, Portraits, SideEdges, ThemedPane
     def test_show_desktop_and_workspaces(self):
         screen = Mock()
         screen.get_showing_desktop.return_value = False
-        button = ShowDesktop(screen)
+        button = ShowDesktop(self.prefs, screen)
         button.clicked()
         screen.toggle_showing_desktop.assert_called_once_with(True)
         button.destroy()
@@ -3150,7 +3153,7 @@ class Components(AppsGrid, Floating, Languages, Portraits, SideEdges, ThemedPane
                          accent('arara_mark'))
 
     def test_every_tile_shows_on_every_theme(self):
-        """The real bar over the worst backdrop, for the tiles that bring no colour of their own."""
+        """The real bar over the worst backdrop: texts, symbols and the icons of the dock itself."""
         dock = self.dock
         self.switch(True)
         pins = self.icons[:1] + ['separator_1'] + self.icons[1:]
@@ -3169,10 +3172,15 @@ class Components(AppsGrid, Floating, Languages, Portraits, SideEdges, ThemedPane
                 pixels = self.bar_pixels()
                 for name, ratio in (('clock', 4.5), ('battery', 3), ('trash', 3), ('desktop', 3),
                                     ('clipboard', 3), ('appgrid', 3)):
-                    found = Counter(pixels(dock.widgets[name]))
-                    ground = found.most_common(1)[0][0]
-                    seen = max(contrast(rgb, ground) for rgb in found)
-                    self.assertGreaterEqual(seen, ratio, name)
+                    widget = dock.widgets[name]
+                    found, wide = pixels(widget), widget.get_allocated_width()
+                    # The bar, at the ends of the tile: an icon may have more of a colour of its own.
+                    ground = Counter(found[:wide] + found[-wide:]).most_common(1)[0][0]
+                    seen = {rgb: contrast(rgb, ground) for rgb in set(found)}
+                    self.assertGreaterEqual(max(seen.values()), ratio, name)
+                    if name in ('trash', 'desktop', 'clipboard', 'appgrid'):
+                        share = sum(seen[rgb] >= 2 for rgb in found) / dock.prefs['size']**2
+                        self.assertGreater(share, .12, name)
                 look = dock.prefs['look']
                 current = next(cell for cell in dock.widgets['workspaces'].cells
                                if cell.get_style_context().has_class('current'))

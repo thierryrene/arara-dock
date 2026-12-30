@@ -1,5 +1,6 @@
 """Puts the enabled widgets on the shelf, in the chosen order."""
 from .edges import upright
+from .icons import IconButton
 from .widgets import Gdk, Gtk, styled
 from .registry import BY_KEY
 
@@ -80,10 +81,12 @@ def populate(dock, row, strip):
         widget = BY_KEY[key].factory(dock) if dock.prefs[key] else None
         if widget is None:
             continue
-        # Folders are icons, as the launchers: a theme without a bar puts nothing behind them.
-        styled(widget, 'stacks' if key == 'stacks' else 'plate')
-        if column:  # As narrow as it needs, in the middle of the column.
-            widget.set_halign(Gtk.Align.CENTER)
+        # An icon is as a launcher: across the whole bar, and with nothing behind it in a theme
+        # without a bar. So are the folders, except that they keep to the middle.
+        if not isinstance(widget, IconButton):
+            styled(widget, 'stacks' if key == 'stacks' else 'plate')
+            if column:  # As narrow as it needs, in the middle of the column.
+                widget.set_halign(Gtk.Align.CENTER)
         if key == 'appgrid' and dock.prefs['appgrid_place'] == 'start':
             # Before the launchers, where opening an application does not move it.
             dock.shelf.add(widget)

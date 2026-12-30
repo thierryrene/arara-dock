@@ -17,6 +17,7 @@ from .bar import rule
 from .bounce import PATIENCE
 from .bouncer import Bouncer
 from .edges import level, upright
+from .lens import eased, largest, slot
 from .i18n import tr, trn
 from . import launcher
 
@@ -493,25 +494,18 @@ class Apps(Gtk.Box):
         elif redraw:
             btn.image.queue_draw()
 
-    def largest(self):
-        """Size of an icon under the lens."""
-        size = self.prefs['size']
-        return round(size * self.prefs['zoom']/100) if self.prefs['animations'] else size
-
     def room(self, count):
         """Length of that many launchers in a row, or in a column."""
-        return count * (max(self.prefs['size']+8, self.largest()) + self.get_spacing()) \
-            - self.get_spacing()
+        return count * (slot(self.prefs)[0] + self.get_spacing()) - self.get_spacing()
 
     def tile(self, app, windows, info=None):
         btn = styled(Gtk.Button(), 'launcher')
-        size = self.prefs['size']
         btn.desktop_id = app.get_id() if app else None
-        btn.icon_size = btn.rest = size
-        btn.limit = self.largest()
+        btn.icon_size = btn.rest = self.prefs['size']
+        btn.limit = largest(self.prefs)
         btn.image = Gtk.DrawingArea()
-        slot = self.room(1), max(size+14, btn.limit+8)
-        btn.image.set_size_request(*(slot[::-1] if self.column else slot))
+        room = slot(self.prefs)
+        btn.image.set_size_request(*(room[::-1] if self.column else room))
         look = look_of(self.prefs)
         btn.image.connect('draw', paint_icon, btn, indicator(look), self.prefs['edge'],
                           progress(look), look.theme.floating)
@@ -775,14 +769,13 @@ class Apps(Gtk.Box):
             self.moving.clear()
 
     def animate(self, widget, clock):
-        t = min(1, (clock.get_frame_time() - self.zoom_start) / 170000)
-        ease = 1 - (1-t)**3
+        done = eased(clock.get_frame_time() - self.zoom_start)
         for child, start, end in self.moving:
-            px = round(start + (end-start)*ease, 1)
+            px = round(start + (end-start)*done, 1)
             if px != child.icon_size:
                 child.icon_size = px
                 child.image.queue_draw()
-        if t >= 1:
+        if done == 1:
             self.zoom_timer = None
             self.moving.clear()
             return False

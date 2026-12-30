@@ -6,7 +6,8 @@ from pathlib import Path
 import cairo
 from .widgets import Gtk, Gdk, GLib, Pango, styled, Panel, PANEL_GAP
 from .bar import Strip, populate, rule
-from .glass import bodiless, surface, symbol, shadow, SHADOW
+from .glass import bodiless, controls, surface, shadow, SHADOW
+from .icons import IconButton
 from .xstrut import Strut
 from .appearance import Appearance, dress
 from .apps import Apps, Wnck, initial_pins
@@ -568,14 +569,7 @@ class Dock(Gtk.ApplicationWindow):
         if not self.prefs['clipboard']:
             self.clipboard = clipboard_service(self.clipboard, False)
         shelf.add(rule(column))
-        config = styled(Gtk.Button(tooltip_text=tr('Preferências do Arara')), 'config')
-        config.get_accessible().set_name(tr('Preferências do Arara'))
-        if column:
-            config.set_halign(Gtk.Align.CENTER)
-        glyph = Gtk.DrawingArea(valign=Gtk.Align.CENTER)
-        glyph.set_size_request(38, 38)
-        glyph.connect('draw', symbol)
-        config.add(glyph)
+        config = IconButton(controls, self.prefs, tr('Preferências do Arara'))
         config.connect('clicked', self.settings)
         shelf.add(config)
         self.hidden = False

@@ -212,19 +212,24 @@ def count_badge(cr, limit, x, y, size, text):
     cr.restore()
 
 
-def icon_box(area, btn, edge):
-    """The art to use and where its square goes on the tile: source, x, y, size."""
+def icon_spot(area, btn, edge):
+    """Where the square of an icon goes on its tile: x, y, size."""
     w, h = area.get_allocated_width(), area.get_allocated_height()
     if upright(edge):  # Worked out along and across the bar, then turned back.
         w, h = h, w
     size = min(btn.icon_size, w, h-8)
     x, y = (w-size)/2, (h-size-6)/2
-    source = btn.texture
     if size == btn.rest:  # snap to device pixels; zoom frames stay subpixel to move smoothly
-        source, s = btn.rest_texture, area.get_scale_factor()
+        s = area.get_scale_factor()
         x, y = round(x*s)/s, round(y*s)/s
     y = h - size - y if leading(edge) else y
-    return (source, y, x, size) if upright(edge) else (source, x, y, size)
+    return (y, x, size) if upright(edge) else (x, y, size)
+
+
+def icon_box(area, btn, edge):
+    """The art to use and where its square goes on the tile: source, x, y, size."""
+    x, y, size = icon_spot(area, btn, edge)
+    return btn.rest_texture if size == btn.rest else btn.texture, x, y, size
 
 
 def paint_art(area, cr, btn, edge, fill=MARK):
@@ -239,6 +244,25 @@ def paint_art(area, cr, btn, edge, fill=MARK):
             count_badge(cr, area.get_allocated_width(), x, y, size, mark.count)
 
 
+def glint(area, cr, btn, edge):
+    """Light on the glass behind an icon under the lens, with the same finite animation."""
+    size = icon_spot(area, btn, edge)[2]
+    if size <= btn.rest:
+        return
+    w, h = area.get_allocated_width(), area.get_allocated_height()
+    amount = (size - btn.rest) / max(1, btn.limit - btn.rest)
+    cx, cy = w/2, h/2
+    if upright(edge):
+        cx = w*(.57 if leading(edge) else .43)
+    else:
+        cy = h*(.57 if leading(edge) else .43)
+    g = cairo.RadialGradient(cx, cy, 0, cx, cy, min(w, h)/2)
+    g.add_color_stop_rgba(0, .68, .86, 1, .5*amount)
+    g.add_color_stop_rgba(1, .68, .86, 1, 0)
+    cr.set_source(g)
+    cr.paint()
+
+
 def paint_icon(area, cr, btn, tint, edge, fill=MARK, floating=False):
     """tint is the colour of the running and active marks, fill the one of the progress bar.
 
@@ -246,21 +270,8 @@ def paint_icon(area, cr, btn, tint, edge, fill=MARK, floating=False):
     to show on any wallpaper.
     """
     w, h = area.get_allocated_width(), area.get_allocated_height()
-    size = icon_box(area, btn, edge)[3]
-    # Specular glint follows the same finite animation as the lens.
-    if size > btn.rest and not floating:
-        amount = (size - btn.rest) / max(1, btn.limit - btn.rest)
-        r = min(w,h) / 2
-        cx, cy = w/2, h/2
-        if upright(edge):
-            cx = w*(.57 if leading(edge) else .43)
-        else:
-            cy = h*(.57 if leading(edge) else .43)
-        g = cairo.RadialGradient(cx, cy, 0, cx, cy, r)
-        g.add_color_stop_rgba(0, .68, .86, 1, .5*amount)
-        g.add_color_stop_rgba(1, .68, .86, 1, 0)
-        cr.set_source(g)
-        cr.paint()
+    if not floating:
+        glint(area, cr, btn, edge)
     if getattr(btn, 'rise', None) is None:  # In the air, the dock window draws it instead.
         paint_art(area, cr, btn, edge, fill)
     if btn.xids:
@@ -312,64 +323,58 @@ def cross(cr):
     cr.stroke()
 
 
-def trash_can(cr, full):
-    cr.set_line_width(1.3)
-    cr.move_to(2.2, 4)  # The lid and its handle.
-    cr.line_to(13.8, 4)
-    cr.move_to(6, 4)
-    cr.line_to(6, 2)
-    cr.line_to(10, 2)
-    cr.line_to(10, 4)
-    cr.stroke()
-    cr.move_to(3.6, 4)
-    cr.line_to(4.3, 14)
-    cr.line_to(11.7, 14)
-    cr.line_to(12.4, 4)
-    if full:  # Solid, with the ribs left open.
-        cr.close_path()
-        for x in (5.9, 9):
-            cr.rectangle(x, 6.4, 1.1, 5.2)
-        cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-        cr.fill()
-        return
-    cr.stroke()
-    for x in (6.5, 9.5):
-        cr.move_to(x, 6.8)
-        cr.line_to(x, 11.3)
-    cr.stroke()
+SIDE = 48  # The icons of the dock itself are drawn on a square of this side.
+INK = .14, .21, .32
 
 
-def app_grid(cr):
-    """Nine dots, on whole pixels at 24 and at 30 px."""
-    for y in (8/3, 8, 40/3):
-        for x in (8/3, 8, 40/3):
-            cr.new_sub_path()
-            cr.arc(x, y, 1.9, 0, math.tau)
-    cr.fill()
+def own(cr, paint, x, y, size):
+    """An icon of the dock itself, with the shadow of the launchers around it.
 
-
-def symbol(widget, cr):
-    """Small glass tile for the control centre."""
-    draw_controls(cr, widget.get_allocated_width())
-
-
-def draw_controls(cr, size):
+    Painted again at every size: few lines, and always sharp.
+    """
     cr.save()
-    cr.scale(size/40, size/40)
-    rounded(cr, 1, 1, 38, 38, 8)
-    cr.set_source(gradient(0, 40, [(0, (248, 251, 255), 1), (1, (155, 179, 208), 1)]))
-    cr.fill_preserve()
-    cr.set_source_rgba(1, 1, 1, .75)
-    cr.set_line_width(1)
-    cr.stroke()
-    for y, x in ((13, 14), (27, 26)):
-        rounded(cr, 7, y-5, 26, 10, 5)
-        cr.set_source_rgb(.14, .21, .32)
+    cr.translate(x, y)
+    cr.scale(size/SIDE, size/SIDE)
+    cr.push_group()
+    paint(cr)
+    art = cr.pop_group()
+    cr.save()
+    cr.translate(0, 1.8*SIDE/size)
+    cr.set_source_rgba(.015, .03, .08, .24)
+    cr.mask(art)
+    cr.restore()
+    cr.set_source(art)
+    cr.paint()
+    cr.restore()
+
+
+def rim(cr):
+    """Around a square icon, a dark line and a light one: each shows where the other does not."""
+    cr.set_line_width(1.1)
+    for inset, colour in ((1.5, (*INK, .38)), (2.5, (1, 1, 1, .75))):
+        rounded(cr, inset, inset, SIDE - 2*inset, SIDE - 2*inset, 12.5 - inset)
+        cr.set_source_rgba(*colour)
+        cr.stroke()
+
+
+def plaque(cr):
+    """The body of those that have no shape of their own."""
+    rounded(cr, 2, 2, 44, 44, 10.5)
+    cr.set_source(gradient(0, SIDE, [(.04, (248, 251, 255), 1), (.96, (155, 179, 208), 1)]))
+    cr.fill()
+    rim(cr)
+
+
+def controls(cr):
+    """Two switches, for the preferences."""
+    plaque(cr)
+    for y, x in ((16, 17), (32, 31)):
+        rounded(cr, 9, y-5.8, 30, 11.6, 5.8)
+        cr.set_source_rgb(*INK)
         cr.fill()
-        cr.arc(x, y, 3.35, 0, math.tau)
+        cr.arc(x, y, 3.9, 0, math.tau)
         cr.set_source_rgb(.97, .99, 1)
         cr.fill()
-    cr.restore()
 
 
 def horizon(cr, w, h):
@@ -455,11 +460,11 @@ def miniature(area, cr, settings):
     # A column has to fit the height of this picture: fewer icons, drawn smaller.
     icons = [btn.texture for btn in settings.dock.apps.launchers()[:3 if column else 6]]
     gap = size + 13
-    tail = 63 + 52*theme.floating  # The button of the preferences, after a tile if it has one.
-    width = gap * len(icons) + tail
+    tail = 31 + 52*theme.floating  # Around the button of the preferences, with a tile if it has one.
+    width = gap * len(icons) + size + tail
     height = size + 22
     if column:
-        scale = (h - 12) / (3 * (52*.81 + 13) + tail)  # The largest icons still fit.
+        scale = (h - 12) / (3 * (52*.81 + 13) + 52*.81 + tail)  # The largest icons still fit.
         width, height = height, width
         cr.translate(*placed(edge, (0, 0, w, h), (width*scale, height*scale), 11))
         cr.scale(scale, scale)
@@ -477,7 +482,7 @@ def miniature(area, cr, settings):
     if not bare:
         material(cr, width, height, theme, opacity,
                  composited=area.get_screen().is_composited(), corners=corners)
-        cr.rectangle(width-54, 10, 1, height-20)
+        cr.rectangle(width-size-22, 10, 1, height-20)
         cr.set_source_rgba(.9, .98, 1, .47)
         cr.fill()
     cr.restore()
@@ -486,10 +491,10 @@ def miniature(area, cr, settings):
         emblem(cr, source, *(spot[::-1] if column else spot), size)
     if theme.floating:
         cr.save()
-        spot = (height/2-22, width-104) if column else (width-104, height/2-16)
+        start = width - size - 72
+        spot = (height/2-22, start) if column else (start, height/2-16)
         cr.translate(*spot)
         sample_tile(cr, theme, opacity, settings.read('corners'))
         cr.restore()
-    spot = width-45, height/2-16
-    cr.translate(*(spot[::-1] if column else spot))
-    draw_controls(cr, 32)
+    spot = width-size-13, 10
+    own(cr, controls, *(spot[::-1] if column else spot), size)
