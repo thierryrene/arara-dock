@@ -9,7 +9,7 @@ import shlex
 from collections import Counter
 
 from .pins import local_path
-from .widgets import Gtk
+from .widgets import GObject, Gtk
 
 LIMIT = 5
 # What runs a script or a module: the program is what comes after it.
@@ -53,6 +53,15 @@ def names(app):
     return {name.casefold() for name in found if name and name != 'desktop'}
 
 
+def registered(info, name):
+    """The command an application gave for itself. GTK writes the file in it without quotes, and an
+    apostrophe in the name of the file would leave the line unreadable."""
+    command, uri = info.get_application_info(name)[0] or '', info.get_uri()
+    for given in filter(None, (uri, local_path(uri))):
+        command = command.replace(given, '')
+    return command
+
+
 def opened(info, programs, known, matches):
     """When the application last registered this file, or None if it never did.
 
@@ -62,8 +71,8 @@ def opened(info, programs, known, matches):
     found = []
     for name in info.get_applications():
         if name not in matches:
-            command = info.get_application_info(name)[0]
-            matches[name] = name.casefold() in known or bool(program(command) & programs)
+            matches[name] = (name.casefold() in known
+                             or bool(program(registered(info, name)) & programs))
         if matches[name]:
             found.append(info.get_application_info(name)[2])
     return max(found, default=None)
@@ -78,6 +87,28 @@ def remote_mounts(table='/proc/self/mounts'):
     # The table writes spaces and the like as octal.
     return tuple(re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), row[1]).rstrip('/') + '/'
                  for row in rows if len(row) > 2 and REMOTE.match(row[2]))
+
+
+def crosses(path, mounts):
+    """Whether the way to a file goes through one of these mounts.
+
+    Links are followed by hand: to ask the system about one that leads there would already wait
+    for the server.
+    """
+    here, rest, links = '/', path.split('/'), 0
+    while mounts and rest and links < 40:  # As many as Linux follows.
+        here = os.path.normpath(os.path.join(here, rest.pop(0)))
+        if (here + '/').startswith(mounts):
+            return True
+        try:
+            target = os.readlink(here)
+        except OSError:  # Not a link.
+            continue
+        links += 1
+        here, rest = os.path.dirname(here), target.split('/') + rest
+        if target.startswith('/'):
+            here = '/'
+    return links == 40
 
 
 def printable(text):
@@ -106,18 +137,28 @@ def labelled(paths, home):
     return labels
 
 
+def listed(settings):
+    """Everything in the list. The manager goes with the end of this call and stops watching the file."""
+    manager = Gtk.RecentManager()
+    items = manager.get_items()
+    if settings:
+        # GTK 3 leaves it connected to the settings: the next change of the option, with the manager
+        # gone, would write to memory that is no longer its own.
+        GObject.signal_handlers_disconnect_matched(
+            settings, GObject.SignalMatchType.DATA, 0, 0, None, None, manager.__gpointer__)
+    return items
+
+
 def files(app, manager=None, home=None, remote=None, enabled=None):
     """(uri, name, folder) of the last files this application opened, the last one first."""
+    settings = Gtk.Settings.get_default()
     if enabled is None:
-        settings = Gtk.Settings.get_default()
         enabled = settings is None or settings.get_property('gtk-recent-files-enabled')
-    commandline = app.get_commandline()
+    commandline = app.get_commandline() or ''
     # A web application shares the browser's program and opens no files of its own.
-    if not enabled or not isinstance(commandline, str) or re.search(r'--app(-id)?=', commandline):
+    if not enabled or re.search(r'--app(-id)?=', commandline):
         return []
-    manager = manager or Gtk.RecentManager()
-    items = manager.get_items()
-    del manager  # The last reference to one made here: it stops watching the file.
+    items = manager.get_items() if manager else listed(settings)
     if not items:
         return []
     programs, known = program(commandline), names(app)
@@ -136,8 +177,7 @@ def files(app, manager=None, home=None, remote=None, enabled=None):
     kept = []
     for _, uri in sorted(found, reverse=True):
         path = local_path(uri)
-        if (path and not path.startswith(remote) and '/.gvfs/' not in path
-                and os.path.isfile(path)):
+        if path and '/.gvfs/' not in path and not crosses(path, remote) and os.path.isfile(path):
             kept.append((uri, path))
             if len(kept) == LIMIT:
                 break

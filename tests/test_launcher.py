@@ -109,11 +109,11 @@ class Moving(unittest.TestCase):
         self.assertIsNone(self.move(Places(('', ''), 0), windows=[]))
 
     def test_workspaces_monitors_and_everywhere(self):
-        found = self.move(Places(('', 'Casa'), 0, ('', 'DELL'), 1, False))
+        found = self.move(Places(('', 'Casa'), 0, ('', 'Externo'), 1, False))
         self.assertEqual(found.label, 'Mover 2 janelas para')
         self.assertEqual([(i.kind, i.label, i.mark) for i in found.sub], [
             ('space', 'Espaço 1', True), ('space', 'Casa', False), ('separator', '', None),
-            ('monitor', 'Monitor 1', False), ('monitor', 'Monitor 2 · DELL', True),
+            ('monitor', 'Monitor 1', False), ('monitor', 'Monitor 2 · Externo', True),
             ('separator', '', None), ('everywhere', 'Todos os espaços', False)])
         self.assertEqual((found.sub[1].arg, found.sub[-1].arg), (((1, 2), 1), ((1, 2), True)))
 

@@ -10,7 +10,7 @@ from .tabs import family
 from .entries import asks_again, place
 from .core import Entry, Matcher, ambiguous_executables, is_pwa, window_group
 from .pins import (clean_uris, desktop_id, files_to_open, following, insert, is_separator, move,
-                   openable)
+                   openable, runs_code)
 from .glass import paint_icon, texture
 from .motion import ARRIVE, Tween
 from .stacks import pin_dropped
@@ -66,10 +66,22 @@ def dropped_apps(uris):
     return keys if keys and all(key and desktop(key) for key in keys) else None
 
 
-def takes_files(app):
-    """Whether files may be handed to an application: a terminal would run them."""
-    return bool(app and (app.supports_files() or app.supports_uris())
-                and 'TerminalEmulator' not in str(app.get_categories() or '').split(';'))
+def accepted(app, uris):
+    """Those of these files an application may receive. A terminal would run them."""
+    if (not app or not (app.supports_files() or app.supports_uris())
+            or 'TerminalEmulator' in str(app.get_categories() or '').split(';')):
+        return []
+    return files_to_open([uri for uri in uris if openable(uri)], app.get_commandline(),
+                         app.get_supported_types(), app.supports_uris())
+
+
+def recent_files(app):
+    """What the menu lists is what a click on it opens."""
+    if not app or runs_code(app.get_commandline()):
+        return []
+    files = recents.files(app)
+    allowed = accepted(app, [uri for uri, _, _ in files])
+    return [file for file in files if file[0] in allowed]
 
 
 def workspace_names():
@@ -754,7 +766,7 @@ class Apps(Gtk.Box):
         pin = None
         if info:
             pin = 'unpin' if btn.desktop_id in self.prefs['pins'] else 'pin'
-        files = recents.files(info) if self.prefs['recents'] and takes_files(info) else []
+        files = recent_files(info) if self.prefs['recents'] else []
         return launcher.menu_model(actions, listed, pin, info is not None,
                                    self.places([xid for xid, _, _ in listed]), files)
 
@@ -1133,10 +1145,7 @@ class Apps(Gtk.Box):
 
     def open_with(self, btn, uris, timestamp):
         app = btn.info
-        if not takes_files(app):
-            return False
-        uris = files_to_open([uri for uri in uris if openable(uri)], app.get_commandline(),
-                             app.get_supported_types(), app.supports_uris())
+        uris = accepted(app, uris)
         if not uris:
             return False
         key = btn.desktop_id

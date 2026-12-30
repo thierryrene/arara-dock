@@ -1,10 +1,12 @@
 """Component tests of what the menu of an icon does with windows and files."""
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from araradock.apps import Monitor, only_main_has_workspaces
 from araradock.dock import Gdk, GLib, Gtk
+from araradock.widgets import GObject
 from .render import capture
 
 
@@ -25,8 +27,8 @@ def turn(win, state, on):
 class IconMenu:
     """Mixed into Components, which provides the dock and the helpers.
 
-    No function made in a test may hold a window of Wnck: one that is let go only when the
-    interpreter ends takes the process with it.
+    No function or mock of a test may hold a window of Wnck, nor may an error it leaves behind:
+    letting go of one after it closed corrupts the memory of the process.
     """
 
     def real_window(self, title, decorated=True):
@@ -108,7 +110,9 @@ class IconMenu:
     def test_menu_moves_windows_between_monitors(self):
         apps = self.dock.apps
         for title, decorated in (('Com moldura', True), ('Sem moldura', False)):
-            with self.subTest(title), patch.object(apps, 'monitor_areas', return_value=self.halves()):
+            alone = SimpleNamespace(get_windows=lambda: [])  # The test dock has no application.
+            with self.subTest(title), patch.object(self.dock, 'get_application', lambda: alone), \
+                    patch.object(apps, 'monitor_areas', return_value=self.halves()):
                 half = self.halves()[1].geometry[0]
                 win = self.real_window(title, decorated)
                 xids, start = (win.get_xid(),), tuple(win.get_geometry())
@@ -128,7 +132,7 @@ class IconMenu:
                 self.assertTrue(apps.places(xids).spaces)
                 for state in ('maximized', 'fullscreen'):
                     turn(win, state, True)
-                    with patch.object(apps, 'monitor_number', return_value=0):
+                    with patch.object(apps, 'monitor_number', lambda *_: 0):
                         apps.move_to_monitor(xids, 1)
                     wait()
                     self.assertTrue(getattr(win, 'is_' + state)())
@@ -146,8 +150,23 @@ class IconMenu:
                 apps.move_to_monitor(xids, 7)  # Unplugged meanwhile.
         self.assertFalse(only_main_has_workspaces('Openbox'))  # Whatever the settings of GNOME say.
 
+    def listeners(self):
+        """The handlers waiting for a change of the option about recent files."""
+        settings, kind, found = Gtk.Settings.get_default(), GObject.SignalMatchType, []
+        while found[-1:] != [0]:
+            found.append(GObject.signal_handler_find(
+                settings, kind.ID | kind.DETAIL | kind.UNBLOCKED,
+                GObject.signal_lookup('notify', GObject.Object),
+                GLib.quark_from_string('gtk-recent-files-enabled'), None, None, None))
+            if found[-1]:
+                GObject.signal_handler_block(settings, found[-1])  # Or it would be found again.
+        for handler in found[:-1]:
+            GObject.signal_handler_unblock(settings, handler)
+        return found
+
     def test_menu_of_windows_and_files_is_drawn_and_chosen(self):
         apps = self.dock.apps
+        before = self.listeners()
         apps.prefs['tabs'] = False
         folder = Path(os.environ['HOME'])
         paths = [folder / name for name in
@@ -162,9 +181,9 @@ class IconMenu:
         info.get_id.return_value = 'editor.desktop'
         info.get_name.return_value = info.get_display_name.return_value = 'Editor'
         info.get_categories.return_value = ''
-        windows = [self.real_window('Ata da reunião'), self.real_window('Orçamento')]
+        xids = tuple(self.real_window(title).get_xid() for title in ('Ata da reunião', 'Orçamento'))
         button.info = info  # New windows reload the list, which puts the real entry back.
-        with patch.object(apps, 'live', return_value=windows), \
+        with patch.object(apps, 'live', lambda _: apps.find_windows(xids)), \
                 patch.object(apps.screen, 'get_workspaces', return_value=[None] * 4), \
                 patch.object(apps, 'monitor_areas', return_value=self.halves()):
             apps.open_menu(button, None)
@@ -192,16 +211,18 @@ class IconMenu:
         self.assertTrue(open_with.call_args[0][1][0].endswith('.txt'), chosen)
         with patch.object(apps, 'keep_everywhere') as keep:
             moves[-1].activate()
-        keep.assert_called_once_with(tuple(w.get_xid() for w in windows), True)
+        keep.assert_called_once_with(xids, True)
         apps.close_menu()
         settings = Gtk.Settings.get_default()
+        self.assertEqual(self.listeners(), before)  # GTK does not see to it by itself.
         settings.set_property('gtk-recent-files-enabled', False)
         self.addCleanup(settings.reset_property, 'gtk-recent-files-enabled')
-        for _ in ('desktop', 'preference'):
+        for off in ('desktop', 'preference', 'command'):
             button.info = info
             self.assertNotIn('Arquivos recentes', [i.label for i in apps.menu_items(button)])
             settings.set_property('gtk-recent-files-enabled', True)
-            apps.prefs['recents'] = False
+            apps.prefs['recents'] = off == 'preference'
+            info.get_commandline.return_value = 'python3 /usr/bin/gedit %U'  # Would run the file.
 
     def test_menu_opens_quickly_with_a_long_list_of_files(self):
         apps = self.dock.apps

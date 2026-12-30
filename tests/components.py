@@ -175,6 +175,7 @@ class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPan
         info = Mock()
         info.list_actions.return_value = list(actions)
         info.get_action_name.side_effect = {'new-window': 'New Window', 'private': 'Anônima'}.get
+        info.get_commandline.return_value, info.get_supported_types.return_value = '', []
         return info
 
     def test_menu_of_a_pinned_application(self):
@@ -1330,7 +1331,8 @@ class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPan
             is_visible_on_workspace=lambda active: window.workspace in (None, active),
             get_workspace=lambda: window.workspace, get_class_group_name=lambda: name,
             get_class_instance_name=lambda: name, get_icon=lambda: None,
-            get_icon_is_fallback=lambda: True, get_name=lambda: 'Janela %d' % xid)
+            get_icon_is_fallback=lambda: True, get_name=lambda: 'Janela %d' % xid,
+            is_pinned=lambda: False, is_sticky=lambda: False)
         return window
 
     def test_dodges_maximised_windows_on_its_own_monitor(self):
@@ -1544,6 +1546,7 @@ class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPan
         screen.get_windows.return_value = [near, far]
         screen.get_active_window.return_value = None
         screen.get_active_workspace.return_value = 'um'
+        screen.get_workspaces.return_value = []
 
         def windows():
             return [item.arg for item in apps.menu_items(apps.launchers()[0])

@@ -76,6 +76,22 @@ class Files(unittest.TestCase):
         self.assertEqual(self.read(items, remote=(self.home + '/',)), [])
         self.assertEqual(self.read(items, enabled=False), [])
 
+    def test_an_apostrophe_in_the_name_of_the_file(self):
+        items = [info(self.file("it's.txt"), 1, name='Outro')]  # Known by its command alone.
+        self.assertEqual(self.read(items), ["it's.txt"])
+
+    def test_links_into_a_network_mount(self):
+        for name, target in (('near', 'mount/x'), ('folder', self.home + '/mount'), ('loop', 'loop'),
+                             ('plain', 'other')):
+            os.symlink(target, os.path.join(self.home, name))
+        mounts = (self.home + '/mount/',)
+        for name, expected in (('mount/x', True), ('near', True), ('folder/x', True), ('loop', True),
+                               ('a/../near', True), ('plain', False), ('gone', False)):
+            with self.subTest(name=name):
+                path = os.path.join(self.home, name)
+                self.assertIs(recents.crosses(path, mounts), expected)
+                self.assertFalse(recents.crosses(path, ()))
+
     def test_the_name_is_the_second_chance(self):
         items = [info(self.file('a'), 1, 'gapplication', 'Editor de Texto')]
         self.assertEqual(self.read(items), ['a'])
