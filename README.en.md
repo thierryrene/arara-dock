@@ -50,6 +50,7 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 | Bouncing icons, window highlight, side edges, the English interface and the Transparent theme | New. Checked only on a nested X server, with test windows and drawn backgrounds. Still to be tried: real apps, a real session with the dock on a side edge, two physical monitors, high density displays and real wallpapers. |
 | Applications grid button, panels that follow the theme and less memory held after use | New in 0.2.0. Checked on a nested X server, with a stand-in for GNOME Shell in the case of the button, which has not been tried on a real session yet, on any version. After 32 hours on a real session of Ubuntu 20.04, 0.2.0 took 28 MiB (PSS) and 7 more in swap. |
 | New icons for the buttons of the dock itself and tooltips that open clear of the bar | New in 0.3.0. Checked on a nested X server, on the four edges, and the icons also in the ten themes. Still to be done: daily use, over real wallpapers. |
+| [Volume, brightness, Do Not Disturb and power tiles](#system-tiles), and the [icon menu](#icon-menu) that moves windows and opens recent files | In no release yet: for now, only in the project folder. Checked on a nested X server, with invented sound devices, simulated services and two simulated monitors. Still to be tried: real speakers and microphones, PipeWire, a laptop screen, a real GNOME session and two physical monitors. |
 | Real session checks | Several acceptance items are [still open](PLANO.md), such as reconnecting a monitor and full screen on real displays. Some of them have an [issue](https://github.com/thierryrene/arara-dock/issues). |
 
 ## Features
@@ -69,9 +70,19 @@ Arara Dock works and is used on a real desktop, but it is young. Know this befor
 | --- | --- |
 | **Scroll** | Goes through the app's windows, starting with the most recently used. |
 | **Middle click** | Opens one more window. An app that only accepts one may just come to the front. |
-| **Right click** | Opens a menu with the app's own actions, its list of windows, **New window** (or **Open**), **Pin to dock** or **Unpin**, and **Close** (or **Close all**). |
+| **Right click** | Opens a menu with the app's own actions, its list of windows, [recent files and ways to move them](#icon-menu), **New window** (or **Open**), **Pin to dock** or **Unpin**, and **Close** (or **Close all**). |
 
 The menu follows the GTK theme of the system, not the theme of the dock.
+
+#### Icon menu
+
+![Right-click menu of an icon, with the submenus for recent files and for moving the window](docs/icon-menu.png)
+
+- **Move window to** (with several, as in **Move 3 windows to**) sends the app's windows to another workspace or monitor, or keeps them on **All workspaces**. Destinations only show when there is more than one.
+- **On GNOME as it comes**, only the main monitor has workspaces. For windows on another monitor, the menu offers only the monitors. Tried in a nested Mutter, not in GNOME Shell.
+- **Recent files** lists up to five files on this computer that the app opened, newest first. A click opens the file with it.
+- **Only what the app registers** in the GTK list of recent files is there. The list is read when the menu opens, and nothing is kept. Files in network folders are left out.
+- To remove the submenu, turn off **Recent files in the menu of an icon** under **Behavior**. It also does not show with recent files disabled in the system, for web apps or for terminals.
 
 ### Bouncing icons
 
@@ -145,6 +156,10 @@ With the [optional extension](#browser-tabs-optional), the same panel lists and 
 
 ### Music, with optional lyrics
 
+The tile shows the cover, the title and the artist. With the pointer over it, or with keyboard focus, the previous, play or pause and next buttons take the place of the text, and the tooltip tells the track. A click opens the panel, and a **middle click** on the cover plays or pauses.
+
+With nothing playing or paused, only the square of the cover stays, dimmed. The panel then offers the open players that are stopped and can start. To hide the tile in that case, turn off **Media: keep the tile when nothing is playing** under **Widgets**.
+
 <table>
 <tr>
 <td align="center" width="50%"><img src="docs/player.png" alt="Player panel with cover art, progress bar and playback controls" width="250"></td>
@@ -209,7 +224,7 @@ The tile is on by default. To remove it, turn off **Network: speed and usage** u
 
 ### Other tiles on the bar
 
-![The bar in the Forest theme with every tile on: the applications grid, one icon with a counter and progress, another with the amber attention outline, five folders, CPU and RAM, network, clock, battery, workspace, show desktop, clipboard and trash](docs/tiles.png)
+![The bar in the Forest theme with almost every tile on: the applications grid, one icon with a counter and progress, another with the amber attention outline, five folders, the player with nothing playing, CPU and RAM, network, clock, battery, workspace, show desktop, clipboard and trash](docs/tiles.png)
 
 Under **Widgets** you turn each tile of the bar on or off and set their order. A tile that is off is not even created: it reads nothing and has no timer.
 
@@ -220,12 +235,16 @@ Under **Widgets** you turn each tile of the bar on or off and set their order. A
 | **Media**, **CPU and memory**, **Network** | On | Described above. |
 | **Clock** | Off | Time and date. Follows changes of the clock and the time zone, and waking from suspend. |
 | **Battery** | Off | Charge and state, read once a minute. Hidden on computers without a battery. |
+| **Volume and microphone** | Off | Adjusts [the sound and the microphone](#volume-and-microphone). |
+| **Brightness and Night Light** | Off | Adjusts [the brightness and Night Light](#brightness-and-night-light). |
+| **Do Not Disturb** | Off | Turns [the notifications on the screen](#do-not-disturb) on and off. |
 | **Workspaces** | Off | A number per workspace. Click to go to one, or scroll to switch. |
 | **Show desktop** | Off | Hides the windows and, on the next click, brings them all back. |
 | **Clipboard history** | Off | Keeps [the last texts you copied](#clipboard-history). |
 | **Trash** | On | Shows whether there is anything in it, and the tooltip says how many items. |
+| **Lock, suspend and power off** | Off | Opens [the session and power actions](#lock-suspend-and-power-off). |
 
-The grid, show desktop, the history, the trash and the preferences have icons of their own, as large as the apps and with the same zoom under the pointer. A full trash shows papers.
+The grid, show desktop, the history, the trash, volume, brightness, Do Not Disturb, power and the preferences have icons of their own, as large as the apps and with the same zoom under the pointer. A full trash shows papers.
 
 Click the **Trash** to open it, or drop files from this computer on it. On right click, **Empty trash…** always asks for confirmation.
 
@@ -279,17 +298,47 @@ The history is kept in memory only: it is gone when you turn the tile off or qui
 
 <br clear="both">
 
+### System tiles
+
+![The bar with the volume, brightness, Do Not Disturb and power tiles, and their panels](docs/system.png)
+
+All four are off by default. Turn them on under **Widgets**. They ask for nothing from time to time: they wait for signals or for your click.
+
+#### Volume and microphone
+
+The icon shows the level of the sound, whether it is muted and whether the microphone is muted. **Scroll** over it to change 5 points, or **middle click** to mute. A click opens a panel with volume and microphone, the choice of device when there is more than one and a shortcut to the sound settings. A volume above 100%, set elsewhere, can only go down from here.
+
+It needs PulseAudio, or PipeWire through its PulseAudio side, and the libraries `libpulse.so.0` and `libpulse-mainloop-glib.so.0`. Without them, the tile does not show. There is no per-app volume. Tried only against a private PulseAudio server with invented devices, not on PipeWire.
+
+#### Brightness and Night Light
+
+The icon shows when Night Light is in use, and the tooltip tells the brightness. **Scroll** over it to change the brightness in steps of 5 points, never below 5%. A click opens the brightness, the **Night Light** switch with its schedule, **Turn off until tomorrow** and a shortcut to the display settings. Middle click does nothing.
+
+It uses the settings services of GNOME. It only adjusts the screen that GNOME itself can adjust, such as the one of a laptop, not external monitors. Without such a screen, the tile is only Night Light, and scrolling does not change the brightness. Tried only against simulated services.
+
+#### Do Not Disturb
+
+A click turns the notifications that GNOME shows on the screen on or off. It is the same switch as the system's **Do Not Disturb**, and the icon follows changes made elsewhere. Scroll and middle click do nothing.
+
+It needs the GNOME notification schema; without it, the tile does not show. If an administrator locks the option, the button is disabled.
+
+#### Lock, suspend and power off
+
+A click opens a panel with **Lock screen**, **Suspend**, **Log out**, **Restart** and **Power off**. Focus starts on one of the first two, which act at once. For the other three, GNOME asks for confirmation, and the dock does not ask again. Scroll and middle click do nothing.
+
+It uses GNOME and `logind`. An action without its service does not show, and one the system does not allow is disabled. Suspend may ask for your password, depending on the system. Tried only against simulated services.
+
 ### Themes and glass
 
 <img src="docs/assets/themes.svg" alt="Color swatches of the ten themes: Noite, Oceano, Neve, Vidro, Ameixa, Mata, Brasa, Areia, Lavanda and Transparente. The one of Transparente has no bar: it shows icons directly on a background that is half light and half dark, and the name on a dark plate" width="100%">
 
 Ten themes. The dark ones are **Night** (*Noite*, the default), **Ocean** (*Oceano*), **Glass** (*Vidro*), **Plum** (*Ameixa*), **Forest** (*Mata*), **Ember** (*Brasa*) and **Transparent** (*Transparente*); the light ones are **Snow** (*Neve*), **Sand** (*Areia*) and **Lavender** (*Lavanda*). The names in Portuguese are the ones in the pictures and in the settings file. Each one combines with four opacity levels, four corner radii, three icon sizes and up to 150% hover zoom. Icon slots are fixed, so zooming never pushes the bar around.
 
-The panels (performance, network, music, windows, folders, trash and clipboard) follow the chosen theme: light in the light themes, dark in the dark ones. They are always solid, in every theme and at any opacity, so their text never mixes with what is behind it.
+The panels (performance, network, music, windows, folders, trash, clipboard, sound, screen and power) follow the chosen theme: light in the light themes, dark in the dark ones. They are always solid, in every theme and at any opacity, so their text never mixes with what is behind it.
 
 ![Arara Dock in the Glass theme over an illustrated landscape, with the applications grid button at the start of the bar](docs/vidro.png)
 
-**Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the buttons of the dock itself (grid, show desktop, history, trash and preferences) have no plate, like the apps.
+**Transparent** removes the body, the edge and the shadow of the bar: the icons stand right on the desktop, with only their own soft shadow. Each tile, such as music, network or the clock, has a dark plate of its own, so the text stays readable over light and dark backgrounds. Pinned folders and the buttons of the dock itself (grid, volume, brightness, Do Not Disturb, show desktop, history, trash, power and preferences) have no plate, like the apps.
 
 ![The bar in the Transparent theme over the same landscape: the applications grid and five apps float with nothing behind them, one with a counter and a progress bar; the player, CPU and RAM, network and clock each have a dark plate; the trash and the preferences button, on the right, have no plate either](docs/transparente.png)
 
@@ -304,7 +353,7 @@ Other options apply to every theme:
 - **Light or dark with the system.** With **Follow the system light or dark mode**, you choose a theme for each mode and the dock switches along with the system. In this mode, the two themes apply to every monitor. Transparent suits both modes, because it does not depend on what is behind it.
 - **Accent color.** Use the one from the theme or choose blue, teal, green, orange, pink or purple. The dock lightens or darkens the color only as far as needed for it to show on the theme.
 
-![The bar in the light theme Lavender, with every tile on, starting with the applications grid](docs/theme-light.png)
+![The bar in the light theme Lavender, with almost every tile on, starting with the applications grid](docs/theme-light.png)
 
 The system reports the mode through GNOME's `color-scheme` key. Older versions, such as 3.36, do not have it; there, the dock goes by the name of the GTK theme, such as `Yaru-dark`.
 
@@ -386,7 +435,7 @@ Only the **Never** mode reserves space. A separate option hides the dock in full
 
 What changes on the dock travels to its new place instead of jumping there:
 
-- **Icons and tiles** glide when an app opens or closes, when you reorder the pins or when the player comes, and the bar grows or shrinks with them.
+- **Icons and tiles** glide when an app opens or closes, when you reorder the pins or when the player tile changes size, and the bar grows or shrinks with them.
 - **Panels** come from the side of the bar, or from the place of the one that has just closed, and fade away.
 - **The bar** slides towards its edge as it hides. When the theme changes, the old bar fades over the new one.
 - **Covers and lyrics** follow the song in the same way.
@@ -410,6 +459,8 @@ Want to help with another language? See [how to translate](CONTRIBUTING.md#trans
 - **The highlight reads the window at full size.** While a window is highlighted on the screen, a whole picture of it, and only of it, is kept in the memory of the X server. The window is read when the highlight starts, once per second while it lasts and again shortly after it moves or changes size. The picture is dropped as soon as the highlight ends. Nothing is written to disk or sent. The highlight is on by default and has its own switch; without the previews it does not work either.
 - **Private browser windows appear in thumbnails like any other window.** X11 does not tell the dock which ones are private. Previews are on by default; to stop them, turn off **Window previews in the panel** under **Behavior**.
 - **Process names only.** While the performance panel is open, the dock reads the name and the CPU and memory counters of each process, never its command line.
+- **Recent files are read only for the menu.** The dock reads the GTK list when the menu of an icon opens and keeps nothing from it.
+- **The volume tile captures no audio.** It reads the devices, the levels and what is muted.
 - **Traffic totals stay on this computer.** The network tile saves the bytes received and sent per day in `~/.local/share/arara-dock/traffic.json`, a file only your user can read, for about 400 days. It records amounts, never sites or programs, and is never sent anywhere.
 - **The clipboard history is off by default.** When on, it keeps up to 15 texts, in memory only. What a password manager marks with `x-kde-passwordManagerHint` is dropped, but **a program that does not use that mark has its password kept like any other text**, until you clear the history, turn it off or quit the dock.
 - **What you drop on the dock is not trusted.** Only an application that is already installed can be pinned, and what the dropped shortcut says inside is not read. A dropped file is never run, and only local files and common remote addresses, such as `https` and `smb`, are handed to an app.
@@ -427,7 +478,7 @@ A window or tab title can itself be personal. Turn off **Show window and tab tit
 
 ## Install
 
-**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for application icons in SVG. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. The [`.deb` package](#the-deb-package) recommends `libxtst6`, which `apt` installs along with it in its default configuration; to run from the folder, install it separately if it is missing. On Ubuntu 20.04:
+**Requirements:** an X11 session with D-Bus, Python 3.8 or later, PyGObject, Cairo, GTK 3, GdkPixbuf, Wnck 3 and librsvg, for application icons in SVG. No pip packages. libXtst is optional: without it, on GNOME Shell 41 or later, the [grid button](#applications-grid) only opens the overview. The [`.deb` package](#the-deb-package) recommends `libxtst6`, which `apt` installs along with it in its default configuration; to run from the folder, install it separately if it is missing. `libpulse-mainloop-glib0` is also optional and recommended by the `.deb`: without it, the [volume](#volume-and-microphone) tile is not offered. On Ubuntu 20.04:
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-gdkpixbuf-2.0 gir1.2-wnck-3.0 librsvg2-common
@@ -460,7 +511,7 @@ The package installs the `arara-dock` command and the entry in the applications 
 
 **What was tested:** before each release, continuous integration installs the package with `apt`, without the recommended packages, in clean containers of Ubuntu 20.04, 22.04 and 24.04, opens the dock for ten seconds on a virtual X server, upgrades it, removes it and checks that nothing is left. **What was not:** installing it on a computer with a GNOME session in use, upgrading Ubuntu itself with the package installed, and other distributions, Debian included.
 
-The zip on the same page is the project folder, to run without installing. It does not install the requirements above, or `libxtst6`. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not extract or run it.
+The zip on the same page is the project folder, to run without installing. It does not install the requirements above, or `libxtst6` or `libpulse-mainloop-glib0`. Continuous integration builds it twice, checks that the copies are identical and computes its SHA-256 sum, but does not extract or run it.
 
 - **If you were running the dock from the folder**, run `./integrar uninstall` there first. The old shortcuts take precedence over the packaged ones and would keep opening the dock from the folder.
 - **After upgrading the package**, quit the dock and open it again: the one that is open stays on the previous version. If you use the browser extension, register the browser again to renew the copy of the bridge.
@@ -530,6 +581,8 @@ Preferences live in `~/.config/arara-dock/settings.json`, or under `$XDG_CONFIG_
 | `netscope` | `physical` (physical interfaces only), `all` (every one except loopback) | `physical` |
 | `lyrics` | true, false (lyrics from `lrclib.net` in the player panel) | false |
 | `badges` | true, false (counters and progress on the icons) | true |
+| `recents` | true, false (recent files in the menu of an icon) | true |
+| `media_idle` | true, false (media tile with nothing playing; needs `media`) | true |
 | `locked` | true, false (locks the icons and the folders) | false |
 | `monitor_windows` | true, false (only windows on the dock's monitor) | false |
 | `fullscreen`, `animations`, `hover`, `titles`, `media`, `metrics` | true, false | true |
@@ -538,7 +591,8 @@ Preferences live in `~/.config/arara-dock/settings.json`, or under `$XDG_CONFIG_
 | `appgrid_place` | `start` (start of the bar), `order` (the place given by `widget_order`) | `start` |
 | `stacks`, `trash` | true, false (folder and trash tiles) | true |
 | `clock`, `battery`, `workspaces`, `desktop`, `clipboard` | true, false (the other tiles) | false |
-| `widget_order` | list with the order of the tiles: `appgrid`, `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `workspaces`, `desktop`, `clipboard`, `trash` | that order |
+| `volume`, `screen`, `quiet`, `power` | true, false (volume, brightness, Do Not Disturb and power) | false |
+| `widget_order` | list with the order of the tiles: `appgrid`, `stacks`, `media`, `metrics`, `network`, `clock`, `battery`, `volume`, `screen`, `quiet`, `workspaces`, `desktop`, `clipboard`, `trash`, `power` | that order |
 | `pins` | list of `.desktop` IDs and separators (`separator_1`, `separator_2`…); an empty list means no pinned apps | up to six GNOME favorites |
 | `folders` | list of up to five absolute folder paths | empty |
 | `profiles` | per monitor values, managed by the preferences window | empty |
@@ -574,7 +628,7 @@ This compares Arara Dock with the original Plank, 0.11.89 plus its 2023 commits.
 | Network | Speed and data used per day, week and month on the dock, with graphs in the panel | Not among the bundled docklets |
 | Trash, clock, battery, show desktop and clipboard history | Bundled tiles | Bundled docklets |
 | Applications button | Bundled; opens the GNOME applications grid | Bundled docklet |
-| Extensible with docklets | No; the eleven tiles are part of the dock | Yes, seven bundled |
+| Extensible with docklets | No; the fifteen tiles are part of the dock | Yes, seven bundled |
 | Settings per monitor | Yes, in one dock | Through separate docks |
 | Interface languages | Brazilian Portuguese and English | About 60 translations |
 | License | MIT | GPL-3.0 |
@@ -593,7 +647,7 @@ Medians of three 20-second runs on 28 December 2026, with the code from before 0
 | Dock on the left edge | 0.2% | 6 | 53.0 MiB | 24.4 MiB |
 | Every tile on | 0.3% | 6 | 62.3 MiB | 27.5 MiB |
 
-In this table, "the newest features" are the bouncing icons, the window highlight, the side edges and the language. The grid button and the memory changes of 0.2.0 are not in it. When idle, the newest features of the table cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
+In this table, "the newest features" are the bouncing icons, the window highlight, the side edges and the language. The grid button, the memory changes of 0.2.0, the system tiles and the icon menu are not in it. When idle, the newest features of the table cost nothing that can be told apart from the variation between runs. The batch before them, with the menu, the counters, the trash, the folders and the theme files, had cost about 1.5 MiB of PSS.
 
 **What works all the time, in the default configuration,** is the CPU and memory tile, the network tile and the full screen check, once per second each. The network totals come from memory, and the history is written at most once a minute.
 
@@ -601,7 +655,7 @@ In this table, "the newest features" are the bouncing icons, the window highligh
 
 **So do the other movements.** An app that comes to the bar or leaves it, with the player in sight, makes everything glide for 0.2 seconds, which takes 60 to 70 ms of CPU; with animations off, 5 to 8 ms. Opening and closing a panel takes close to 20 ms, against 10 to 12. These are means of 12 repetitions on the nested server, on 30 December 2026. When idle, no difference from 0.3.0 showed.
 
-**Everything else waits for signals.** Counters, trash, themes and windows only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
+**Everything else waits for signals.** Counters, trash, themes, windows, volume, brightness and Do Not Disturb only make the dock work when something changes. Among the optional ones, the clock and the battery wake once a minute, and the clipboard history only when something is copied. With the **With a maximized window** hiding mode, the dock follows the pointer about five times per second, but only while a window covers it.
 
 **Previews, the process list, lyrics and folders do no work while their panel is closed.** With the panels open, on the nested server, in a measurement from before 0.2.0, reading and scaling a 1366x740 window took about 5 to 9 ms (median), and a scan of roughly 490 processes about 9 to 10 ms. Each window is read once per second, and the processes too. Neither cost has been measured on a real session with large, high resolution windows.
 
@@ -640,6 +694,10 @@ flowchart LR
     BUS["Counters (LauncherEntry)"] --> entries --> apps
     DROP["Dropped items"] --> pins --> apps
     FILES["Trash, folders and clipboard"] --> tiles["trashtile, stacks, clipboard"]
+    PULSE["Sound server (libpulse)"] --> sound --> soundtile --> registry
+    BRIGHT["GNOME (D-Bus)"] --> brightness --> screentile --> registry
+    SERVICES["GNOME and logind (D-Bus)"] --> session --> powertile --> registry
+    RECENT["Recent files (GTK)"] --> recents --> apps
     widgets --> registry
     tiles --> registry
     registry --> bar --> dock
@@ -675,6 +733,11 @@ flowchart LR
 | [`trashbin.py`](araradock/trashbin.py), [`trashtile.py`](araradock/trashtile.py) | Counting, filling and emptying the trash, and its tile |
 | [`folders.py`](araradock/folders.py), [`stacks.py`](araradock/stacks.py), [`background.py`](araradock/background.py) | Reading folders, their tiles and panel, and disk work off the interface |
 | [`history.py`](araradock/history.py), [`clipboard.py`](araradock/clipboard.py) | Clipboard history in memory, and its tile |
+| [`sound.py`](araradock/sound.py), [`soundtile.py`](araradock/soundtile.py) | Devices, volume and microphone through libpulse, without GTK, and their tile |
+| [`brightness.py`](araradock/brightness.py), [`screentile.py`](araradock/screentile.py) | Brightness and Night Light through the services of GNOME, without GTK, and their tile |
+| [`quiettile.py`](araradock/quiettile.py), [`session.py`](araradock/session.py), [`powertile.py`](araradock/powertile.py) | The Do Not Disturb tile; session and power requests, without GTK, and their tile |
+| [`slider.py`](araradock/slider.py), [`gsettings.py`](araradock/gsettings.py) | Slider of the sound and screen panels, and reading of system settings that may not exist |
+| [`recents.py`](araradock/recents.py) | Recent files of an application for the menu of its icon |
 | [`clocktile.py`](araradock/clocktile.py), [`clockface.py`](araradock/clockface.py), [`wallclock.py`](araradock/wallclock.py), [`batterytile.py`](araradock/batterytile.py), [`workspaces.py`](araradock/workspaces.py), [`showdesktop.py`](araradock/showdesktop.py) | Clock, battery, workspaces and show desktop |
 | [`media.py`](araradock/media.py), [`covers.py`](araradock/covers.py) | MPRIS players, and optional covers from the known hosts |
 | [`artwork.py`](araradock/artwork.py), [`bounded.py`](araradock/bounded.py) | Decoding of covers at the size shown, in a separate process for large or unusual ones, and bounded reading of network answers |
@@ -693,15 +756,15 @@ flowchart LR
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Unit, 343 tests | `/usr/bin/python3 -m unittest -v` | No display |
+| Unit, 377 tests | `/usr/bin/python3 -m unittest -v` | No display |
 | Extension protocol | `node tests/browser-unit.js` | Node.js |
-| Components, 222 tests, about 300 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
+| Components, 270 tests, about 480 seconds | `ARARA_COMPONENTS=yes ./tests/check-ui.sh` | Isolated X server |
 | Graphical | `./tests/check-ui.sh` | Isolated X server, Mutter for the full run |
 | Benchmark | `ARARA_ONLY=yes ARARA_BENCH=yes ./tests/check-ui.sh` | Isolated X server |
 
 [GitHub Actions](https://github.com/thierryrene/arara-dock/actions/workflows/ci.yml) runs the unit tests, the extension protocol test and a byte compile on every pull request and every push to `main`. It also builds the `.deb` package and the zip twice each, checks that the copies are identical, [installs, upgrades and removes](#the-deb-package) the `.deb` in clean containers and keeps the packages as an artifact. The component and graphical suites run only by hand.
 
-The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 480 seconds; on a slow machine, use `ARARA_TIMEOUT=800`.
+The component and graphical suites never touch your desktop. They use a temporary home folder, a private D-Bus and an isolated X server: `xvfb-run` if installed, then the nested server named in `ARARA_DISPLAY`, then a Xephyr window of their own. Run one at a time per display. The component suite has a limit of 800 seconds; on a slow machine, use `ARARA_TIMEOUT=1200`.
 
 Counts are from 30 December 2026. Four checks that depend on timing have failed now and then across many runs. Two have since been fixed and the other two are being watched. One run of the component suite also stopped halfway, for no known reason. If something like this happens to you, run the suite again and tell us which in the [issues](https://github.com/thierryrene/arara-dock/issues).
 

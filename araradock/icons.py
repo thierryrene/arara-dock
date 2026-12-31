@@ -139,6 +139,95 @@ def desktop(cr):
     rim(cr)
 
 
+def badge(cr, top, bottom):
+    """The body of those that tell a state by their colour."""
+    rounded(cr, 2, 2, 44, 44, 10.5)
+    cr.set_source(gradient(0, 48, [(.04, top, 1), (.96, bottom, 1)]))
+    cr.fill()
+    rim(cr)
+
+
+def struck(cr, colour):
+    """A line across what is off, apart from what is under it."""
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    for width, tone in ((7.4, colour), (3, (1, 1, 1))):
+        cr.move_to(12.5, 12.5)
+        cr.line_to(35.5, 35.5)
+        cr.set_line_width(width)
+        cr.set_source_rgb(*tone)
+        cr.stroke()
+
+
+def loudspeaker(cr, level, muted):
+    """As many waves lit as the volume deserves; level goes from 0 to 1."""
+    badge(cr, *(((158, 168, 184), (96, 108, 128)) if muted else ((255, 112, 128), (214, 40, 92))))
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_source_rgb(1, 1, 1)
+    for point in ((9.5, 20), (14.5, 20), (21.5, 13.5), (21.5, 34.5), (14.5, 28), (9.5, 28)):
+        cr.line_to(*point)
+    cr.close_path()
+    cr.set_line_width(2.4)
+    cr.stroke_preserve()
+    cr.fill()
+    cr.set_line_width(2.8)
+    for n, radius in enumerate((5.6, 10.8, 16)):
+        cr.set_source_rgba(1, 1, 1, 1 if level > n/3 and not muted else .34)
+        cr.arc(23, 24, radius, -.82, .82)
+        cr.stroke()
+    if muted:
+        struck(cr, (.5, .55, .63))
+
+
+def sunlight(cr, warm):
+    """The sky of the day, or that of dusk while the night light is on."""
+    badge(cr, *(((255, 176, 84), (226, 92, 40)) if warm else ((96, 176, 250), (38, 104, 212))))
+    cr.set_source_rgb(1, .97, .84)
+    cr.arc(24, 24, 7.4, 0, math.tau)
+    cr.fill()
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_width(3)
+    for n in range(8):
+        x, y = math.cos(n * math.tau/8), math.sin(n * math.tau/8)
+        cr.move_to(24 + 11.8*x, 24 + 11.8*y)
+        cr.line_to(24 + 15.8*x, 24 + 15.8*y)
+    cr.stroke()
+
+
+def bell(cr, hushed):
+    badge(cr, *(((132, 124, 226), (72, 60, 160)) if hushed else ((238, 160, 40), (186, 90, 8))))
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    cr.set_source_rgb(1, 1, 1)
+    cr.move_to(12, 31.5)
+    cr.curve_to(16.5, 28, 15, 24, 15.4, 20.5)
+    cr.curve_to(16, 15, 19.5, 12.4, 24, 12.4)
+    cr.curve_to(28.5, 12.4, 32, 15, 32.6, 20.5)
+    cr.curve_to(33, 24, 31.5, 28, 36, 31.5)
+    cr.close_path()
+    cr.set_line_width(2)
+    cr.stroke_preserve()
+    cr.fill()
+    cr.arc(24, 11.4, 2.2, 0, math.tau)
+    cr.fill()
+    cr.arc(24, 34.6, 3.6, 0, math.pi)
+    cr.fill()
+    if hushed:
+        struck(cr, (.4, .36, .75))
+
+
+def switch(cr):
+    """The mark that every button of this kind has."""
+    badge(cr, (92, 104, 126), (38, 46, 62))
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_width(3.6)
+    cr.set_source_rgb(1, 1, 1)
+    cr.arc(24, 25.4, 10.6, -math.pi/2 + .72, 1.5*math.pi - .72)
+    cr.stroke()
+    cr.move_to(24, 12.4)
+    cr.line_to(24, 23.6)
+    cr.stroke()
+
+
 class IconButton(Gtk.Button):
     """A button of the dock itself that stands, and grows under the pointer, as a launcher."""
     def __init__(self, paint, prefs, name):

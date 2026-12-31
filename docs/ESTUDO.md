@@ -331,3 +331,39 @@ Processo real, configuração padrão, duas rodadas intercaladas de cada versão
 Em repouso, a diferença de CPU é do tamanho da que há entre duas rodadas da mesma versão. A de memória com o player é a librsvg, que não é mais carregada.
 
 Nada disso foi medido na sessão real, em telas de alta densidade ou a mais de 60 quadros por segundo.
+
+## Blocos do sistema e menu do ícone · 2026-12-30
+
+### Como funciona, e quando roda
+
+Nenhuma peça consulta nada de tempos em tempos. Um bloco desligado não chega a ser carregado.
+
+| Peça | O que a faz trabalhar | O que é feito |
+| --- | --- | --- |
+| Volume e microfone (`sound.py`, `soundtile.py`) | aviso do servidor de som, rolagem ou clique | lê de novo os dispositivos. Para cada um há um pedido por vez, e dos que esperam vale só o último |
+| Brilho e Luz Noturna (`brightness.py`, `screentile.py`) | aviso do serviço do GNOME, rolagem ou clique | mostra o valor novo, ou escreve um por vez, também só o último |
+| Não Perturbe (`quiettile.py`) | a chave do GNOME que muda | troca o desenho do sino |
+| Sessão (`session.py`, `powertile.py`) | abrir o painel | pergunta ao GNOME e ao `logind` o que é permitido |
+| Menu do ícone (`apps.py`, `launcher.py`, `recents.py`) | o botão direito | lê os espaços, os monitores e a lista de arquivos recentes, e solta tudo em seguida |
+| Bloco de mídia sem nada tocando (`widgets.py`) | nada | fica o quadrado da capa, já pintado |
+
+- **Servidor de som ausente:** o dock espera o arquivo do socket aparecer. Um servidor em outra máquina (`PULSE_SERVER=tcp:…`) não tem o que vigiar, e só um clique no bloco tenta de novo.
+- **Espaços e monitores:** com `workspaces-only-on-primary`, o padrão do GNOME, só o monitor principal tem espaços. Para janelas em outro, o menu oferece só os monitores.
+- **`GtkRecentManager`:** o GTK 3 deixa cada um ligado às configurações mesmo depois de liberado. O dock cria um por menu aberto e desfaz essa ligação; sem isso, a primeira mudança da opção de arquivos recentes escreveria em memória já devolvida e derrubaria o processo.
+- **Arquivos em rede:** perguntar por um arquivo em um servidor que não responde travaria o dock. O caminho, com seus links, é comparado antes com a tabela de montagens, e o que passa por uma montagem de rede fica de fora.
+
+### Custo
+
+Processo real em repouso, com a bandeja padrão e sem player, em um servidor X aninhado de 1600x1200 com Mutter: duas rodadas intercaladas de 20 segundos. O som vinha de um PulseAudio próprio, com duas saídas e um microfone inventados. Memória em MiB. A máquina fazia outros ensaios ao mesmo tempo, então os números de CPU servem para comparar as linhas entre si, não com os das seções anteriores.
+
+| Versão | CPU | Trocas voluntárias/s | RSS | PSS |
+|---|---:|---:|---:|---:|
+| Antes dos blocos | 0,65 e 0,50% | 6,0 | 53,5 e 53,7 | 26,5 e 25,2 |
+| Nova, configuração padrão | 0,65 e 0,55% | 6,0 e 6,1 | 53,9 e 54,3 | 24,8 e 25,0 |
+| Nova, com os quatro blocos | 0,55 e 0,60% | 5,8 e 6,1 | 55,8 e 56,3 | 26,3 e 28,0 |
+
+Em repouso, a CPU não se distingue da variação entre rodadas. Os quatro blocos juntos somam cerca de 2 MiB, quase tudo da biblioteca de som e dos ícones.
+
+O menu de um ícone com 2.000 arquivos na lista de recentes abre em 38 a 58 ms, dos quais cerca de 25 são o GTK lendo o arquivo. Uma lista comum tem dezenas de itens, não milhares.
+
+Nada disso foi medido com caixas de som, microfone, tela ou sessão de verdade: brilho, Luz Noturna, bloqueio e desligamento responderam a serviços simulados. O PipeWire não foi testado.

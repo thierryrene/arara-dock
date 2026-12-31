@@ -17,6 +17,9 @@ from araradock.workspaces import Workspaces
 from .render import capture
 
 SIDES = ('left', 'right')
+# The pointer reaches a tile only inside the screen, and a column with everything is taller.
+FEW = dict({key: key in ('media', 'metrics', 'network', 'clipboard', 'stacks', 'trash')
+            for key in KEYS}, folders=['/usr'])
 PADDING = 10  # both sides of the bar together
 
 
@@ -37,7 +40,8 @@ def descendants(widget):
 class SideEdges:
     """Mixed into Components, which provides the dock and the helpers."""
     def column(self, edge, **changes):
-        """The dock on that edge with every widget on and something in each of them."""
+        """The dock on that edge with something in every widget. All of them are on, unless the
+        changes turn some off."""
         dock, screen = self.dock, Mock()
         screen.get_workspaces.return_value = [
             Mock(**{'get_name.return_value': str(n), 'get_number.return_value': n})
@@ -47,11 +51,12 @@ class SideEdges:
                    lambda **options: Workspaces(screen, **options)), \
                 patch('araradock.batterytile.battery', return_value=(100, 'Full')):
             self.switch(True, edge=edge, **changes)
-            self.until(lambda: dock.widgets['battery'].get_visible())
+            self.until(lambda: not dock.saved['battery'] or dock.widgets['battery'].get_visible())
         dock.music.registry.players = {'demo': self.fake_player()}
         dock.music.refresh()
         self.settled()
-        self.assertEqual({key for key, w in dock.widgets.items() if w.get_visible()}, set(KEYS))
+        self.assertEqual({key for key, w in dock.widgets.items() if w.get_visible()},
+                         {key for key in KEYS if dock.saved[key]})
         return dock
 
     def settled(self):
@@ -159,7 +164,9 @@ class SideEdges:
             dock = self.column(edge, theme=theme)
             apps, widgets, area = dock.apps, dock.widgets, dock.workarea()
             folder = widgets['stacks'].get_children()[-1]
-            windows = patch.object(apps, 'live', return_value=self.fake_windows(6))
+            windows = patch.multiple(  # The real list, read again, would close the panel of these.
+                apps, live=lambda btn: self.fake_windows(6),
+                reload=lambda: setattr(apps, 'pending', None))
             windows.start()
             self.addCleanup(windows.stop)
 
@@ -558,7 +565,8 @@ class SideEdges:
         dock = self.dock
         pointer = dock.get_display().get_default_seat().get_pointer()
         for edge in (*SIDES, 'top', 'bottom'):
-            self.column(edge, hover=False)  # With it, launchers with windows have no tooltip.
+            # With hover, launchers with windows have no tooltip.
+            self.column(edge, hover=False, **FEW)
             self.centred(edge)
             folder, tray = dock.widgets['stacks'].get_children()[0], dock.widgets
             apps = dock.apps
@@ -612,7 +620,7 @@ class SideEdges:
         pointer = dock.get_display().get_default_seat().get_pointer()
         tooltip = self.tooltip
         for edge in (*SIDES, 'top', 'bottom'):
-            self.column(edge)
+            self.column(edge, **FEW)
             self.centred(edge)
             for tile in (dock.apps.launchers()[1], dock.widgets['trash']):
                 with self.subTest(edge=edge, tile=type(tile).__name__):

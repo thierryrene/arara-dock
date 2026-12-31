@@ -337,7 +337,8 @@ class MaintainerScripts(unittest.TestCase):
             said = subprocess.run(['dpkg-deb', '--field', self.deb, name], check=True,
                                   stdout=subprocess.PIPE, universal_newlines=True).stdout
             return said.strip().split(', ')
-        self.assertEqual(field('Recommends'), ['ca-certificates', 'libxtst6'])
+        self.assertEqual(field('Recommends'),
+                         ['ca-certificates', 'libpulse-mainloop-glib0', 'libxtst6'])
         self.assertNotIn('libxtst6', field('Depends'))
 
     def test_compiles_every_module_and_removes_all_of_it(self):

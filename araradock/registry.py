@@ -29,7 +29,8 @@ def stacks(dock):
 def media(dock):
     from .widgets import GLib, Music
     try:
-        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'], column(dock))
+        return Music(dock.error, dock.prefs['remote'], dock.prefs['lyrics'], column(dock),
+                     dock.prefs['media_idle'])
     except GLib.Error:
         print(tr('MPRIS indisponível nesta sessão.'), file=sys.stderr)
 
@@ -57,6 +58,26 @@ def clock(dock):
 def battery(dock):
     from .batterytile import Battery
     return Battery(narrow=column(dock))
+
+
+def volume(dock):
+    from .soundtile import SoundTile, offered
+    return SoundTile(dock.error, dock.prefs) if offered() else None
+
+
+def screen(dock):
+    from .screentile import ScreenTile, offered
+    return ScreenTile(dock.error, dock.prefs) if offered() else None
+
+
+def quiet(dock):
+    from .quiettile import QuietTile, offered
+    return QuietTile(dock.prefs) if offered() else None
+
+
+def power(dock):
+    from .powertile import PowerTile
+    return PowerTile(dock.error, dock.prefs)
 
 
 def workspaces(dock):
@@ -100,12 +121,20 @@ WIDGETS = (
          later('Totais por dia, guardados só neste computador')),
     Spec('clock', later('Relógio'), False, clock),
     Spec('battery', later('Bateria'), False, battery, later('Fica oculta em computadores sem bateria')),
+    Spec('volume', later('Volume e microfone'), False, volume,
+         later('Role sobre o ícone para ajustar; o botão do meio silencia')),
+    Spec('screen', later('Brilho e Luz Noturna'), False, screen,
+         later('Role sobre o ícone para ajustar o brilho; em telas sem esse ajuste, só a Luz Noturna')),
+    Spec('quiet', later('Não Perturbe'), False, quiet,
+         later('Liga e desliga os avisos do GNOME que aparecem na tela')),
     Spec('workspaces', later('Espaços de trabalho'), False, workspaces),
     Spec('desktop', later('Mostrar a área de trabalho'), False, desktop),
     Spec('clipboard', later('Histórico da área de transferência'), False, clipboard,
          later('Só textos, guardados na memória; senhas marcadas pelo gerenciador são ignoradas')),
     Spec('trash', later('Lixeira'), True, trash,
          later('Arraste arquivos até ela para movê-los para a lixeira')),
+    Spec('power', later('Bloquear, suspender e desligar'), False, power,
+         later('O GNOME pede confirmação antes de encerrar a sessão, reiniciar ou desligar')),
 )
 BY_KEY = {spec.key: spec for spec in WIDGETS}
 KEYS = tuple(BY_KEY)

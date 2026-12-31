@@ -47,12 +47,17 @@ from araradock.bounce import PERIOD
 from .render import capture, glass_preview
 from .apps_grid import AppsGrid
 from .floating import Floating
+from .icon_menu import IconMenu
 from .languages import Languages
 from .moving_icons import MovingIcons
 from .moving_panels import MovingPanels
+from .music_tile import MusicTile
 from .own_icons import OwnIcons
 from .portraits import Portraits, pixels
+from .screen_tile import ScreenTiles
+from .session_tiles import SessionTiles
 from .side_edges import SideEdges
+from .sound_tile import SoundTiles
 from .themed_panels import ThemedPanels
 
 
@@ -62,8 +67,9 @@ def settle(ms=100):
     loop.run()
 
 
-class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIcons, Portraits,
-                 SideEdges, ThemedPanels, unittest.TestCase):
+class Components(AppsGrid, Floating, IconMenu, Languages, MovingIcons, MovingPanels, MusicTile,
+                 OwnIcons, Portraits, ScreenTiles, SessionTiles, SideEdges, SoundTiles, ThemedPanels,
+                 unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         css = Gtk.CssProvider()
@@ -169,6 +175,7 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         info = Mock()
         info.list_actions.return_value = list(actions)
         info.get_action_name.side_effect = {'new-window': 'New Window', 'private': 'Anônima'}.get
+        info.get_commandline.return_value, info.get_supported_types.return_value = '', []
         return info
 
     def test_menu_of_a_pinned_application(self):
@@ -1324,7 +1331,8 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
             is_visible_on_workspace=lambda active: window.workspace in (None, active),
             get_workspace=lambda: window.workspace, get_class_group_name=lambda: name,
             get_class_instance_name=lambda: name, get_icon=lambda: None,
-            get_icon_is_fallback=lambda: True, get_name=lambda: 'Janela %d' % xid)
+            get_icon_is_fallback=lambda: True, get_name=lambda: 'Janela %d' % xid,
+            is_pinned=lambda: False, is_sticky=lambda: False)
         return window
 
     def test_dodges_maximised_windows_on_its_own_monitor(self):
@@ -1538,6 +1546,7 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         screen.get_windows.return_value = [near, far]
         screen.get_active_window.return_value = None
         screen.get_active_workspace.return_value = 'um'
+        screen.get_workspaces.return_value = []
 
         def windows():
             return [item.arg for item in apps.menu_items(apps.launchers()[0])
@@ -2419,7 +2428,8 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
 
     def switch(self, on, **changes):
         folders = ['/usr', '/usr/bin', '/usr/lib', '/usr/share', '/etc']  # As many as fit.
-        self.dock.saved = dict(self.prefs, folders=folders, **{key: on for key in KEYS}, **changes)
+        self.dock.saved = dict(self.prefs, folders=folders, **{key: on for key in KEYS})
+        self.dock.saved.update(changes)
         self.dock.build()
         settle()
 
@@ -2455,8 +2465,12 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
             self.assertIsNone(context.find_source_by_id(source))
         self.assertFalse(any(screen.handler_is_connected(h) for h in handlers))
         self.assertTrue(monitor.is_cancelled())
+        self.assertTrue(widgets['volume'].sound.closed)
+        self.assertEqual((widgets['screen'].screen.listeners, widgets['quiet'].handlers), ([], []))
         # Off from the start: not even constructed.
         with patch('araradock.trashtile.TrashTile') as trash, \
+                patch('araradock.sound.Sound') as sound, \
+                patch('araradock.brightness.Screen') as adjusted, \
                 patch('araradock.clocktile.Clock') as clock, \
                 patch('araradock.stacks.Stacks') as stacks, \
                 patch('araradock.clipboard.Watch') as watch:
@@ -2465,6 +2479,8 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         watch.assert_not_called()
         trash.assert_not_called()
         clock.assert_not_called()
+        sound.assert_not_called()
+        adjusted.assert_not_called()
 
     def test_widget_order_and_separators(self):
         dock = self.dock
@@ -2480,8 +2496,9 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         dock.music.refresh()
         self.assertEqual(bar(), ['media', '|', 'metrics', 'network', 'trash', '|'])
         dock.saved = dict(self.prefs, folders=['/usr'], clipboard=True)
-        dock.build()  # Folders sit with the launchers, unseparated.
-        self.assertEqual(bar(), ['stacks', '|', 'metrics', 'network', 'clipboard', 'trash', '|'])
+        dock.build()  # Folders sit with the launchers, unseparated, as the idle media tile does.
+        self.assertEqual(bar(),
+                         ['stacks', 'media', '|', 'metrics', 'network', 'clipboard', 'trash', '|'])
         dock.saved = dict(dock.saved, widget_order=['clipboard', 'metrics', 'stacks',
                                                        'network', 'trash'])
         dock.update_layout()
@@ -2493,7 +2510,10 @@ class Components(AppsGrid, Floating, Languages, MovingIcons, MovingPanels, OwnIc
         dock.music.refresh()
         self.assertEqual(bar(), ['|', 'trash', '|', 'media', '|', 'network', 'metrics', '|'])
         dock.music.registry.players = {}
-        dock.music.refresh()  # No player: no doubled separator where it was.
+        dock.music.refresh()  # No player: its square stays where it was.
+        self.assertEqual(bar(), ['|', 'trash', '|', 'media', '|', 'network', 'metrics', '|'])
+        dock.saved = dict(dock.saved, media_idle=False)
+        dock.update_layout()  # And without it, no doubled separator where it was.
         self.assertEqual(bar(), ['|', 'trash', 'network', 'metrics', '|'])
 
     def test_widget_preferences(self):

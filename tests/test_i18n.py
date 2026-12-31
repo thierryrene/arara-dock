@@ -172,7 +172,8 @@ class Catalogs(unittest.TestCase):
                 self.assertNotRegex(text, '[À-ÿ]')
         self.assertEqual([msgid for msgid, entry in entries.items()
                           if entry.texts == (msgid,)],  # The same word in both languages.
-                         ['P{number}', 'Monitor', 'Widgets', 'Bytes (MiB)', 'Bits (mb)',
+                         ['Monitor {number}', 'P{number}', 'Monitor', 'Widgets', 'Bytes (MiB)', 'Bits (mb)',
+                          'Volume: {level}%', 'Volume',
                           '{days} d {hours} h {minutes} min', '{hours} h {minutes} min',
                           '{minutes} min', 'M', 'Download', 'Upload', 'Total'])
 
@@ -216,12 +217,14 @@ SAME = {'Arara', 'Dock', 'CPU', 'RAM', 'GiB', 'MiB', 'KiB', 'px', 'ms', 'mb', 'E
 # Text that nobody sees, or that no language changes. Keep it short: a sentence belongs in tr().
 UNSEEN = {'Português (Brasil)',  # A language is offered by its own name.
           'Package id 0', 'Not charging', 'Native Messaging transport.', 'cpu ',  # Read, not written.
+          'GNOME Shell', 'Mutter',  # How the window manager calls itself.
           '\nComment[',  # A key of the .desktop format.
           'download', 'upload'}  # Style classes, in the table that also has the titles.
 # A capitalised word first is probably a label, unless a library, a protocol or the kernel says it.
 TERMS = {'Accept', 'Battery', 'Budgie', 'Charging', 'Chrome', 'Chromium', 'Device', 'Discharging', 'Firefox',
          'Full', 'Gdk', 'Get', 'Gtk', 'Metadata', 'Next', 'Paused', 'Playing', 'Position', 'Previous',
          'Rate', 'Request', 'Seeked', 'Set', 'Stopped', 'Tctl', 'Tdie', 'Trash', 'Ubuntu', 'Update', 'Volume', 'Wnck',
+         'Brightness', 'Lock', 'Logout', 'Reboot', 'Shutdown', 'Suspend',
          'Noite', 'Neve'}  # The last two are the names of themes, translated where they are listed.
 
 

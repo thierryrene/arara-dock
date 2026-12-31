@@ -17,9 +17,24 @@ dates are the days the work was recorded, not release dates.
   other. Covers and lyrics follow the song in the same way. None of this runs while the dock is at rest, and
   **Animations and zoom** turns it off.
 - The dock also stays still when the animations of GNOME itself are off (`enable-animations`).
+- Four widgets for the system, off by default. Turn them on in the preferences, in **Widgets**:
+  - **Volume and microphone**: the icon shows how loud the sound is and marks a muted microphone. Scroll over it
+    to change the volume and press the middle button to mute. The panel has the level and the device of the
+    output and of the microphone.
+  - **Brightness and Night Light**: scroll over the icon to dim a screen that GNOME can adjust. The panel also
+    turns Night Light on and off, or off until tomorrow.
+  - **Do Not Disturb**: one click turns the notifications of GNOME that appear on the screen off, another turns
+    them on again.
+  - **Lock, suspend and power off**: also log out and restart. GNOME asks for confirmation before it ends the
+    session.
+- The menu of an icon moves its windows to another workspace or monitor, and opens the last files the application
+  used. **Recent files in the menu of an icon** (`recents`) hides the files.
+- **Media: keep the tile when nothing is playing** (`media_idle`), on by default.
 
 ### Changed
 
+- The music widget is a little over half as wide: 150 pixels instead of 273, with icons of 42. The buttons take the
+  place of the title under the pointer or with the keyboard, and the middle button on the cover plays and pauses.
 - The cards of the window panel: the icon of the application and the title stand above the thumbnail, a dot
   marks the window in use, and the × takes its place on the card under the pointer or chosen with the keyboard.
   An application with a single window gets a larger thumbnail, and over the cards the search field and the count
@@ -32,9 +47,13 @@ dates are the days the work was recorded, not release dates.
   showing them made GTK load an SVG library. With a player on the bar, the dock takes 54 MiB instead of 62 (RSS;
   25.7 instead of 27.9 of PSS; two runs of each version on a nested X server). An application whose icon only
   exists as SVG still loads it.
+- The component suite has a time limit of 800 seconds, up from 480: it now runs 270 tests in about 480.
 
 ### Fixed
 
+- The music widget vanished when no player said that it was playing or paused. A browser says that it has stopped
+  even with the page of the music open. The square of the cover now stays on the bar, and its panel offers the
+  players that can start.
 - A panel opened at the very moment the bar changed its length could land a little off its icon.
 
 ## [0.3.0] - 2026-12-30

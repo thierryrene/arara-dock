@@ -15,6 +15,7 @@ the keyboard. So what counts as success is that it then says the overview is ope
 import traceback
 
 from gi.repository import Gio, GLib
+from .gsettings import stored
 
 NAME = INTERFACE = 'org.gnome.Shell'
 PATH = '/org/gnome/Shell'
@@ -60,11 +61,8 @@ def reason(error):
 
 def shortcut():
     """What the user has for "show all applications", as written in the settings; maybe nothing."""
-    source = Gio.SettingsSchemaSource.get_default()
-    schema = source and source.lookup(SHORTCUTS, True)  # A missing one would end the process.
-    if not schema or not schema.has_key(SHORTCUT):
-        return []
-    return Gio.Settings.new(SHORTCUTS).get_strv(SHORTCUT)
+    settings = stored(SHORTCUTS, SHORTCUT)
+    return settings.get_strv(SHORTCUT) if settings else []
 
 
 def press():
