@@ -8,8 +8,11 @@ import re
 import shlex
 from collections import Counter
 
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import GObject, Gtk
+
 from .pins import local_path
-from .widgets import GObject, Gtk
 
 LIMIT = 5
 # What runs a script or a module: the program is what comes after it.

@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from gi.repository import Gio, GLib
 
+from araradock.gsettings import stored
 from araradock.session import ORDERS, PATIENCE, UNHURRIED, Session
 
 SCREEN = 'org.gnome.ScreenSaver'
@@ -112,16 +113,15 @@ class Offers(unittest.TestCase):
         self.assertEqual((offers['reboot'], offers['shutdown']), (True, True))
 
 
-class Offered(unittest.TestCase):
-    def test_no_schema_or_no_key_means_no_button(self):
-        from araradock import gsettings, quiettile
-        with patch.object(gsettings.Gio.SettingsSchemaSource, 'get_default') as source:
+class Stored(unittest.TestCase):
+    def test_no_schema_or_no_key_means_no_settings(self):
+        with patch.object(Gio.SettingsSchemaSource, 'get_default') as source:
             source.return_value.lookup.return_value = None
-            self.assertFalse(quiettile.offered())
+            self.assertIsNone(stored('org.example', 'key'))
             source.return_value.lookup.return_value = Mock(**{'has_key.return_value': False})
-            self.assertFalse(quiettile.offered())
+            self.assertIsNone(stored('org.example', 'key'))
             source.return_value = None
-            self.assertFalse(quiettile.offered())
+            self.assertIsNone(stored('org.example', 'key'))
 
 
 if __name__ == '__main__':
